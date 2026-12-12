@@ -1,0 +1,145 @@
+{
+  "index": {
+    "files": 1001,
+    "heap_mb": {
+      "notes": 0.62308,
+      "tasks": 0.471344,
+      "text_index": 1.043398
+    },
+    "index_ms": 75.558845,
+    "interned": 1007,
+    "notes": 1000,
+    "rss_delta_mb": 40.09375,
+    "rss_mb": 43.4140625,
+    "text_index_heap_mb": 1.043398,
+    "vocabulary": 6179
+  },
+  "search": [
+    {
+      "max_ms": 0.12455,
+      "median_ms": 0.026644,
+      "min_ms": 0.024718,
+      "query": "zxqrareone",
+      "results": 1
+    },
+    {
+      "max_ms": 0.213314,
+      "median_ms": 0.165753,
+      "min_ms": 0.15333799999999997,
+      "query": "zxqrareten",
+      "results": 10
+    },
+    {
+      "max_ms": 0.8086,
+      "median_ms": 0.7312799999999999,
+      "min_ms": 0.71038,
+      "query": "zxqrarehundred",
+      "results": 100
+    },
+    {
+      "max_ms": 3.648326,
+      "median_ms": 1.145551,
+      "min_ms": 1.093194,
+      "query": "kalo",
+      "results": 723
+    },
+    {
+      "max_ms": 1.716439,
+      "median_ms": 1.3407740000000001,
+      "min_ms": 1.2742689999999999,
+      "query": "ka",
+      "results": 1000
+    },
+    {
+      "max_ms": 1.8205369999999998,
+      "median_ms": 1.597228,
+      "min_ms": 1.547405,
+      "query": "\"rare marker\"",
+      "results": 100
+    },
+    {
+      "max_ms": 1.185044,
+      "median_ms": 0.8858429999999999,
+      "min_ms": 0.849751,
+      "query": "tag:#t3",
+      "results": 131
+    },
+    {
+      "max_ms": 1.1319819999999998,
+      "median_ms": 0.991973,
+      "min_ms": 0.957329,
+      "query": "tag:area",
+      "results": 671
+    },
+    {
+      "max_ms": 0.207715,
+      "median_ms": 0.12158300000000001,
+      "min_ms": 0.116992,
+      "query": "[status:done]",
+      "results": 259
+    },
+    {
+      "max_ms": 0.197797,
+      "median_ms": 0.11293299999999999,
+      "min_ms": 0.11099500000000001,
+      "query": "[score:<10]",
+      "results": 98
+    },
+    {
+      "max_ms": 0.071237,
+      "median_ms": 0.014912,
+      "min_ms": 0.013983,
+      "query": "file:000123",
+      "results": 1
+    },
+    {
+      "max_ms": 0.20724900000000002,
+      "median_ms": 0.119363,
+      "min_ms": 0.11752499999999999,
+      "query": "path:d1/d2",
+      "results": 50
+    },
+    {
+      "max_ms": 0.94131,
+      "median_ms": 0.853128,
+      "min_ms": 0.821377,
+      "query": "zxqrarehundred OR zxqrareten",
+      "results": 100
+    },
+    {
+      "max_ms": 1.0246229999999998,
+      "median_ms": 0.917268,
+      "min_ms": 0.897297,
+      "query": "kalo -mine",
+      "results": 287
+    },
+    {
+      "max_ms": 0.887789,
+      "median_ms": 0.764955,
+      "min_ms": 0.734738,
+      "query": "task-todo:kalo",
+      "results": 40
+    },
+    {
+      "max_ms": 1.889892,
+      "median_ms": 1.6127690000000001,
+      "min_ms": 1.541804,
+      "query": "line:(rare marker)",
+      "results": 100
+    },
+    {
+      "max_ms": 0.45406199999999997,
+      "median_ms": 0.33025699999999997,
+      "min_ms": 0.280111,
+      "query": "/zxqrare(one|ten)/",
+      "results": 10
+    },
+    {
+      "max_ms": 1.10474,
+      "median_ms": 0.679964,
+      "min_ms": 0.647605,
+      "query": "section:(zxqrareten marker)",
+      "results": 10
+    }
+  ]
+}

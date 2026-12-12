@@ -64,5 +64,13 @@ de ses arêtes).
 
 ## Persistance
 
-`.tessella/` dans le vault (créé seulement si nécessaire) ; le cache d'index va dans
-`$XDG_CACHE_HOME/tessella/<hash du chemin>/` pour ne pas polluer le vault.
+Rien n'est écrit dans le vault en dehors des notes que l'utilisateur modifie (ADR 0008) :
+
+- cache d'index : `$XDG_CACHE_HOME/tessella/vaults/<id>/index.bin` (zstd, somme blake3,
+  version du format ; ouverture incrémentale par taille et date de modification) ;
+- historique des versions : `$XDG_DATA_HOME/tessella/vaults/<id>/history/` (objets zstd
+  adressés par blake3, journal `log.jsonl` en ajout seul, rétention configurable) ;
+- réglages propres au vault : `.tessella/` dans le vault, créé seulement au premier réglage
+  modifié (pour qu'ils voyagent avec le vault quand on le synchronise).
+
+`<id>` = 16 premiers caractères hexadécimaux du blake3 du chemin absolu du vault.

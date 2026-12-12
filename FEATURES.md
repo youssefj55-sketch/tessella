@@ -22,7 +22,7 @@ pas ici : ce fichier décrit la cible.
 | F03 | Explorateur de fichiers (créer, renommer, déplacer, supprimer, tri) | meilleur | Renommage/déplacement met à jour tous les liens entrants (wikilinks et liens Markdown) en une transaction ; suppression vers la corbeille du système (spécification freedesktop), jamais `rm` direct. |
 | F04 | Pièces jointes (images, PDF, audio, vidéo) dans le vault | parité | Dossier de pièces jointes configurable, collage d'image depuis le presse-papiers. |
 | F05 | Fichiers modifiés hors de l'app pendant l'édition | meilleur | Surveillance inotify (crate `notify`), fusion à trois voies si l'éditeur a des changements non enregistrés ; jamais d'écrasement silencieux. |
-| F06 | Récupération de fichiers (instantanés réguliers) | meilleur | Historique des versions stocké en blobs compressés et dédupliqués (zstd + hash) dans `.tessella/history`, comparaison (diff) entre deux versions quelconques — demande du forum « comparer les instantanés ». |
+| F06 | Récupération de fichiers (instantanés réguliers) | meilleur | Historique des versions stocké en blobs compressés et dédupliqués (zstd + hash) hors du vault (`~/.local/share/tessella`), comparaison (diff) entre deux versions quelconques — demande du forum « comparer les instantanés ». |
 | F07 | Écritures sûres | meilleur | Écriture atomique : fichier temporaire dans le même dossier + `fsync` + `rename` + `fsync` du dossier. Pas de fichier à moitié écrit après une coupure de courant. |
 
 ## 2. Liens
