@@ -628,6 +628,92 @@ pub fn plan_rename_block(idx: &Index, path: &str, old: &str, new: &str) -> Resul
     Ok(plan)
 }
 
+/// Smallest single edit turning `old` into `new` (common prefix and suffix kept).
+fn minimal_edit(old: &str, new: &str) -> TextEdit {
+    let mut start = old
+        .bytes()
+        .zip(new.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !old.is_char_boundary(start) || !new.is_char_boundary(start) {
+        start -= 1;
+    }
+    let max_suffix = old.len().min(new.len()) - start;
+    let mut suffix = old
+        .bytes()
+        .rev()
+        .zip(new.bytes().rev())
+        .take(max_suffix)
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !old.is_char_boundary(old.len() - suffix) || !new.is_char_boundary(new.len() - suffix) {
+        suffix -= 1;
+    }
+    TextEdit {
+        range: start..old.len() - suffix,
+        text: new[start..new.len() - suffix].to_string(),
+    }
+}
+
+/// Plan setting (or removing, with `None`) one property of one note.
+pub fn plan_set_property(
+    idx: &Index,
+    path: &str,
+    key: &str,
+    value: Option<&crate::props::PropValue>,
+) -> Result<Plan, Error> {
+    if idx.note(path).is_none() {
+        return Err(Error::NotFound(path.to_string()));
+    }
+    let bytes = idx.vault.read(path)?;
+    let text =
+        String::from_utf8(bytes).map_err(|_| Error::Other(format!("{path} is not UTF-8")))?;
+    let new = crate::propedit::set_property(&text, key, value)?;
+    let mut plan = Plan::default();
+    if new != text {
+        plan.files.push(FileEdit {
+            path: path.to_string(),
+            new_path: path.to_string(),
+            expected: hash(text.as_bytes()),
+            edits: vec![minimal_edit(&text, &new)],
+        });
+    }
+    Ok(plan)
+}
+
+/// Plan renaming a property key in every note that has it (case-insensitive).
+pub fn plan_rename_property(idx: &Index, old: &str, new: &str) -> Result<Plan, Error> {
+    let lower = old.to_lowercase();
+    let mut plan = Plan::default();
+    let mut paths: Vec<String> = idx
+        .notes()
+        .filter(|(_, _, n)| n.props.iter().any(|(_, l, _)| idx.str(*l) == lower))
+        .map(|(_, p, _)| p.to_string())
+        .collect();
+    paths.sort();
+    for path in paths {
+        let bytes = idx.vault.read(&path)?;
+        let Ok(text) = String::from_utf8(bytes) else {
+            continue;
+        };
+        match crate::propedit::rename_property(&text, old, new) {
+            Ok(out) if out != text => plan.files.push(FileEdit {
+                path: path.clone(),
+                new_path: path.clone(),
+                expected: hash(text.as_bytes()),
+                edits: vec![minimal_edit(&text, &out)],
+            }),
+            Ok(_) => {}
+            Err(e) => plan.skipped.push(Skipped {
+                path,
+                line: 0,
+                reason: e.to_string(),
+            }),
+        }
+    }
+    Ok(plan)
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct ApplyReport {
     pub files_changed: Vec<String>,
@@ -883,6 +969,61 @@ mod tests {
         assert!(plan_rename_block(&idx, "n.md", "para", "bad id").is_err());
         assert!(plan_rename_heading(&idx, "n.md", 2, "a # b").is_err());
         assert!(plan_rename_heading(&idx, "n.md", 3, "x").is_err());
+    }
+
+    #[test]
+    fn property_plans() {
+        use crate::props::PropValue;
+        let (d, mut idx) = setup(&[
+            ("a.md", "---\nStatus: draft # c\nx: 1\n---\nbody"),
+            ("b.md", "---\nstatus: [a]\n---\n"),
+            ("c.md", "---\nstatus: [\n---\n"),
+            ("d.md", "no fm"),
+        ]);
+        let plan = plan_set_property(
+            &idx,
+            "a.md",
+            "status",
+            Some(&PropValue::Text("done".into())),
+        )
+        .unwrap();
+        assert_eq!(
+            plan.files[0].edits,
+            vec![TextEdit {
+                range: 13..21,
+                text: "one".into()
+            }]
+        );
+        apply(&mut idx, &plan, None, None).unwrap();
+        assert_eq!(read(&d, "a.md"), "---\nStatus: done\nx: 1\n---\nbody");
+        assert_eq!(
+            idx.prop(idx.note("a.md").unwrap(), "status")
+                .map(|v| v.display()),
+            Some("done".into())
+        );
+        let plan = plan_rename_property(&idx, "STATUS", "state").unwrap();
+        assert_eq!(plan.files.len(), 2);
+        assert!(
+            plan.skipped.is_empty(),
+            "c.md has broken YAML and is not indexed with the property"
+        );
+        apply(&mut idx, &plan, None, None).unwrap();
+        assert_eq!(read(&d, "b.md"), "---\nstate: [a]\n---\n");
+        assert_eq!(read(&d, "c.md"), "---\nstatus: [\n---\n");
+        assert_eq!(
+            minimal_edit("aéb", "aéc"),
+            TextEdit {
+                range: 3..4,
+                text: "c".into()
+            }
+        );
+        assert_eq!(
+            minimal_edit("aa", "aaa"),
+            TextEdit {
+                range: 2..2,
+                text: "a".into()
+            }
+        );
     }
 
     #[test]

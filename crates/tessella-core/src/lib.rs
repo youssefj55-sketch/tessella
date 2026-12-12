@@ -13,6 +13,7 @@ pub mod intern;
 pub mod merge;
 pub mod normalize;
 pub mod parse;
+pub mod propedit;
 pub mod props;
 pub mod query;
 pub mod refactor;
