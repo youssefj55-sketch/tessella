@@ -8,11 +8,17 @@ pub struct Bitset {
 
 impl Bitset {
     pub fn new(len: usize) -> Self {
-        Bitset { words: vec![0; len.div_ceil(64)], len }
+        Bitset {
+            words: vec![0; len.div_ceil(64)],
+            len,
+        }
     }
 
     pub fn full(len: usize) -> Self {
-        let mut b = Bitset { words: vec![u64::MAX; len.div_ceil(64)], len };
+        let mut b = Bitset {
+            words: vec![u64::MAX; len.div_ceil(64)],
+            len,
+        };
         b.trim();
         b
     }
@@ -34,7 +40,20 @@ impl Bitset {
         self.words.iter().all(|w| *w == 0)
     }
 
+    /// Set bit `i`; returns true if it was not set before.
     #[inline]
+    pub fn insert(&mut self, i: usize) -> bool {
+        if i < self.len {
+            let w = &mut self.words[i / 64];
+            let m = 1u64 << (i % 64);
+            let new = *w & m == 0;
+            *w |= m;
+            new
+        } else {
+            false
+        }
+    }
+
     pub fn set(&mut self, i: usize) {
         if i < self.len {
             self.words[i / 64] |= 1 << (i % 64);

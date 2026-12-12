@@ -1,1 +1,366 @@
-fn main() {}
+//! tessella-bench: deterministic synthetic vault generator and core benchmarks.
+//!
+//!   tessella-bench gen --notes 10000 --seed 42 --out /tmp/vault-10k
+//!   tessella-bench index /tmp/vault-10k
+//!   tessella-bench search /tmp/vault-10k [--runs 10]
+//!   tessella-bench all /tmp/vault-10k
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use tessella_core::index::Index;
+use tessella_core::query;
+use tessella_core::vault::Vault;
+
+/// SplitMix64: small, deterministic, good enough for synthetic data.
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB);
+        z ^ (z >> 31)
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        if n == 0 {
+            0
+        } else {
+            self.next() % n
+        }
+    }
+    fn range(&mut self, lo: u64, hi: u64) -> u64 {
+        lo + self.below(hi - lo + 1)
+    }
+    fn unit(&mut self) -> f64 {
+        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+const SYL: [&str; 32] = [
+    "ka", "lo", "mi", "ne", "su", "ta", "ri", "po", "ve", "do", "an", "el", "or", "us", "in", "ba",
+    "ce", "fi", "gu", "ho", "ja", "ke", "lu", "ma", "ni", "pa", "qu", "ro", "sa", "te", "vi", "zo",
+];
+
+fn vocabulary(rng: &mut Rng, n: usize) -> Vec<String> {
+    let mut set = std::collections::BTreeSet::new();
+    while set.len() < n {
+        let k = rng.range(1, 4);
+        let w: String = (0..k).map(|_| SYL[rng.below(32) as usize]).collect();
+        set.insert(w);
+    }
+    let mut v: Vec<String> = set.into_iter().collect();
+    // deterministic shuffle so frequent words are not alphabetical
+    for i in (1..v.len()).rev() {
+        let j = rng.below(i as u64 + 1) as usize;
+        v.swap(i, j);
+    }
+    v
+}
+
+fn zipf_word<'a>(rng: &mut Rng, vocab: &'a [String]) -> &'a str {
+    // skewed: index ~ n * u^2.5
+    let u = rng.unit();
+    let i = ((vocab.len() as f64) * u.powf(2.5)) as usize;
+    &vocab[i.min(vocab.len() - 1)]
+}
+
+fn sentence(rng: &mut Rng, vocab: &[String], words: usize) -> String {
+    let mut s = String::new();
+    for i in 0..words {
+        if i > 0 {
+            s.push(' ');
+        }
+        let w = zipf_word(rng, vocab);
+        if i == 0 {
+            let mut c = w.chars();
+            if let Some(f) = c.next() {
+                s.extend(f.to_uppercase());
+                s.push_str(c.as_str());
+            }
+        } else {
+            s.push_str(w);
+        }
+    }
+    s.push('.');
+    s
+}
+
+fn note_path(i: usize) -> (String, String) {
+    let f = i / 50;
+    let dir = format!("d{}/d{}/d{}", f / 100 % 10, f / 10 % 10, f % 10);
+    let title = format!("Note {i:06}");
+    (format!("{dir}/{title}.md"), title)
+}
+
+fn generate(n: usize, seed: u64, out: &Path) -> std::io::Result<serde_json::Value> {
+    let mut rng = Rng(seed);
+    let vocab = vocabulary(&mut rng, 5000);
+    fs::create_dir_all(out)?;
+    let statuses = ["todo", "doing", "done", "draft"];
+    let rare: [(usize, &str); 3] = [
+        (1, "zxqrareone"),
+        (10, "zxqrareten"),
+        (100, "zxqrarehundred"),
+    ];
+    let mut total_links = 0usize;
+    let mut total_bytes = 0usize;
+    for i in 0..n {
+        let (path, title) = note_path(i);
+        let mut s = String::new();
+        // frontmatter
+        let ntags = rng.below(4);
+        s.push_str("---\n");
+        s.push_str(&format!(
+            "created: 2026-{:02}-{:02}\n",
+            rng.range(1, 12),
+            rng.range(1, 28)
+        ));
+        s.push_str(&format!("status: {}\n", statuses[rng.below(4) as usize]));
+        s.push_str(&format!("score: {}\n", rng.below(100)));
+        if ntags > 0 {
+            let tags: Vec<String> = (0..ntags).map(|_| format!("t{}", rng.below(40))).collect();
+            s.push_str(&format!("tags: [{}]\n", tags.join(", ")));
+        }
+        s.push_str("---\n");
+        s.push_str(&format!("# {title}\n\n"));
+        let headings = rng.range(2, 6);
+        let paras = rng.range(5, 40) as usize;
+        let per = paras / headings as usize + 1;
+        let nlinks = rng.below(13);
+        let mut link_slots: Vec<usize> = (0..nlinks)
+            .map(|_| rng.below(paras as u64) as usize)
+            .collect();
+        link_slots.sort();
+        let mut p_idx = 0;
+        for h in 0..headings {
+            s.push_str(&format!("## {} {}\n\n", zipf_word(&mut rng, &vocab), h));
+            for _ in 0..per {
+                if p_idx >= paras {
+                    break;
+                }
+                let nw = rng.range(8, 30) as usize;
+                let mut para = sentence(&mut rng, &vocab, nw);
+                while link_slots.first() == Some(&p_idx) {
+                    link_slots.remove(0);
+                    let target = ((n as f64) * rng.unit().powi(3)) as usize;
+                    let (_, t) = note_path(target.min(n - 1));
+                    para.push_str(&format!(" See [[{t}]]."));
+                    total_links += 1;
+                }
+                if rng.below(6) == 0 {
+                    para.push_str(&format!(" #t{}", rng.below(40)));
+                    if rng.below(3) == 0 {
+                        para.push_str(&format!(" #area/sub{}", rng.below(8)));
+                    }
+                }
+                s.push_str(&para);
+                s.push_str("\n\n");
+                p_idx += 1;
+            }
+            if rng.below(4) == 0 {
+                for _ in 0..rng.range(1, 6) {
+                    let done = if rng.below(3) == 0 { "x" } else { " " };
+                    s.push_str(&format!(
+                        "- [{done}] {} 📅 2027-01-{:02}\n",
+                        sentence(&mut rng, &vocab, 5),
+                        rng.range(1, 28)
+                    ));
+                }
+                s.push('\n');
+            }
+            if rng.below(10) == 0 {
+                s.push_str("```rust\nfn main() { println!(\"hello\"); }\n```\n\n");
+            }
+            if rng.below(12) == 0 {
+                s.push_str(&format!(
+                    "> [!note] {}\n> {}\n\n",
+                    zipf_word(&mut rng, &vocab),
+                    sentence(&mut rng, &vocab, 10)
+                ));
+            }
+        }
+        for (count, word) in rare {
+            if count > 0 && i % (n / count).max(1) == 0 && i / (n / count).max(1) < count {
+                s.push_str(&format!("Rare marker {word}.\n"));
+            }
+        }
+        let full = out.join(&path);
+        fs::create_dir_all(full.parent().unwrap())?;
+        total_bytes += s.len();
+        fs::write(full, s)?;
+    }
+    let manifest = serde_json::json!({
+        "generator": "tessella-bench 1",
+        "notes": n, "seed": seed, "links": total_links, "bytes": total_bytes,
+        "rare_words": {"zxqrareone": 1, "zxqrareten": 10, "zxqrarehundred": 100},
+    });
+    fs::write(
+        out.join("manifest.json"),
+        serde_json::to_string_pretty(&manifest).unwrap(),
+    )?;
+    Ok(manifest)
+}
+
+fn rss_kb() -> u64 {
+    fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("VmRSS:"))
+                .and_then(|l| l.split_whitespace().nth(1))
+                .and_then(|v| v.parse().ok())
+        })
+        .unwrap_or(0)
+}
+
+fn median(v: &mut [f64]) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    if v.is_empty() {
+        0.0
+    } else {
+        v[v.len() / 2]
+    }
+}
+
+const QUERIES: &[&str] = &[
+    "zxqrareone",
+    "zxqrareten",
+    "zxqrarehundred",
+    "kalo",
+    "ka",
+    "\"rare marker\"",
+    "tag:#t3",
+    "tag:area",
+    "[status:done]",
+    "[score:<10]",
+    "file:000123",
+    "path:d1/d2",
+    "zxqrarehundred OR zxqrareten",
+    "kalo -mine",
+    "task-todo:kalo",
+    "line:(rare marker)",
+    "/zxqrare(one|ten)/",
+    "section:(zxqrareten marker)",
+];
+
+fn bench_index(dir: &Path) -> (Index, serde_json::Value) {
+    let rss0 = rss_kb();
+    let t = Instant::now();
+    let idx = Index::build(Vault::open(dir).expect("vault")).expect("index");
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    let rss1 = rss_kb();
+    let v = serde_json::json!({
+        "index_ms": ms,
+        "notes": idx.note_count(),
+        "files": idx.file_count(),
+        "vocabulary": idx.text.vocab_len(),
+        "text_index_heap_mb": idx.text.heap_bytes() as f64 / 1e6,
+        "heap_mb": idx.heap_report().into_iter().map(|(k, v)| (k.to_string(), serde_json::json!(v as f64 / 1e6))).collect::<serde_json::Map<String, serde_json::Value>>(),
+        "interned": idx.strings.len(),
+        "rss_delta_mb": (rss1.saturating_sub(rss0)) as f64 / 1024.0,
+        "rss_mb": rss1 as f64 / 1024.0,
+    });
+    (idx, v)
+}
+
+fn bench_search(idx: &Index, runs: usize) -> serde_json::Value {
+    let mut rows = Vec::new();
+    for q in QUERIES {
+        let parsed = query::parse(q).expect("query");
+        let mut times = Vec::new();
+        let mut count = 0;
+        for _ in 0..runs {
+            let t = Instant::now();
+            let r = query::search(idx, &parsed, query::SortOrder::NameAsc, 50);
+            times.push(t.elapsed().as_secs_f64() * 1000.0);
+            count = r.total;
+        }
+        let min = times.iter().cloned().fold(f64::INFINITY, f64::min);
+        let max = times.iter().cloned().fold(0.0, f64::max);
+        rows.push(serde_json::json!({"query": q, "results": count, "median_ms": median(&mut times), "min_ms": min, "max_ms": max}));
+    }
+    serde_json::Value::Array(rows)
+}
+
+fn arg(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
+    match cmd {
+        "gen" => {
+            let n: usize = arg(&args, "--notes")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1000);
+            let seed: u64 = arg(&args, "--seed")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(42);
+            let out =
+                PathBuf::from(arg(&args, "--out").unwrap_or_else(|| format!("/tmp/vault-{n}")));
+            let t = Instant::now();
+            let m = generate(n, seed, &out).expect("generate");
+            eprintln!("generated in {:.1}s", t.elapsed().as_secs_f64());
+            println!("{}", serde_json::to_string_pretty(&m).unwrap());
+        }
+        "index" => {
+            let (_, v) = bench_index(Path::new(&args[2]));
+            println!("{}", serde_json::to_string_pretty(&v).unwrap());
+        }
+        "search" | "all" => {
+            let runs: usize = arg(&args, "--runs")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(10);
+            let (idx, iv) = bench_index(Path::new(&args[2]));
+            let sv = bench_search(&idx, runs);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({"index": iv, "search": sv}))
+                    .unwrap()
+            );
+        }
+        _ => {
+            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR");
+            std::process::exit(2);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generator_is_deterministic_and_rare_words_counted() {
+        let a = tempfile_dir("a");
+        let b = tempfile_dir("b");
+        generate(200, 7, &a).unwrap();
+        generate(200, 7, &b).unwrap();
+        let fa = fs::read_to_string(a.join("d0/d0/d1/Note 000060.md")).unwrap();
+        let fb = fs::read_to_string(b.join("d0/d0/d1/Note 000060.md")).unwrap();
+        assert_eq!(fa, fb);
+        let idx = Index::build(Vault::open(&a).unwrap()).unwrap();
+        assert_eq!(idx.note_count(), 200);
+        assert_eq!(query::search_paths(&idx, "zxqrareone").unwrap().len(), 1);
+        assert_eq!(query::search_paths(&idx, "zxqrareten").unwrap().len(), 10);
+        assert_eq!(
+            query::search_paths(&idx, "zxqrarehundred").unwrap().len(),
+            100
+        );
+        let _ = fs::remove_dir_all(&a);
+        let _ = fs::remove_dir_all(&b);
+    }
+
+    fn tempfile_dir(tag: &str) -> PathBuf {
+        let p =
+            std::env::temp_dir().join(format!("tessella-gen-test-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        p
+    }
+}

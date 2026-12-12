@@ -77,8 +77,56 @@ pub fn is_word_char(c: char) -> bool {
 }
 
 /// Split already-folded text into words.
-pub fn words(folded: &str) -> impl Iterator<Item = &str> {
-    folded.split(|c: char| !is_word_char(c)).filter(|w| !w.is_empty())
+pub fn words(folded: &str) -> Words<'_> {
+    Words { s: folded, pos: 0 }
+}
+
+/// Iterator over the words of a string (byte-level fast path for ASCII).
+pub struct Words<'a> {
+    s: &'a str,
+    pos: usize,
+}
+
+impl<'a> Words<'a> {
+    /// Length in bytes of the word character starting at `i`, or 0 if it is not one.
+    #[inline]
+    fn word_char_len(&self, i: usize) -> (usize, bool) {
+        let b = self.s.as_bytes()[i];
+        if b < 0x80 {
+            (1, b.is_ascii_alphanumeric() || b == b'_')
+        } else {
+            let c = self.s[i..].chars().next().unwrap_or(' ');
+            (c.len_utf8(), is_word_char(c))
+        }
+    }
+}
+
+impl<'a> Iterator for Words<'a> {
+    type Item = &'a str;
+
+    fn next(&mut self) -> Option<&'a str> {
+        let n = self.s.len();
+        // skip separators
+        while self.pos < n {
+            let (l, w) = self.word_char_len(self.pos);
+            if w {
+                break;
+            }
+            self.pos += l;
+        }
+        if self.pos >= n {
+            return None;
+        }
+        let start = self.pos;
+        while self.pos < n {
+            let (l, w) = self.word_char_len(self.pos);
+            if !w {
+                break;
+            }
+            self.pos += l;
+        }
+        Some(&self.s[start..self.pos])
+    }
 }
 
 #[cfg(test)]
@@ -108,6 +156,10 @@ mod tests {
     fn words_split() {
         let v: Vec<_> = words("hello, wörld_x 42!").collect();
         assert_eq!(v, vec!["hello", "wörld_x", "42"]);
+        let v: Vec<_> = words("  é—x··").collect();
+        assert_eq!(v, vec!["é", "x"]);
+        assert_eq!(words("").count(), 0);
+        assert_eq!(words("--").count(), 0);
     }
 
     #[test]

@@ -9,7 +9,7 @@ use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 
 use crate::bitset::Bitset;
-use crate::index::Index;
+use crate::index::{FileId, Index};
 use crate::normalize::{fold, fold_with_map, is_word_char, map_range, words};
 use crate::parse::{self, LineIndex};
 use crate::props::PropValue;
@@ -54,12 +54,25 @@ pub enum Query {
     And(Vec<Query>),
     Or(Vec<Query>),
     Not(Box<Query>),
-    Term { text: String, field: Field, case: Option<bool>, exact: bool },
-    Regex { re: Regex, src: String, field: Field },
+    Term {
+        text: String,
+        folded: String,
+        field: Field,
+        case: Option<bool>,
+        exact: bool,
+    },
+    Regex {
+        re: Regex,
+        src: String,
+        field: Field,
+    },
     Tag(String),
     Scoped(Scope, Box<Query>),
     Task(TaskFilter, Box<Query>),
-    Prop { name: String, cond: PropCond },
+    Prop {
+        name: String,
+        cond: PropCond,
+    },
     Case(bool, Box<Query>),
 }
 
@@ -103,7 +116,10 @@ fn tokenize(s: &str) -> Result<Vec<Tok>, Error> {
                 out.push(Tok::RParen);
                 i += 1;
             }
-            '-' if i + 1 < cs.len() && !cs[i + 1].is_whitespace() && (out.is_empty() || !matches!(out.last(), Some(Tok::Op(_)))) => {
+            '-' if i + 1 < cs.len()
+                && !cs[i + 1].is_whitespace()
+                && (out.is_empty() || !matches!(out.last(), Some(Tok::Op(_)))) =>
+            {
                 out.push(Tok::Minus);
                 i += 1;
             }
@@ -123,7 +139,11 @@ fn tokenize(s: &str) -> Result<Vec<Tok>, Error> {
                 i += 1;
                 out.push(Tok::Quoted(buf));
             }
-            '/' if out.last().map(|t| !matches!(t, Tok::Word(_))).unwrap_or(true) => {
+            '/' if out
+                .last()
+                .map(|t| !matches!(t, Tok::Word(_)))
+                .unwrap_or(true) =>
+            {
                 // regex until the next unescaped '/'
                 let mut buf = String::new();
                 let mut j = i + 1;
@@ -215,7 +235,18 @@ fn tokenize(s: &str) -> Result<Vec<Tok>, Error> {
 fn is_operator(w: &str) -> bool {
     matches!(
         w.to_lowercase().as_str(),
-        "file" | "path" | "content" | "tag" | "line" | "block" | "section" | "task" | "task-todo" | "task-done" | "match-case" | "ignore-case"
+        "file"
+            | "path"
+            | "content"
+            | "tag"
+            | "line"
+            | "block"
+            | "section"
+            | "task"
+            | "task-todo"
+            | "task-done"
+            | "match-case"
+            | "ignore-case"
     )
 }
 
@@ -241,7 +272,11 @@ impl P {
             self.pos += 1;
             parts.push(self.and()?);
         }
-        Ok(if parts.len() == 1 { parts.pop().unwrap() } else { Query::Or(parts) })
+        Ok(if parts.len() == 1 {
+            parts.pop().unwrap()
+        } else {
+            Query::Or(parts)
+        })
     }
 
     // and := unary+
@@ -256,7 +291,11 @@ impl P {
         if parts.is_empty() {
             return Err(Error::Query("empty expression".into()));
         }
-        Ok(if parts.len() == 1 { parts.pop().unwrap() } else { Query::And(parts) })
+        Ok(if parts.len() == 1 {
+            parts.pop().unwrap()
+        } else {
+            Query::And(parts)
+        })
     }
 
     fn unary(&mut self) -> Result<Query, Error> {
@@ -276,13 +315,17 @@ impl P {
                     _ => Err(Error::Query("missing )".into())),
                 }
             }
-            Some(Tok::Word(w)) => Ok(Query::Term { text: w, field, case: None, exact: false }),
-            Some(Tok::Quoted(w)) => Ok(Query::Term { text: w, field, case: None, exact: true }),
-            Some(Tok::Regex(r)) => Ok(Query::Regex { re: build_regex(&r, false)?, src: r, field }),
+            Some(Tok::Word(w)) => Ok(term(w, field, false)),
+            Some(Tok::Quoted(w)) => Ok(term(w, field, true)),
+            Some(Tok::Regex(r)) => Ok(Query::Regex {
+                re: build_regex(&r, false)?,
+                src: r,
+                field,
+            }),
             Some(Tok::Prop(p)) => parse_prop(&p),
             Some(Tok::Op(op)) => self.operator(&op),
             Some(Tok::Minus) => Ok(Query::Not(Box::new(self.atom(field)?))),
-            Some(Tok::Or) => Ok(Query::Term { text: "OR".into(), field, case: None, exact: false }),
+            Some(Tok::Or) => Ok(term("OR".into(), field, false)),
             Some(Tok::RParen) | None => Err(Error::Query("unexpected end of query".into())),
         }
     }
@@ -304,7 +347,9 @@ impl P {
             "path" => sub(self, Field::Path)?,
             "content" => sub(self, Field::Content)?,
             "tag" => match self.next() {
-                Some(Tok::Word(w)) | Some(Tok::Quoted(w)) => Query::Tag(fold(w.trim_start_matches('#'))),
+                Some(Tok::Word(w)) | Some(Tok::Quoted(w)) => {
+                    Query::Tag(fold(w.trim_start_matches('#')))
+                }
                 _ => return Err(Error::Query("tag: needs a tag".into())),
             },
             "line" => Query::Scoped(Scope::Line, Box::new(sub(self, Field::Content)?)),
@@ -320,12 +365,35 @@ impl P {
     }
 }
 
+fn term(text: String, field: Field, exact: bool) -> Query {
+    let folded = fold(&text);
+    Query::Term {
+        text,
+        folded,
+        field,
+        case: None,
+        exact,
+    }
+}
+
 fn set_field(q: Query, f: Field) -> Query {
     if f == Field::Default {
         return q;
     }
     match q {
-        Query::Term { text, case, exact, .. } => Query::Term { text, field: f, case, exact },
+        Query::Term {
+            text,
+            folded,
+            case,
+            exact,
+            ..
+        } => Query::Term {
+            text,
+            folded,
+            field: f,
+            case,
+            exact,
+        },
         Query::Regex { re, src, .. } => Query::Regex { re, src, field: f },
         Query::And(v) => Query::And(v.into_iter().map(|x| set_field(x, f)).collect()),
         Query::Or(v) => Query::Or(v.into_iter().map(|x| set_field(x, f)).collect()),
@@ -356,7 +424,11 @@ fn parse_prop(inner: &str) -> Result<Query, Error> {
         None => PropCond::Exists,
         Some("null") => PropCond::Null,
         Some(v) if v.starts_with('<') || v.starts_with('>') => {
-            let n: f64 = v[1..].trim().trim_matches('"').parse().map_err(|_| Error::Query(format!("not a number: {v}")))?;
+            let n: f64 = v[1..]
+                .trim()
+                .trim_matches('"')
+                .parse()
+                .map_err(|_| Error::Query(format!("not a number: {v}")))?;
             if v.starts_with('<') {
                 PropCond::Less(n)
             } else {
@@ -387,11 +459,25 @@ pub fn parse(s: &str) -> Result<Query, Error> {
 
 /// Human-readable explanation of a query (F80).
 pub fn explain(q: &Query, fr: bool) -> String {
-    let (and, or, not, all) = if fr { ("et", "ou", "pas", "tous les fichiers") } else { ("and", "or", "not", "all files") };
+    let (and, or, not, all) = if fr {
+        ("et", "ou", "pas", "tous les fichiers")
+    } else {
+        ("and", "or", "not", "all files")
+    };
     match q {
         Query::All => all.into(),
-        Query::And(v) => v.iter().map(|x| explain(x, fr)).collect::<Vec<_>>().join(&format!(" {and} ")),
-        Query::Or(v) => format!("({})", v.iter().map(|x| explain(x, fr)).collect::<Vec<_>>().join(&format!(" {or} "))),
+        Query::And(v) => v
+            .iter()
+            .map(|x| explain(x, fr))
+            .collect::<Vec<_>>()
+            .join(&format!(" {and} ")),
+        Query::Or(v) => format!(
+            "({})",
+            v.iter()
+                .map(|x| explain(x, fr))
+                .collect::<Vec<_>>()
+                .join(&format!(" {or} "))
+        ),
         Query::Not(x) => format!("{not} {}", explain(x, fr)),
         Query::Term { text, field, .. } => {
             let w = match (field, fr) {
@@ -437,8 +523,24 @@ pub fn explain(q: &Query, fr: bool) -> String {
             PropCond::Greater(n) => format!("[{name}] > {n}"),
             PropCond::Value(v) => format!("[{name}] : {}", explain(v, fr)),
         },
-        Query::Case(true, x) => format!("{} ({})", if fr { "respecter la casse" } else { "match case" }, explain(x, fr)),
-        Query::Case(false, x) => format!("{} ({})", if fr { "ignorer la casse" } else { "ignore case" }, explain(x, fr)),
+        Query::Case(true, x) => format!(
+            "{} ({})",
+            if fr {
+                "respecter la casse"
+            } else {
+                "match case"
+            },
+            explain(x, fr)
+        ),
+        Query::Case(false, x) => format!(
+            "{} ({})",
+            if fr {
+                "ignorer la casse"
+            } else {
+                "ignore case"
+            },
+            explain(x, fr)
+        ),
     }
 }
 
@@ -488,35 +590,34 @@ impl<'a> Ctx<'a> {
         }
         let p = self.idx.text.path(id)?;
         let kind = FileKind::from_path(p);
-        let t = if matches!(kind, FileKind::Note | FileKind::Canvas) { self.idx.vault.read_text(p).ok().map(std::rc::Rc::new) } else { None };
+        let t = if matches!(kind, FileKind::Note | FileKind::Canvas) {
+            self.idx.vault.read_text(p).ok().map(std::rc::Rc::new)
+        } else {
+            None
+        };
         self.texts.borrow_mut().insert(id, t.clone());
         t
     }
 
     fn content_docs(&self) -> Bitset {
-        let mut b = Bitset::new(self.cap);
-        for id in self.idx.text.alive_set().iter() {
-            if let Some(p) = self.idx.text.path(id as u32) {
-                if matches!(FileKind::from_path(p), FileKind::Note | FileKind::Canvas) {
-                    b.set(id);
-                }
-            }
-        }
-        b
+        self.idx.text.content_set()
     }
 
     fn path_scan(&self, needle: &str, name_only: bool, notes_only: bool, case: bool) -> Bitset {
+        if !case {
+            return self
+                .idx
+                .text
+                .path_matches(&fold(needle), name_only, notes_only);
+        }
         let mut b = Bitset::new(self.cap);
-        for (p, _) in self.idx.files.iter() {
+        for (id, p) in self.idx.text.iter_paths() {
             if notes_only && !matches!(FileKind::from_path(p), FileKind::Note | FileKind::Canvas) {
                 continue;
             }
-            let hay = if name_only { vault::file_name(p) } else { p.as_str() };
-            let hit = if case { hay.contains(needle) } else { fold(hay).contains(&fold(needle)) };
-            if hit {
-                if let Some(id) = self.idx.doc_id(p) {
-                    b.set(id as usize);
-                }
+            let hay = if name_only { vault::file_name(p) } else { p };
+            if hay.contains(needle) {
+                b.set(id as usize);
             }
         }
         b
@@ -524,8 +625,9 @@ impl<'a> Ctx<'a> {
 
     fn path_regex(&self, re: &Regex, name_only: bool) -> Bitset {
         let mut b = Bitset::new(self.cap);
-        for (p, _) in self.idx.files.iter() {
-            let hay = if name_only { vault::file_name(p) } else { p.as_str() };
+        for f in self.idx.files() {
+            let p = f.path.as_str();
+            let hay = if name_only { vault::file_name(p) } else { p };
             if re.is_match(hay) {
                 if let Some(id) = self.idx.doc_id(p) {
                     b.set(id as usize);
@@ -606,14 +708,19 @@ impl<'a> Ctx<'a> {
         match q {
             Query::And(_) | Query::Or(_) | Query::Not(_) | Query::All => self.eval(q, case),
             Query::Case(c, x) => self.eval_within(x, *c, within),
-            Query::Term { text, field, case: tcase, .. } => {
+            Query::Term {
+                text,
+                folded: f,
+                field,
+                case: tcase,
+                ..
+            } => {
                 let case = tcase.unwrap_or(case);
                 match field {
                     Field::File => self.path_scan(text, true, false, case),
                     Field::Path => self.path_scan(text, false, false, case),
                     Field::Content | Field::Default => {
-                        let f = fold(text);
-                        let mut cand = self.content_candidates(&f);
+                        let mut cand = self.content_candidates(f);
                         cand.and_with(within);
                         let exact_by_index = !case && f.chars().all(is_word_char) && !f.is_empty();
                         if !exact_by_index {
@@ -621,7 +728,13 @@ impl<'a> Ctx<'a> {
                             for id in ids {
                                 let ok = self
                                     .text(id as u32)
-                                    .map(|t| if case { t.contains(text.as_str()) } else { fold(&t).contains(&f) })
+                                    .map(|t| {
+                                        if case {
+                                            t.contains(text.as_str())
+                                        } else {
+                                            fold(&t).contains(f.as_str())
+                                        }
+                                    })
                                     .unwrap_or(false);
                                 if !ok {
                                     cand.clear(id);
@@ -636,7 +749,11 @@ impl<'a> Ctx<'a> {
                 }
             }
             Query::Regex { re, src, field } => {
-                let re = if case { build_regex(src, true).unwrap_or_else(|_| re.clone()) } else { re.clone() };
+                let re = if case {
+                    build_regex(src, true).unwrap_or_else(|_| re.clone())
+                } else {
+                    re.clone()
+                };
                 match field {
                     Field::File => self.path_regex(&re, true),
                     Field::Path => self.path_regex(&re, false),
@@ -645,7 +762,11 @@ impl<'a> Ctx<'a> {
                         cand.and_with(within);
                         let ids: Vec<usize> = cand.iter().collect();
                         for id in ids {
-                            if !self.text(id as u32).map(|t| re.is_match(&t)).unwrap_or(false) {
+                            if !self
+                                .text(id as u32)
+                                .map(|t| re.is_match(&t))
+                                .unwrap_or(false)
+                            {
                                 cand.clear(id);
                             }
                         }
@@ -660,46 +781,45 @@ impl<'a> Ctx<'a> {
                 }
             }
             Query::Tag(t) => {
-                let mut b = Bitset::new(self.cap);
-                let child = format!("{t}/");
-                for n in self.idx.notes.values() {
-                    if n.doc.tags.iter().any(|x| {
-                        let f = fold(&x.name);
-                        f == *t || f.starts_with(&child)
-                    }) {
-                        if let Some(id) = self.idx.doc_id(&n.path) {
-                            b.set(id as usize);
-                        }
-                    }
-                }
-                b
+                let files = self.idx.facets.tag_files(t, &self.idx.strings);
+                self.files_within(&files, within)
             }
             Query::Prop { name, cond } => {
-                let mut b = Bitset::new(self.cap);
-                for n in self.idx.notes.values() {
-                    if prop_matches(n.prop(name), cond, case) {
-                        if let Some(id) = self.idx.doc_id(&n.path) {
-                            b.set(id as usize);
-                        }
-                    }
-                }
-                b
+                let items = matches!(cond, PropCond::Value(_));
+                let files = self.idx.facets.prop_files(
+                    &name.to_lowercase(),
+                    &self.idx.strings,
+                    items,
+                    |v| prop_matches(Some(v), cond, case),
+                );
+                self.files_within(&files, within)
             }
             Query::Task(filter, sub) => {
+                let mut scope = self.prefilter(sub);
+                scope.and_with(within);
+                let store = &self.idx.facets.tasks;
                 let mut b = Bitset::new(self.cap);
-                for n in self.idx.notes.values() {
-                    let hit = n.doc.tasks.iter().any(|t| {
-                        let st = match filter {
-                            TaskFilter::All => true,
-                            TaskFilter::Todo => !t.is_done(),
-                            TaskFilter::Done => t.is_done(),
-                        };
-                        st && fragment_matches(sub, &t.text, &fold(&t.text), case)
-                    });
-                    if hit {
-                        if let Some(id) = self.idx.doc_id(&n.path) {
-                            b.set(id as usize);
+                let mut last: Option<(FileId, Option<u32>)> = None;
+                for t in store.iter() {
+                    let doc = match last {
+                        Some((f, d)) if f == t.file => d,
+                        _ => {
+                            let d = self.idx.doc_of(t.file);
+                            last = Some((t.file, d));
+                            d
                         }
+                    };
+                    let Some(doc) = doc else { continue };
+                    if !scope.get(doc as usize) || b.get(doc as usize) {
+                        continue;
+                    }
+                    let st = match filter {
+                        TaskFilter::All => true,
+                        TaskFilter::Todo => !t.is_done(),
+                        TaskFilter::Done => t.is_done(),
+                    };
+                    if st && fragment_matches(sub, store.text(t), store.folded(t), case) {
+                        b.set(doc as usize);
                     }
                 }
                 b
@@ -709,7 +829,10 @@ impl<'a> Ctx<'a> {
                 cand.and_with(within);
                 let ids: Vec<usize> = cand.iter().collect();
                 for id in ids {
-                    let ok = self.text(id as u32).map(|t| scoped_match(*scope, sub, &t, case)).unwrap_or(false);
+                    let ok = self
+                        .text(id as u32)
+                        .map(|t| scoped_match(*scope, sub, &t, case))
+                        .unwrap_or(false);
                     if !ok {
                         cand.clear(id);
                     }
@@ -719,10 +842,23 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// Documents of the given files that are in `within`.
+    fn files_within(&self, files: &[FileId], within: &Bitset) -> Bitset {
+        let mut b = Bitset::new(self.cap);
+        for f in files {
+            if let Some(d) = self.idx.doc_of(*f) {
+                if within.get(d as usize) {
+                    b.set(d as usize);
+                }
+            }
+        }
+        b
+    }
+
     /// Superset of documents that could contain a match of `q` in their content.
     fn prefilter(&self, q: &Query) -> Bitset {
         match q {
-            Query::Term { text, .. } => self.content_candidates(&fold(text)),
+            Query::Term { folded, .. } => self.content_candidates(folded),
             Query::And(v) => {
                 let mut acc = self.content_docs();
                 for x in v {
@@ -774,7 +910,10 @@ fn required_literals(src: &str) -> Option<Vec<String>> {
     for l in lits {
         let s = String::from_utf8_lossy(l.as_bytes()).to_string();
         // longest run of word characters is a necessary substring
-        let best = s.split(|c: char| !is_word_char(c)).max_by_key(|p| p.len()).unwrap_or("");
+        let best = s
+            .split(|c: char| !is_word_char(c))
+            .max_by_key(|p| p.len())
+            .unwrap_or("");
         if best.chars().count() < 2 {
             return None;
         }
@@ -788,7 +927,9 @@ fn required_literals(src: &str) -> Option<Vec<String>> {
 fn cost(q: &Query) -> u8 {
     match q {
         Query::Tag(_) | Query::Prop { .. } => 0,
-        Query::Term { text, case: None, .. } if text.chars().all(is_word_char) => 1,
+        Query::Term {
+            text, case: None, ..
+        } if text.chars().all(is_word_char) => 1,
         Query::Term { .. } => 2,
         Query::Task(..) => 2,
         Query::Not(_) => 4,
@@ -822,16 +963,23 @@ fn fragment_matches(q: &Query, orig: &str, folded: &str, case: bool) -> bool {
         Query::And(v) => v.iter().all(|x| fragment_matches(x, orig, folded, case)),
         Query::Or(v) => v.iter().any(|x| fragment_matches(x, orig, folded, case)),
         Query::Not(x) => !fragment_matches(x, orig, folded, case),
-        Query::Term { text, case: tc, .. } => {
+        Query::Term {
+            text,
+            folded: needle,
+            case: tc,
+            ..
+        } => {
             if tc.unwrap_or(case) {
                 orig.contains(text.as_str())
             } else {
-                folded.contains(&fold(text))
+                folded.contains(needle.as_str())
             }
         }
         Query::Regex { re, src, .. } => {
             if case {
-                build_regex(src, true).map(|r| r.is_match(orig)).unwrap_or(false)
+                build_regex(src, true)
+                    .map(|r| r.is_match(orig))
+                    .unwrap_or(false)
             } else {
                 re.is_match(orig)
             }
@@ -840,7 +988,9 @@ fn fragment_matches(q: &Query, orig: &str, folded: &str, case: bool) -> bool {
             let needle = format!("#{t}");
             folded.match_indices(&needle).any(|(i, _)| {
                 let after = folded[i + needle.len()..].chars().next();
-                after.map(|c| !(is_word_char(c) || c == '-') || c == '/').unwrap_or(true)
+                after
+                    .map(|c| !(is_word_char(c) || c == '-') || c == '/')
+                    .unwrap_or(true)
             })
         }
         Query::Case(c, x) => fragment_matches(x, orig, folded, *c),
@@ -850,11 +1000,17 @@ fn fragment_matches(q: &Query, orig: &str, folded: &str, case: bool) -> bool {
 
 fn scoped_match(scope: Scope, sub: &Query, text: &str, case: bool) -> bool {
     match scope {
-        Scope::Line => text.lines().any(|l| fragment_matches(sub, l, &fold(l), case)),
+        Scope::Line => text
+            .lines()
+            .any(|l| fragment_matches(sub, l, &fold(l), case)),
         Scope::Block | Scope::Section => {
             let doc = parse::parse(text);
             let ranges: Vec<std::ops::Range<usize>> = if scope == Scope::Block {
-                doc.blocks.iter().filter(|b| b.kind != parse::BlockKind::ListItem).map(|b| b.range.clone()).collect()
+                doc.blocks
+                    .iter()
+                    .filter(|b| b.kind != parse::BlockKind::ListItem)
+                    .map(|b| b.range.clone())
+                    .collect()
             } else {
                 parse::flat_sections(&doc, text.len())
             };
@@ -870,9 +1026,16 @@ fn scoped_match(scope: Scope, sub: &Query, text: &str, case: bool) -> bool {
 fn highlight_terms(q: &Query, out: &mut Vec<Query>) {
     match q {
         Query::And(v) | Query::Or(v) => v.iter().for_each(|x| highlight_terms(x, out)),
-        Query::Term { field: Field::Content | Field::Default, .. } | Query::Regex { field: Field::Content | Field::Default, .. } => out.push(q.clone()),
+        Query::Term {
+            field: Field::Content | Field::Default,
+            ..
+        }
+        | Query::Regex {
+            field: Field::Content | Field::Default,
+            ..
+        } => out.push(q.clone()),
         Query::Scoped(_, x) | Query::Task(_, x) | Query::Case(_, x) => highlight_terms(x, out),
-        Query::Tag(t) => out.push(Query::Term { text: format!("#{t}"), field: Field::Content, case: None, exact: true }),
+        Query::Tag(t) => out.push(term(format!("#{t}"), Field::Content, true)),
         _ => {}
     }
 }
@@ -885,24 +1048,37 @@ pub fn match_lines(q: &Query, text: &str, max_lines: usize) -> Vec<MatchSpan> {
         return Vec::new();
     }
     let lines = LineIndex::new(text);
-    let mut spans_by_line: std::collections::BTreeMap<usize, Vec<(usize, usize)>> = Default::default();
+    let mut spans_by_line: std::collections::BTreeMap<usize, Vec<(usize, usize)>> =
+        Default::default();
     let (folded, map) = fold_with_map(text);
     for t in &terms {
         match t {
             Query::Term { text: needle, .. } => {
-                let fneedle = fold(needle);
+                let _ = needle;
+                let Query::Term {
+                    folded: fneedle, ..
+                } = t
+                else {
+                    continue;
+                };
                 if fneedle.is_empty() {
                     continue;
                 }
-                for (i, _) in folded.match_indices(&fneedle) {
+                for (i, _) in folded.match_indices(fneedle.as_str()) {
                     let (s, e) = map_range(&map, i, i + fneedle.len());
-                    spans_by_line.entry(lines.line_of(s)).or_default().push((s, e));
+                    spans_by_line
+                        .entry(lines.line_of(s))
+                        .or_default()
+                        .push((s, e));
                 }
             }
             Query::Regex { re, .. } => {
                 for m in re.find_iter(text) {
                     if m.start() < m.end() {
-                        spans_by_line.entry(lines.line_of(m.start())).or_default().push((m.start(), m.end()));
+                        spans_by_line
+                            .entry(lines.line_of(m.start()))
+                            .or_default()
+                            .push((m.start(), m.end()));
                     }
                 }
             }
@@ -915,8 +1091,16 @@ pub fn match_lines(q: &Query, text: &str, max_lines: usize) -> Vec<MatchSpan> {
         let le = text[ls..].find('\n').map(|i| ls + i).unwrap_or(text.len());
         let lt = text[ls..le].trim_end_matches('\r');
         spans.sort();
-        let spans = spans.into_iter().filter(|(s, _)| *s < ls + lt.len()).map(|(s, e)| (s - ls, (e - ls).min(lt.len()))).collect();
-        out.push(MatchSpan { line, text: lt.to_string(), spans });
+        let spans = spans
+            .into_iter()
+            .filter(|(s, _)| *s < ls + lt.len())
+            .map(|(s, e)| (s - ls, (e - ls).min(lt.len())))
+            .collect();
+        out.push(MatchSpan {
+            line,
+            text: lt.to_string(),
+            spans,
+        });
     }
     out
 }
@@ -924,20 +1108,34 @@ pub fn match_lines(q: &Query, text: &str, max_lines: usize) -> Vec<MatchSpan> {
 /// Run a query: total count, hits sorted by file name, the first `limit`
 /// hits carrying matching lines.
 pub fn search(idx: &Index, q: &Query, sort: SortOrder, limit: usize) -> SearchResult {
-    let ids = eval_ids(idx, q);
-    let mut paths: Vec<&str> = ids.iter().filter_map(|id| idx.text.path(*id)).collect();
-    sort_paths(idx, &mut paths, sort);
-    let total = paths.len();
-    let hits = paths
-        .into_iter()
+    let mut ids = eval_ids(idx, q);
+    let total = ids.len();
+    if limit < ids.len() / 4 {
+        // Only the first `limit` results are returned: partial selection, then sort.
+        let cmp = sort_cmp(idx, sort);
+        ids.select_nth_unstable_by(limit, &cmp);
+        ids.truncate(limit);
+        ids.sort_unstable_by(&cmp);
+    } else {
+        sort_ids(idx, &mut ids, sort);
+    }
+    let hits = ids
+        .iter()
+        .filter_map(|id| idx.text.path(*id))
         .take(limit)
         .map(|p| {
             let matches = if matches!(FileKind::from_path(p), FileKind::Note | FileKind::Canvas) {
-                idx.vault.read_text(p).map(|t| match_lines(q, &t, 20)).unwrap_or_default()
+                idx.vault
+                    .read_text(p)
+                    .map(|t| match_lines(q, &t, 20))
+                    .unwrap_or_default()
             } else {
                 Vec::new()
             };
-            SearchHit { path: p.to_string(), matches }
+            SearchHit {
+                path: p.to_string(),
+                matches,
+            }
         })
         .collect();
     SearchResult { total, hits }
@@ -945,7 +1143,12 @@ pub fn search(idx: &Index, q: &Query, sort: SortOrder, limit: usize) -> SearchRe
 
 /// Matching doc ids (unsorted).
 pub fn eval_ids(idx: &Index, q: &Query) -> Vec<u32> {
-    let ctx = Ctx { idx, cap: idx.text.capacity(), texts: Default::default(), global_case: false };
+    let ctx = Ctx {
+        idx,
+        cap: idx.text.capacity(),
+        texts: Default::default(),
+        global_case: false,
+    };
     let b = ctx.eval(q, ctx.global_case);
     b.iter().map(|i| i as u32).collect()
 }
@@ -953,26 +1156,40 @@ pub fn eval_ids(idx: &Index, q: &Query) -> Vec<u32> {
 /// Matching paths sorted by name (convenience for tests/TQL).
 pub fn search_paths(idx: &Index, query: &str) -> Result<Vec<String>, Error> {
     let q = parse(query)?;
-    let mut paths: Vec<&str> = eval_ids(idx, &q).into_iter().filter_map(|id| idx.text.path(id)).collect();
-    sort_paths(idx, &mut paths, SortOrder::NameAsc);
-    Ok(paths.into_iter().map(|s| s.to_string()).collect())
+    let mut ids = eval_ids(idx, &q);
+    sort_ids(idx, &mut ids, SortOrder::NameAsc);
+    Ok(ids
+        .into_iter()
+        .filter_map(|id| idx.text.path(id))
+        .map(|s| s.to_string())
+        .collect())
 }
 
-pub fn sort_paths(idx: &Index, paths: &mut Vec<&str>, sort: SortOrder) {
-    match sort {
-        SortOrder::NameAsc | SortOrder::NameDesc => {
-            let mut keyed: Vec<(String, &str)> = paths.iter().map(|p| (fold(vault::file_name(p)), *p)).collect();
-            keyed.sort();
-            if sort == SortOrder::NameDesc {
-                keyed.reverse();
-            }
-            *paths = keyed.into_iter().map(|(_, p)| p).collect();
-        }
-        SortOrder::ModifiedDesc | SortOrder::ModifiedAsc => {
-            paths.sort_by_key(|p| idx.files.get(*p).map(|f| f.mtime).unwrap_or(0));
-            if sort == SortOrder::ModifiedDesc {
-                paths.reverse();
-            }
+pub fn sort_ids(idx: &Index, ids: &mut [u32], sort: SortOrder) {
+    let cmp = sort_cmp(idx, sort);
+    ids.sort_unstable_by(cmp);
+}
+
+/// Total order on doc ids for a sort mode (ties broken by path).
+fn sort_cmp(idx: &Index, sort: SortOrder) -> impl Fn(&u32, &u32) -> std::cmp::Ordering + '_ {
+    let t = &idx.text;
+    let mt = move |id: u32| {
+        t.file_of(id)
+            .and_then(|f| idx.entry_by_id(f))
+            .map(|f| f.mtime)
+            .unwrap_or(0)
+    };
+    move |a: &u32, b: &u32| {
+        let by_name = || {
+            t.sort_key(*a)
+                .cmp(t.sort_key(*b))
+                .then_with(|| t.path(*a).cmp(&t.path(*b)))
+        };
+        match sort {
+            SortOrder::NameAsc => by_name(),
+            SortOrder::NameDesc => by_name().reverse(),
+            SortOrder::ModifiedAsc => mt(*a).cmp(&mt(*b)).then_with(by_name),
+            SortOrder::ModifiedDesc => mt(*b).cmp(&mt(*a)).then_with(by_name),
         }
     }
 }
@@ -1015,13 +1232,24 @@ mod tests {
         assert_eq!(s(&idx, "\"about meeting\""), Vec::<String>::new());
         assert_eq!(s(&idx, "foo-bar"), vec!["Recipes.md"]);
         assert_eq!(s(&idx, "personal"), vec!["personal/Meetup.md"]);
-        assert_eq!(s(&idx, ""), vec!["Meeting work.md", "personal/Meetup.md", "img/Photo.png", "Recipes.md"]);
+        assert_eq!(
+            s(&idx, ""),
+            vec![
+                "Meeting work.md",
+                "personal/Meetup.md",
+                "img/Photo.png",
+                "Recipes.md"
+            ]
+        );
     }
 
     #[test]
     fn boolean_ops() {
         let (_d, idx) = setup();
-        assert_eq!(s(&idx, "meeting work OR meetup personal"), vec!["Meeting work.md", "personal/Meetup.md"]);
+        assert_eq!(
+            s(&idx, "meeting work OR meetup personal"),
+            vec!["Meeting work.md", "personal/Meetup.md"]
+        );
         assert_eq!(s(&idx, "alpha -gamma"), Vec::<String>::new());
         assert_eq!(s(&idx, "alpha (gamma OR zzz)"), vec!["Recipes.md"]);
         assert_eq!(s(&idx, "-meeting -banana").len(), 2);
@@ -1056,7 +1284,10 @@ mod tests {
         let (_d, idx) = setup();
         assert_eq!(s(&idx, "[status]"), vec!["Meeting work.md", "Recipes.md"]);
         assert_eq!(s(&idx, "[status:done]"), vec!["Meeting work.md"]);
-        assert_eq!(s(&idx, "[status:done OR draft]"), vec!["Meeting work.md", "Recipes.md"]);
+        assert_eq!(
+            s(&idx, "[status:done OR draft]"),
+            vec!["Meeting work.md", "Recipes.md"]
+        );
         assert_eq!(s(&idx, "[duration:<5]"), vec!["Meeting work.md"]);
         assert_eq!(s(&idx, "[duration:>5]"), vec!["Recipes.md"]);
         assert_eq!(s(&idx, "[empty:null]"), vec!["Recipes.md"]);
@@ -1069,7 +1300,9 @@ mod tests {
         assert_eq!(s(&idx, r"/\d{4}-\d{2}-\d{2}/"), vec!["Meeting work.md"]);
         assert_eq!(s(&idx, "/ban+ana/"), vec!["Recipes.md"]);
         assert_eq!(s(&idx, "path:/^img\\//"), vec!["img/Photo.png"]);
-        assert!(required_literals("banana|split").unwrap().contains(&"banana".to_string()));
+        assert!(required_literals("banana|split")
+            .unwrap()
+            .contains(&"banana".to_string()));
         assert!(required_literals(r"\d+").is_none());
     }
 

@@ -192,7 +192,9 @@ fn wikilink_re() -> &'static Regex {
 
 fn tag_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?:^|[\s(\[,;])#([\p{L}\p{N}\p{Emoji_Presentation}_/\-]+)").unwrap())
+    RE.get_or_init(|| {
+        Regex::new(r"(?:^|[\s(\[,;])#([\p{L}\p{N}\p{Emoji_Presentation}_/\-]+)").unwrap()
+    })
 }
 
 fn block_id_re() -> &'static Regex {
@@ -210,7 +212,9 @@ fn task_re() -> &'static Regex {
 /// True if a tag body is valid: at least one non-digit and no trailing `/`.
 pub fn valid_tag(name: &str) -> bool {
     !name.is_empty()
-        && name.chars().any(|c| !c.is_ascii_digit() && c != '/' && c != '-' && c != '_')
+        && name
+            .chars()
+            .any(|c| !c.is_ascii_digit() && c != '/' && c != '-' && c != '_')
         && !name.starts_with('/')
 }
 
@@ -226,7 +230,11 @@ pub fn split_wikilink(inner: &str) -> (String, Option<String>, Option<String>) {
         Some(i) => (left[..i].trim(), Some(left[i + 1..].trim().to_string())),
         None => (left.trim(), None),
     };
-    (target.to_string(), sub.filter(|s| !s.is_empty()), display.filter(|s| !s.is_empty()))
+    (
+        target.to_string(),
+        sub.filter(|s| !s.is_empty()),
+        display.filter(|s| !s.is_empty()),
+    )
 }
 
 fn percent_decode(s: &str) -> String {
@@ -257,7 +265,9 @@ pub fn is_external(dest: &str) -> bool {
         Some(i) => {
             let scheme = &d[..i];
             !scheme.is_empty()
-                && scheme.chars().all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
+                && scheme
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
                 && scheme.len() > 1 // avoid Windows drive letters
         }
         None => false,
@@ -297,7 +307,10 @@ impl Exclusions {
 /// Parse a Markdown note.
 pub fn parse(text: &str) -> Document {
     let lines = LineIndex::new(text);
-    let mut doc = Document { line_count: if text.is_empty() { 0 } else { lines.len() }, ..Default::default() };
+    let mut doc = Document {
+        line_count: if text.is_empty() { 0 } else { lines.len() },
+        ..Default::default()
+    };
     let mut excl = Exclusions::default();
 
     // 1. Frontmatter
@@ -324,7 +337,12 @@ pub fn parse(text: &str) -> Document {
                 }
             }
         }
-        doc.frontmatter = Some(Frontmatter { range, yaml_range, props, error });
+        doc.frontmatter = Some(Frontmatter {
+            range,
+            yaml_range,
+            props,
+            error,
+        });
     }
     let body = &text[body_start..];
 
@@ -345,17 +363,26 @@ pub fn parse(text: &str) -> Document {
                     }
                 }
                 if matches!(tag, Tag::Item) {
-                    doc.blocks.push(Block { kind: BlockKind::ListItem, range: r.clone(), id: None, line: lines.line_of(r.start) });
+                    doc.blocks.push(Block {
+                        kind: BlockKind::ListItem,
+                        range: r.clone(),
+                        id: None,
+                        line: lines.line_of(r.start),
+                    });
                 }
                 match tag {
-                    Tag::Heading { level, .. } => heading = Some((heading_level(*level), r.start, String::new())),
+                    Tag::Heading { level, .. } => {
+                        heading = Some((heading_level(*level), r.start, String::new()))
+                    }
                     Tag::CodeBlock(_) | Tag::HtmlBlock => excl.push(r.clone()),
                     Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. } => {
                         let dest = dest_url.to_string();
                         if !dest.is_empty() && !is_external(&dest) {
                             let decoded = percent_decode(&dest);
                             let (target, sub) = match decoded.find('#') {
-                                Some(i) => (decoded[..i].to_string(), Some(decoded[i + 1..].to_string())),
+                                Some(i) => {
+                                    (decoded[..i].to_string(), Some(decoded[i + 1..].to_string()))
+                                }
                                 None => (decoded, None),
                             };
                             doc.links.push(Link {
@@ -371,22 +398,50 @@ pub fn parse(text: &str) -> Document {
                     }
                     _ => {}
                 }
-                if !matches!(tag, Tag::Emphasis | Tag::Strong | Tag::Strikethrough | Tag::Link { .. } | Tag::Image { .. } | Tag::Superscript | Tag::Subscript) {
+                if !matches!(
+                    tag,
+                    Tag::Emphasis
+                        | Tag::Strong
+                        | Tag::Strikethrough
+                        | Tag::Link { .. }
+                        | Tag::Image { .. }
+                        | Tag::Superscript
+                        | Tag::Subscript
+                ) {
                     depth += 1;
                 }
             }
             Event::End(tag) => {
-                if !matches!(tag, TagEnd::Emphasis | TagEnd::Strong | TagEnd::Strikethrough | TagEnd::Link | TagEnd::Image | TagEnd::Superscript | TagEnd::Subscript) {
+                if !matches!(
+                    tag,
+                    TagEnd::Emphasis
+                        | TagEnd::Strong
+                        | TagEnd::Strikethrough
+                        | TagEnd::Link
+                        | TagEnd::Image
+                        | TagEnd::Superscript
+                        | TagEnd::Subscript
+                ) {
                     depth = depth.saturating_sub(1);
                 }
                 if let TagEnd::Heading(_) = tag {
                     if let Some((level, start, t)) = heading.take() {
-                        doc.headings.push(Heading { level, text: t.trim().to_string(), range: start..r.end, line: lines.line_of(start) });
+                        doc.headings.push(Heading {
+                            level,
+                            text: t.trim().to_string(),
+                            range: start..r.end,
+                            line: lines.line_of(start),
+                        });
                     }
                 }
                 if depth == 0 {
                     if let Some((s, k)) = top_start.take() {
-                        doc.blocks.push(Block { kind: k, range: s..r.end, id: None, line: lines.line_of(s) });
+                        doc.blocks.push(Block {
+                            kind: k,
+                            range: s..r.end,
+                            id: None,
+                            line: lines.line_of(s),
+                        });
                     }
                 }
             }
@@ -403,14 +458,27 @@ pub fn parse(text: &str) -> Document {
                     h.push_str(t);
                 }
             }
-            Event::InlineMath(_) | Event::DisplayMath(_) | Event::Html(_) | Event::InlineHtml(_) => {
+            Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_) => {
                 excl.push(r.clone());
                 if depth == 0 {
-                    doc.blocks.push(Block { kind: BlockKind::Math, range: r.clone(), id: None, line: lines.line_of(r.start) });
+                    doc.blocks.push(Block {
+                        kind: BlockKind::Math,
+                        range: r.clone(),
+                        id: None,
+                        line: lines.line_of(r.start),
+                    });
                 }
             }
             Event::Rule if depth == 0 => {
-                doc.blocks.push(Block { kind: BlockKind::Rule, range: r.clone(), id: None, line: lines.line_of(r.start) });
+                doc.blocks.push(Block {
+                    kind: BlockKind::Rule,
+                    range: r.clone(),
+                    id: None,
+                    line: lines.line_of(r.start),
+                });
             }
             _ => {}
         }
@@ -462,7 +530,9 @@ pub fn parse(text: &str) -> Document {
         });
     }
     // Markdown links detected by pulldown inside excluded zones (e.g. comments) are dropped.
-    doc.links.retain(|l| l.kind == LinkKind::Wiki || !excl.contains(l.range.start) || l.range.start < body_start);
+    doc.links.retain(|l| {
+        l.kind == LinkKind::Wiki || !excl.contains(l.range.start) || l.range.start < body_start
+    });
     doc.links.sort_by_key(|l| l.range.start);
 
     // 5. Inline tags
@@ -478,17 +548,29 @@ pub fn parse(text: &str) -> Document {
             continue;
         }
         // inside a wikilink or markdown link target? (e.g. [[Note#Heading]])
-        if doc.links.iter().any(|l| l.range.start <= hash && hash < l.range.end) {
+        if doc
+            .links
+            .iter()
+            .any(|l| l.range.start <= hash && hash < l.range.end)
+        {
             continue;
         }
-        doc.tags.push(TagRef { name: name.to_string(), range: hash..hash + 1 + name.len(), line: lines.line_of(hash), from_frontmatter: false });
+        doc.tags.push(TagRef {
+            name: name.to_string(),
+            range: hash..hash + 1 + name.len(),
+            line: lines.line_of(hash),
+            from_frontmatter: false,
+        });
     }
 
     // 6. Block ids, tasks (line based)
     let mut line_no = lines.line_of(body_start);
     let mut pos = body_start;
     while pos < text.len() {
-        let end = text[pos..].find('\n').map(|i| pos + i).unwrap_or(text.len());
+        let end = text[pos..]
+            .find('\n')
+            .map(|i| pos + i)
+            .unwrap_or(text.len());
         let line = text[pos..end].trim_end_matches('\r');
         if let Some(c) = block_id_re().captures(line) {
             let g = c.get(1).unwrap();
@@ -500,7 +582,8 @@ pub fn parse(text: &str) -> Document {
             if !excl.contains(pos + c.get(1).unwrap().start()) {
                 let status = c.get(1).unwrap().as_str().chars().next().unwrap_or(' ');
                 let raw = c.get(2).unwrap().as_str();
-                doc.tasks.push(make_task(status, raw, line_no, pos..pos + line.len()));
+                doc.tasks
+                    .push(make_task(status, raw, line_no, pos..pos + line.len()));
             }
         }
         line_no += 1;
@@ -532,7 +615,11 @@ fn date_after(raw: &str, marker: &str) -> Option<String> {
     let i = raw.find(marker)?;
     let rest = raw[i + marker.len()..].trim_start();
     let d: String = rest.chars().take(10).collect();
-    if d.len() == 10 && d.as_bytes()[4] == b'-' && d.as_bytes()[7] == b'-' && d.chars().filter(|c| c.is_ascii_digit()).count() == 8 {
+    if d.len() == 10
+        && d.as_bytes()[4] == b'-'
+        && d.as_bytes()[7] == b'-'
+        && d.chars().filter(|c| c.is_ascii_digit()).count() == 8
+    {
         Some(d)
     } else {
         None
@@ -540,10 +627,18 @@ fn date_after(raw: &str, marker: &str) -> Option<String> {
 }
 
 fn make_task(status: char, raw: &str, line: usize, range: Range<usize>) -> Task {
-    let due = date_after(raw, "📅").or_else(|| date_after(raw, "[due::")).or_else(|| date_after(raw, "due::"));
-    let scheduled = date_after(raw, "⏳").or_else(|| date_after(raw, "[scheduled::")).or_else(|| date_after(raw, "scheduled::"));
-    let start = date_after(raw, "🛫").or_else(|| date_after(raw, "[start::")).or_else(|| date_after(raw, "start::"));
-    let done_date = date_after(raw, "✅").or_else(|| date_after(raw, "[completion::")).or_else(|| date_after(raw, "completion::"));
+    let due = date_after(raw, "📅")
+        .or_else(|| date_after(raw, "[due::"))
+        .or_else(|| date_after(raw, "due::"));
+    let scheduled = date_after(raw, "⏳")
+        .or_else(|| date_after(raw, "[scheduled::"))
+        .or_else(|| date_after(raw, "scheduled::"));
+    let start = date_after(raw, "🛫")
+        .or_else(|| date_after(raw, "[start::"))
+        .or_else(|| date_after(raw, "start::"));
+    let done_date = date_after(raw, "✅")
+        .or_else(|| date_after(raw, "[completion::"))
+        .or_else(|| date_after(raw, "completion::"));
     let priority = if raw.contains("🔺") {
         Some(5)
     } else if raw.contains("⏫") {
@@ -559,7 +654,14 @@ fn make_task(status: char, raw: &str, line: usize, range: Range<usize>) -> Task 
     };
     let recurrence = raw.find("🔁").map(|i| {
         let rest = &raw[i + "🔁".len()..];
-        let end = rest.find(|c: char| matches!(c, '📅' | '⏳' | '🛫' | '✅' | '⏫' | '🔼' | '🔽' | '🔺' | '⏬' | '^')).unwrap_or(rest.len());
+        let end = rest
+            .find(|c: char| {
+                matches!(
+                    c,
+                    '📅' | '⏳' | '🛫' | '✅' | '⏫' | '🔼' | '🔽' | '🔺' | '⏬' | '^'
+                )
+            })
+            .unwrap_or(rest.len());
         rest[..end].trim().to_string()
     });
     let tags = tag_re()
@@ -569,7 +671,19 @@ fn make_task(status: char, raw: &str, line: usize, range: Range<usize>) -> Task 
             valid_tag(n).then(|| n.to_string())
         })
         .collect();
-    Task { status, text: raw.trim().to_string(), line, range, due, scheduled, start, done_date, priority, recurrence, tags }
+    Task {
+        status,
+        text: raw.trim().to_string(),
+        line,
+        range,
+        due,
+        scheduled,
+        start,
+        done_date,
+        priority,
+        recurrence,
+        tags,
+    }
 }
 
 fn heading_level(l: HeadingLevel) -> u8 {
@@ -594,7 +708,9 @@ fn block_kind(tag: &Tag) -> Option<BlockKind> {
         Tag::Table(_) => BlockKind::Table,
         Tag::FootnoteDefinition(_) => BlockKind::Footnote,
         Tag::MetadataBlock(_) => BlockKind::Other,
-        Tag::DefinitionList | Tag::DefinitionListTitle | Tag::DefinitionListDefinition => BlockKind::Other,
+        Tag::DefinitionList | Tag::DefinitionListTitle | Tag::DefinitionListDefinition => {
+            BlockKind::Other
+        }
         _ => return None,
     })
 }
@@ -636,7 +752,10 @@ mod tests {
         let t = "---\ntags: [a, b/c]\naliases:\n  - Alt\n---\n# Title #x\nBody #tag/sub and #123 and [[Note#Head|shown]].\n";
         let d = parse(t);
         let fm = d.frontmatter.as_ref().unwrap();
-        assert_eq!(&t[fm.range.clone()], "---\ntags: [a, b/c]\naliases:\n  - Alt\n---\n");
+        assert_eq!(
+            &t[fm.range.clone()],
+            "---\ntags: [a, b/c]\naliases:\n  - Alt\n---\n"
+        );
         let names: Vec<_> = d.tags.iter().map(|t| t.name.as_str()).collect();
         assert_eq!(names, vec!["a", "b/c", "x", "tag/sub"]);
         assert_eq!(d.links.len(), 1);
@@ -651,7 +770,13 @@ mod tests {
     fn code_is_excluded() {
         let t = "```\n[[NotALink]] #nottag\n```\n`[[no]]` $[[no]]$ %% [[hidden]] %% [[yes]]\n";
         let d = parse(t);
-        assert_eq!(d.links.iter().map(|l| l.target.as_str()).collect::<Vec<_>>(), vec!["yes"]);
+        assert_eq!(
+            d.links
+                .iter()
+                .map(|l| l.target.as_str())
+                .collect::<Vec<_>>(),
+            vec!["yes"]
+        );
         assert!(d.tags.is_empty());
     }
 
@@ -663,7 +788,11 @@ mod tests {
         assert_eq!(d.links[0].display.as_deref(), Some("300"));
         let ids: Vec<_> = d.blocks.iter().filter_map(|b| b.id.clone()).collect();
         assert_eq!(ids, vec!["abc", "li-1"]);
-        let li = d.blocks.iter().find(|b| b.id.as_deref() == Some("li-1")).unwrap();
+        let li = d
+            .blocks
+            .iter()
+            .find(|b| b.id.as_deref() == Some("li-1"))
+            .unwrap();
         assert_eq!(li.kind, BlockKind::ListItem);
     }
 

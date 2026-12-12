@@ -32,11 +32,16 @@ pub fn is_date(s: &str) -> bool {
     b.len() == 10
         && b[4] == b'-'
         && b[7] == b'-'
-        && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
 }
 
 pub fn is_datetime(s: &str) -> bool {
-    s.len() >= 16 && is_date(&s[..10]) && matches!(s.as_bytes()[10], b'T' | b' ') && s.as_bytes()[13] == b':'
+    s.len() >= 16
+        && is_date(&s[..10])
+        && matches!(s.as_bytes()[10], b'T' | b' ')
+        && s.as_bytes()[13] == b':'
 }
 
 impl PropValue {
@@ -61,7 +66,11 @@ impl PropValue {
             PropValue::Number(n) => fmt_num(*n),
             PropValue::Text(s) => s.clone(),
             PropValue::List(v) => v.iter().map(|x| x.display()).collect::<Vec<_>>().join(", "),
-            PropValue::Map(m) => m.iter().map(|(k, v)| format!("{k}: {}", v.display())).collect::<Vec<_>>().join(", "),
+            PropValue::Map(m) => m
+                .iter()
+                .map(|(k, v)| format!("{k}: {}", v.display()))
+                .collect::<Vec<_>>()
+                .join(", "),
         }
     }
 
@@ -90,10 +99,14 @@ impl PropValue {
         match self {
             PropValue::Null => J::Null,
             PropValue::Bool(b) => J::Bool(*b),
-            PropValue::Number(n) => serde_json::Number::from_f64(*n).map(J::Number).unwrap_or(J::Null),
+            PropValue::Number(n) => serde_json::Number::from_f64(*n)
+                .map(J::Number)
+                .unwrap_or(J::Null),
             PropValue::Text(s) => J::String(s.clone()),
             PropValue::List(v) => J::Array(v.iter().map(|x| x.to_json()).collect()),
-            PropValue::Map(m) => J::Object(m.iter().map(|(k, v)| (k.clone(), v.to_json())).collect()),
+            PropValue::Map(m) => {
+                J::Object(m.iter().map(|(k, v)| (k.clone(), v.to_json())).collect())
+            }
         }
     }
 }
@@ -111,10 +124,15 @@ fn from_yaml(y: &Yaml) -> PropValue {
         Yaml::Null | Yaml::BadValue => PropValue::Null,
         Yaml::Boolean(b) => PropValue::Bool(*b),
         Yaml::Integer(i) => PropValue::Number(*i as f64),
-        Yaml::Real(r) => r.parse().map(PropValue::Number).unwrap_or_else(|_| PropValue::Text(r.clone())),
+        Yaml::Real(r) => r
+            .parse()
+            .map(PropValue::Number)
+            .unwrap_or_else(|_| PropValue::Text(r.clone())),
         Yaml::String(s) => PropValue::Text(s.clone()),
         Yaml::Array(a) => PropValue::List(a.iter().map(from_yaml).collect()),
-        Yaml::Hash(h) => PropValue::Map(h.iter().map(|(k, v)| (yaml_key(k), from_yaml(v))).collect()),
+        Yaml::Hash(h) => {
+            PropValue::Map(h.iter().map(|(k, v)| (yaml_key(k), from_yaml(v))).collect())
+        }
         Yaml::Alias(_) => PropValue::Null,
     }
 }
@@ -137,7 +155,10 @@ pub fn parse_yaml(yaml: &str) -> (Vec<(String, PropValue)>, Option<String>) {
     }
     match YamlLoader::load_from_str(yaml) {
         Ok(docs) => match docs.into_iter().next() {
-            Some(Yaml::Hash(h)) => (h.iter().map(|(k, v)| (yaml_key(k), from_yaml(v))).collect(), None),
+            Some(Yaml::Hash(h)) => (
+                h.iter().map(|(k, v)| (yaml_key(k), from_yaml(v))).collect(),
+                None,
+            ),
             Some(Yaml::Null) | None => (Vec::new(), None),
             Some(_) => (Vec::new(), Some("frontmatter is not a mapping".into())),
         },
@@ -148,7 +169,11 @@ pub fn parse_yaml(yaml: &str) -> (Vec<(String, PropValue)>, Option<String>) {
 /// Interpret a value as a list of strings: `[a, b]`, `"a, b"` or `"a b"` (tags).
 pub fn as_string_list(v: &PropValue) -> Vec<String> {
     match v {
-        PropValue::List(items) => items.iter().filter(|i| !i.is_empty()).map(|i| i.display()).collect(),
+        PropValue::List(items) => items
+            .iter()
+            .filter(|i| !i.is_empty())
+            .map(|i| i.display())
+            .collect(),
         PropValue::Text(s) => s
             .split(|c: char| c == ',' || c.is_whitespace())
             .filter(|p| !p.is_empty())
@@ -162,7 +187,11 @@ pub fn as_string_list(v: &PropValue) -> Vec<String> {
 /// Aliases: unlike tags, a plain string is one alias (spaces allowed).
 pub fn as_alias_list(v: &PropValue) -> Vec<String> {
     match v {
-        PropValue::List(items) => items.iter().filter(|i| !i.is_empty()).map(|i| i.display()).collect(),
+        PropValue::List(items) => items
+            .iter()
+            .filter(|i| !i.is_empty())
+            .map(|i| i.display())
+            .collect(),
         PropValue::Text(s) if !s.trim().is_empty() => vec![s.trim().to_string()],
         _ => Vec::new(),
     }
@@ -188,7 +217,10 @@ pub fn to_yaml_fragment(v: &PropValue) -> String {
             }
         }
         PropValue::Map(m) => {
-            let inner: Vec<String> = m.iter().map(|(k, v)| format!("{}: {}", yaml_quote(k), to_yaml_fragment(v))).collect();
+            let inner: Vec<String> = m
+                .iter()
+                .map(|(k, v)| format!("{}: {}", yaml_quote(k), to_yaml_fragment(v)))
+                .collect();
             format!("{{{}}}", inner.join(", "))
         }
     }
@@ -201,10 +233,16 @@ fn yaml_quote(s: &str) -> String {
         || s.contains(": ")
         || s.contains(" #")
         || s.contains('\n')
-        || matches!(s.to_ascii_lowercase().as_str(), "true" | "false" | "null" | "yes" | "no" | "~" | "on" | "off")
+        || matches!(
+            s.to_ascii_lowercase().as_str(),
+            "true" | "false" | "null" | "yes" | "no" | "~" | "on" | "off"
+        )
         || s.parse::<f64>().is_ok();
     if needs && !is_date(s) {
-        let esc = s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+        let esc = s
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
         format!("\"{esc}\"")
     } else {
         s.to_string()
@@ -217,12 +255,22 @@ mod tests {
 
     #[test]
     fn parses_types() {
-        let (p, e) = parse_yaml("a: 1\nb: true\nc: 2026-01-02\nd: [x, y]\ne:\nf: hi\ng: 1.5\nh: {k: v}");
+        let (p, e) =
+            parse_yaml("a: 1\nb: true\nc: 2026-01-02\nd: [x, y]\ne:\nf: hi\ng: 1.5\nh: {k: v}");
         assert!(e.is_none());
         let kinds: Vec<_> = p.iter().map(|(_, v)| v.kind()).collect();
         assert_eq!(
             kinds,
-            vec![PropKind::Number, PropKind::Checkbox, PropKind::Date, PropKind::List, PropKind::Null, PropKind::Text, PropKind::Number, PropKind::Map]
+            vec![
+                PropKind::Number,
+                PropKind::Checkbox,
+                PropKind::Date,
+                PropKind::List,
+                PropKind::Null,
+                PropKind::Text,
+                PropKind::Number,
+                PropKind::Map
+            ]
         );
         assert_eq!(p[3].1.display(), "x, y");
         assert_eq!(p[7].1.to_json(), serde_json::json!({"k":"v"}));
@@ -239,8 +287,14 @@ mod tests {
 
     #[test]
     fn lists() {
-        assert_eq!(as_string_list(&PropValue::Text("a, b c".into())), vec!["a", "b", "c"]);
-        assert_eq!(as_alias_list(&PropValue::Text("My Alias".into())), vec!["My Alias"]);
+        assert_eq!(
+            as_string_list(&PropValue::Text("a, b c".into())),
+            vec!["a", "b", "c"]
+        );
+        assert_eq!(
+            as_alias_list(&PropValue::Text("My Alias".into())),
+            vec!["My Alias"]
+        );
         assert_eq!(as_alias_list(&PropValue::Null), Vec::<String>::new());
     }
 
@@ -267,7 +321,10 @@ mod tests {
     fn datetime() {
         assert!(is_datetime("2026-01-01T10:00"));
         assert!(!is_datetime("2026-01-01"));
-        assert_eq!(PropValue::Text("2026-01-01 10:30".into()).kind(), PropKind::DateTime);
+        assert_eq!(
+            PropValue::Text("2026-01-01 10:30".into()).kind(),
+            PropKind::DateTime
+        );
         assert_eq!(fmt_num(2.0), "2");
         assert_eq!(PropValue::Text(" 4 ".into()).as_f64(), Some(4.0));
     }

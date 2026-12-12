@@ -27,7 +27,10 @@ pub enum FileKind {
 
 impl FileKind {
     pub fn from_path(p: &str) -> FileKind {
-        let ext = p.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+        let ext = p
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase())
+            .unwrap_or_default();
         match ext.as_str() {
             "md" | "markdown" => FileKind::Note,
             "canvas" => FileKind::Canvas,
@@ -83,7 +86,11 @@ pub fn normalize_rel(rel: &str) -> Result<String, Error> {
 }
 
 pub fn mtime_ms(md: &fs::Metadata) -> u64 {
-    md.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
+    md.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 impl Vault {
@@ -93,7 +100,9 @@ impl Vault {
         if !md.is_dir() {
             return Err(Error::InvalidPath(root.display().to_string()));
         }
-        Ok(Vault { root: fs::canonicalize(root)? })
+        Ok(Vault {
+            root: fs::canonicalize(root)?,
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -124,9 +133,12 @@ impl Vault {
     /// List every file of the vault (hidden folders skipped). Sorted by path.
     pub fn list_files(&self) -> Result<Vec<FileEntry>, Error> {
         let mut out = Vec::new();
-        let walker = walkdir::WalkDir::new(&self.root).follow_links(false).into_iter().filter_entry(|e| {
-            e.depth() == 0 || !e.file_name().to_str().map(is_ignored_name).unwrap_or(true)
-        });
+        let walker = walkdir::WalkDir::new(&self.root)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|e| {
+                e.depth() == 0 || !e.file_name().to_str().map(is_ignored_name).unwrap_or(true)
+            });
         for entry in walker {
             let entry = match entry {
                 Ok(e) => e,
@@ -135,12 +147,19 @@ impl Vault {
             if !entry.file_type().is_file() {
                 continue;
             }
-            let Some(rel) = self.rel(entry.path()) else { continue };
+            let Some(rel) = self.rel(entry.path()) else {
+                continue;
+            };
             let md = match entry.metadata() {
                 Ok(m) => m,
                 Err(_) => continue,
             };
-            out.push(FileEntry { kind: FileKind::from_path(&rel), path: rel, size: md.len(), mtime: mtime_ms(&md) });
+            out.push(FileEntry {
+                kind: FileKind::from_path(&rel),
+                path: rel,
+                size: md.len(),
+                mtime: mtime_ms(&md),
+            });
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
@@ -149,9 +168,12 @@ impl Vault {
     /// List folders (vault-relative), sorted.
     pub fn list_folders(&self) -> Result<Vec<String>, Error> {
         let mut out = Vec::new();
-        let walker = walkdir::WalkDir::new(&self.root).follow_links(false).into_iter().filter_entry(|e| {
-            e.depth() == 0 || !e.file_name().to_str().map(is_ignored_name).unwrap_or(true)
-        });
+        let walker = walkdir::WalkDir::new(&self.root)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|e| {
+                e.depth() == 0 || !e.file_name().to_str().map(is_ignored_name).unwrap_or(true)
+            });
         for e in walker.flatten() {
             if e.depth() > 0 && e.file_type().is_dir() {
                 if let Some(r) = self.rel(e.path()) {
@@ -165,7 +187,13 @@ impl Vault {
 
     pub fn read(&self, rel: &str) -> Result<Vec<u8>, Error> {
         let p = self.abs(rel)?;
-        fs::read(&p).map_err(|e| if e.kind() == io::ErrorKind::NotFound { Error::NotFound(rel.to_string()) } else { e.into() })
+        fs::read(&p).map_err(|e| {
+            if e.kind() == io::ErrorKind::NotFound {
+                Error::NotFound(rel.to_string())
+            } else {
+                e.into()
+            }
+        })
     }
 
     /// Read as UTF-8 text (lossy for invalid sequences; such files are still searchable).
@@ -251,11 +279,19 @@ impl Vault {
     /// Remove temporary files left by an interrupted atomic write.
     pub fn cleanup_temp_files(&self) -> Result<usize, Error> {
         let mut n = 0;
-        for e in walkdir::WalkDir::new(&self.root).follow_links(false).into_iter().flatten() {
-            if e.file_type().is_file() && e.file_name().to_str().map(|s| s.starts_with('.') && s.contains(TMP_MARKER)).unwrap_or(false) {
-                if fs::remove_file(e.path()).is_ok() {
-                    n += 1;
-                }
+        for e in walkdir::WalkDir::new(&self.root)
+            .follow_links(false)
+            .into_iter()
+            .flatten()
+        {
+            if e.file_type().is_file()
+                && e.file_name()
+                    .to_str()
+                    .map(|s| s.starts_with('.') && s.contains(TMP_MARKER))
+                    .unwrap_or(false)
+                && fs::remove_file(e.path()).is_ok()
+            {
+                n += 1;
             }
         }
         Ok(n)
@@ -296,10 +332,19 @@ static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Write `data` to `target` atomically: temp file in the same folder, fsync,
 /// copy permissions of the existing file, rename over the target, fsync folder.
 pub fn atomic_write(target: &Path, data: &[u8]) -> Result<(), Error> {
-    let dir = target.parent().ok_or_else(|| Error::InvalidPath(target.display().to_string()))?;
+    let dir = target
+        .parent()
+        .ok_or_else(|| Error::InvalidPath(target.display().to_string()))?;
     fs::create_dir_all(dir)?;
-    let name = target.file_name().and_then(|n| n.to_str()).ok_or_else(|| Error::InvalidPath(target.display().to_string()))?;
-    let tmp = dir.join(format!(".{name}{TMP_MARKER}{}-{}", std::process::id(), TMP_COUNTER.fetch_add(1, Ordering::Relaxed)));
+    let name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| Error::InvalidPath(target.display().to_string()))?;
+    let tmp = dir.join(format!(
+        ".{name}{TMP_MARKER}{}-{}",
+        std::process::id(),
+        TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
     let result = (|| -> Result<(), Error> {
         let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         f.write_all(data)?;
@@ -366,7 +411,10 @@ mod tests {
         assert!(v.exists("g/m.md"));
         assert!(v.rename("missing.md", "x.md").is_err());
         v.write_atomic("g/o.md", b"o").unwrap();
-        assert!(matches!(v.rename("g/m.md", "g/o.md"), Err(Error::Exists(_))));
+        assert!(matches!(
+            v.rename("g/m.md", "g/o.md"),
+            Err(Error::Exists(_))
+        ));
         let t = v.trash_local("g/m.md").unwrap();
         assert_eq!(t, ".trash/g/m.md");
         v.write_atomic("g/m.md", b"again").unwrap();
@@ -382,7 +430,14 @@ mod tests {
         v.write_atomic("a.md", b"1").unwrap();
         fs::set_permissions(d.path().join("a.md"), fs::Permissions::from_mode(0o600)).unwrap();
         v.write_atomic("a.md", b"2").unwrap();
-        assert_eq!(fs::metadata(d.path().join("a.md")).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(d.path().join("a.md"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
         fs::write(d.path().join(".a.md.tessella-tmp-1-1"), b"partial").unwrap();
         assert_eq!(v.cleanup_temp_files().unwrap(), 1);
     }

@@ -3,7 +3,9 @@
 
 pub mod bitset;
 pub mod error;
+pub mod facets;
 pub mod index;
+pub mod intern;
 pub mod normalize;
 pub mod parse;
 pub mod props;
