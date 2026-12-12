@@ -54,15 +54,15 @@ impl Postings {
             let mut v = 0u32;
             let mut shift = 0;
             loop {
-                let b = self.data[pos];
+                let b = *self.data.get(pos)?;
                 pos += 1;
-                v |= ((b & 0x7f) as u32) << shift;
+                v |= ((b & 0x7f) as u32).wrapping_shl(shift);
                 if b & 0x80 == 0 {
                     break;
                 }
                 shift += 7;
             }
-            acc = if first { v } else { acc + v };
+            acc = if first { v } else { acc.wrapping_add(v) };
             first = false;
             Some(acc)
         })
@@ -139,6 +139,108 @@ impl TextIndex {
 
     pub fn vocab_len(&self) -> usize {
         self.starts.len()
+    }
+
+    /// Serialize (for the on-disk cache).
+    pub fn encode(&self, w: &mut crate::codec::Writer) {
+        w.usize(self.docs.len());
+        for d in &self.docs {
+            match d {
+                Some(d) => {
+                    w.u8(1 | if d.content { 2 } else { 0 });
+                    w.u32(d.file);
+                    w.str(&d.path);
+                }
+                None => w.u8(0),
+            }
+        }
+        w.bytes(&self.buf);
+        w.usize(self.starts.len());
+        let mut prev = 0u32;
+        for s in &self.starts {
+            w.u32(s - prev);
+            prev = *s;
+        }
+        for p in &self.postings {
+            w.u32(p.len);
+            w.u32(p.last);
+            w.bytes(&p.data);
+        }
+        w.usize(self.dead);
+    }
+
+    pub fn decode(r: &mut crate::codec::Reader) -> Result<TextIndex, crate::Error> {
+        let bad = || crate::Error::Other("index cache is corrupt".into());
+        let mut t = TextIndex::new();
+        let n = r.len(1)?;
+        t.docs.reserve_exact(n);
+        for _ in 0..n {
+            let flag = r.u8()?;
+            if flag & 1 == 0 {
+                t.docs.push(None);
+                continue;
+            }
+            let file = r.u32()?;
+            let path = r.str()?;
+            let folded = fold(path);
+            let name_at = folded.rfind('/').map(|i| i + 1).unwrap_or(0) as u32;
+            let content = flag & 2 != 0;
+            t.alive += 1;
+            if content {
+                t.content_alive += 1;
+            }
+            t.docs.push(Some(DocSlot {
+                file,
+                path: path.into(),
+                folded: folded.into(),
+                name_at,
+                content,
+            }));
+        }
+        t.buf = r.bytes()?.to_vec();
+        let nw = r.len(1)?;
+        t.starts.reserve_exact(nw);
+        let mut acc = 0u32;
+        for _ in 0..nw {
+            acc = acc.checked_add(r.u32()?).ok_or_else(bad)?;
+            if acc as usize > t.buf.len() {
+                return Err(bad());
+            }
+            t.starts.push(acc);
+        }
+        t.vocab.reserve(nw);
+        for i in 0..nw {
+            let s = t.starts[i] as usize;
+            let e = if i + 1 < nw {
+                (t.starts[i + 1] as usize).checked_sub(1).ok_or_else(bad)?
+            } else {
+                t.buf.len()
+            };
+            let word = std::str::from_utf8(t.buf.get(s..e).ok_or_else(bad)?).map_err(|_| bad())?;
+            t.vocab.insert(word.into(), i as u32);
+        }
+        t.postings.reserve_exact(nw);
+        for _ in 0..nw {
+            let len = r.u32()?;
+            let last = r.u32()?;
+            let data = r.bytes()?.to_vec();
+            let p = Postings { data, last, len };
+            // ids must be strictly increasing, in range, and agree with the header
+            let (mut count, mut prev) = (0u32, None::<u32>);
+            for id in p.iter() {
+                if id as usize >= n || prev.map(|x| id <= x).unwrap_or(false) {
+                    return Err(bad());
+                }
+                prev = Some(id);
+                count += 1;
+            }
+            if count != len || prev.unwrap_or(0) != last || (len == 0 && last != 0) {
+                return Err(bad());
+            }
+            t.postings.push(p);
+        }
+        t.dead = r.usize()?;
+        Ok(t)
     }
 
     /// Add a document with its folded words (duplicates allowed).
@@ -396,6 +498,32 @@ pub fn name_key(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encode_roundtrip() {
+        let mut t = TextIndex::new();
+        let a = t.add(0, "x/Été.md", ["ete", "alpha"]);
+        let b = t.add(1, "c.png", []);
+        t.add(2, "d.md", ["alpha", "beta"]);
+        t.remove(b);
+        let mut w = crate::codec::Writer::new();
+        t.encode(&mut w);
+        let mut r = crate::codec::Reader::new(&w.buf);
+        let u = TextIndex::decode(&mut r).unwrap();
+        assert!(r.at_end());
+        assert_eq!(u.capacity(), 3);
+        assert_eq!(u.alive(), 2);
+        assert_eq!(u.path(a), Some("x/Été.md"));
+        assert_eq!(u.file_of(2), Some(2));
+        assert_eq!(u.sort_key(a), "ete.md");
+        assert_eq!(u.docs_with_word("alpha").count(), 2);
+        assert_eq!(u.docs_with_substring("et").count(), 2);
+        assert_eq!(u.vocab_len(), t.vocab_len());
+        // truncated data is rejected, never panics
+        for cut in 0..w.buf.len() {
+            let _ = TextIndex::decode(&mut crate::codec::Reader::new(&w.buf[..cut]));
+        }
+    }
 
     #[test]
     fn postings_roundtrip() {

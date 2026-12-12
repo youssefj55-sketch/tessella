@@ -325,8 +325,37 @@ fn main() {
                     .unwrap()
             );
         }
+        "save-cache" => {
+            let (idx, mut iv) = bench_index(Path::new(&args[2]));
+            let cf = PathBuf::from(arg(&args, "--cache").expect("--cache FILE"));
+            let t = Instant::now();
+            tessella_core::cache::save(&idx, &cf).expect("save");
+            iv["cache_save_ms"] = serde_json::json!(t.elapsed().as_secs_f64() * 1000.0);
+            iv["cache_bytes"] = serde_json::json!(fs::metadata(&cf).map(|m| m.len()).unwrap_or(0));
+            println!("{}", serde_json::to_string_pretty(&iv).unwrap());
+        }
+        "open" => {
+            // Startup path: load the cache, check every file on disk, re-read changed ones.
+            let rss0 = rss_kb();
+            let cf = PathBuf::from(arg(&args, "--cache").expect("--cache FILE"));
+            let vault = Vault::open(&args[2]).expect("vault");
+            let (idx, st) = tessella_core::cache::open(vault, Some(&cf)).expect("open");
+            let rss1 = rss_kb();
+            let q = query::parse("zxqrareten").unwrap();
+            let t = Instant::now();
+            let n = query::search(&idx, &q, query::SortOrder::NameAsc, 50).total;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "stats": st, "notes": idx.note_count(), "rss_mb": rss1 as f64 / 1024.0,
+                    "rss_delta_mb": rss1.saturating_sub(rss0) as f64 / 1024.0,
+                    "first_search_ms": t.elapsed().as_secs_f64() * 1000.0, "first_search_results": n,
+                }))
+                .unwrap()
+            );
+        }
         _ => {
-            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR");
+            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR | save-cache DIR --cache FILE | open DIR --cache FILE");
             std::process::exit(2);
         }
     }

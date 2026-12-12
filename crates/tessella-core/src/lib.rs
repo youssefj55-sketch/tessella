@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 
 pub mod bitset;
+pub mod cache;
+pub mod codec;
 pub mod error;
 pub mod facets;
 pub mod index;

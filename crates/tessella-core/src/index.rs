@@ -10,6 +10,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::bitset::Bitset;
+use crate::codec::{Reader, Writer};
 use crate::facets::{Facets, NoteFacts};
 use crate::intern::{Interner, Sym};
 use crate::normalize::{fold, words};
@@ -404,6 +405,133 @@ impl Index {
             note,
         }));
         fid
+    }
+
+    // ------------------------------------------------------------ cache encoding
+
+    /// Serialize the whole index (see `cache`).
+    pub fn encode(&self, w: &mut Writer) {
+        self.strings.encode(w);
+        w.usize(self.recs.len());
+        for rec in &self.recs {
+            let Some(rec) = rec else {
+                w.u8(0);
+                continue;
+            };
+            w.u8(if rec.note.is_some() { 2 } else { 1 });
+            w.str(&rec.entry.path);
+            w.uv(rec.entry.size);
+            w.uv(rec.entry.mtime);
+            w.u32(rec.doc_id);
+            if let Some(n) = &rec.note {
+                encode_note(n, w);
+            }
+        }
+        self.text.encode(w);
+        self.facets.tasks.encode(w);
+    }
+
+    /// Rebuild an index from its serialized form. The vault is not read.
+    pub fn decode(vault: Vault, r: &mut Reader) -> Result<Index, Error> {
+        let bad = || Error::Other("index cache is corrupt".into());
+        let strings = Interner::decode(r)?;
+        let n = r.len(1)?;
+        let mut idx = Index {
+            vault,
+            text: TextIndex::new(),
+            facets: Facets::default(),
+            strings,
+            recs: Vec::with_capacity(n),
+            by_path: BTreeMap::new(),
+            note_count: 0,
+            names: HashMap::default(),
+            backlinks: HashMap::default(),
+            link_watch: HashMap::default(),
+        };
+        for fid in 0..n as FileId {
+            let flag = r.u8()?;
+            if flag == 0 {
+                idx.recs.push(None);
+                continue;
+            }
+            let path = r.str()?.to_string();
+            vault::normalize_rel(&path).map_err(|_| bad())?;
+            let size = r.uv()?;
+            let mtime = r.uv()?;
+            let doc_id = r.u32()?;
+            let note = if flag == 2 {
+                Some(Box::new(decode_note(r, &idx.strings)?))
+            } else {
+                None
+            };
+            for k in name_keys(&path) {
+                idx.names.entry(k).or_default().push(fid);
+            }
+            if let Some(nt) = &note {
+                idx.facets.add(fid, &nt.facts());
+                idx.note_count += 1;
+            }
+            if idx.by_path.insert(path.clone(), fid).is_some() {
+                return Err(bad());
+            }
+            let kind = FileKind::from_path(&path);
+            idx.recs.push(Some(FileRec {
+                entry: FileEntry {
+                    path,
+                    kind,
+                    size,
+                    mtime,
+                },
+                doc_id,
+                note,
+            }));
+        }
+        idx.text = TextIndex::decode(r)?;
+        idx.facets.tasks = crate::facets::TaskStore::decode(r)?;
+        // cross-checks between the parts
+        for (fid, rec) in idx.recs.iter().enumerate() {
+            if let Some(rec) = rec {
+                if idx.text.file_of(rec.doc_id) != Some(fid as FileId) {
+                    return Err(bad());
+                }
+                if let Some(nt) = &rec.note {
+                    if nt.resolved.iter().any(|t| {
+                        *t != NO_FILE
+                            && idx
+                                .recs
+                                .get(*t as usize)
+                                .map(|x| x.is_none())
+                                .unwrap_or(true)
+                    }) {
+                        return Err(bad());
+                    }
+                }
+            }
+        }
+        // link graph from the stored resolutions
+        for fid in 0..n as FileId {
+            let Some(nt) = idx.note_by_id(fid) else {
+                continue;
+            };
+            let pairs: Vec<(String, FileId)> = nt
+                .links
+                .iter()
+                .zip(nt.resolved.iter())
+                .map(|(l, t)| (target_key(idx.strings.resolve(l.target)), *t))
+                .collect();
+            for (i, (key, t)) in pairs.into_iter().enumerate() {
+                if !key.is_empty() {
+                    let w = idx.link_watch.entry(key).or_default();
+                    if w.last() != Some(&fid) {
+                        w.push(fid);
+                    }
+                }
+                if t != NO_FILE {
+                    idx.backlinks.entry(t).or_default().push((fid, i as u32));
+                }
+            }
+        }
+        Ok(idx)
     }
 
     // ------------------------------------------------------------ accessors
@@ -1011,6 +1139,185 @@ impl Index {
             ("tasks", self.facets.tasks.heap_bytes()),
         ]
     }
+}
+
+fn encode_prop(v: &PropValue, w: &mut Writer) {
+    match v {
+        PropValue::Null => w.u8(0),
+        PropValue::Bool(b) => w.u8(if *b { 2 } else { 1 }),
+        PropValue::Number(n) => {
+            w.u8(3);
+            w.f64(*n);
+        }
+        PropValue::Text(s) => {
+            w.u8(4);
+            w.str(s);
+        }
+        PropValue::List(items) => {
+            w.u8(5);
+            w.usize(items.len());
+            for i in items {
+                encode_prop(i, w);
+            }
+        }
+        PropValue::Map(m) => {
+            w.u8(6);
+            w.usize(m.len());
+            for (k, v) in m {
+                w.str(k);
+                encode_prop(v, w);
+            }
+        }
+    }
+}
+
+fn decode_prop(r: &mut Reader, depth: u32) -> Result<PropValue, Error> {
+    let bad = || Error::Other("index cache is corrupt".into());
+    if depth > 64 {
+        return Err(bad());
+    }
+    Ok(match r.u8()? {
+        0 => PropValue::Null,
+        1 => PropValue::Bool(false),
+        2 => PropValue::Bool(true),
+        3 => PropValue::Number(r.f64()?),
+        4 => PropValue::Text(r.str()?.to_string()),
+        5 => {
+            let n = r.len(1)?;
+            let mut v = Vec::with_capacity(n);
+            for _ in 0..n {
+                v.push(decode_prop(r, depth + 1)?);
+            }
+            PropValue::List(v)
+        }
+        6 => {
+            let n = r.len(2)?;
+            let mut v = Vec::with_capacity(n);
+            for _ in 0..n {
+                let k = r.str()?.to_string();
+                v.push((k, decode_prop(r, depth + 1)?));
+            }
+            PropValue::Map(v)
+        }
+        _ => return Err(bad()),
+    })
+}
+
+fn encode_note(n: &NoteEntry, w: &mut Writer) {
+    w.raw(&n.hash);
+    w.u32(n.word_count);
+    w.u32(n.line_count);
+    w.u8(n.frontmatter_error as u8);
+    w.usize(n.headings.len());
+    for h in n.headings.iter() {
+        w.u8(h.level);
+        w.u32(h.line);
+        w.str(&h.text);
+    }
+    w.usize(n.block_ids.len());
+    for b in n.block_ids.iter() {
+        w.str(b);
+    }
+    w.usize(n.links.len());
+    for (l, t) in n.links.iter().zip(n.resolved.iter()) {
+        w.u32(l.target.raw());
+        w.u32(l.subpath.raw());
+        w.u32(l.line);
+        w.u8(l.flags);
+        w.uv(if *t == NO_FILE { 0 } else { *t as u64 + 1 });
+    }
+    w.usize(n.tags.len());
+    for (o, f) in n.tags.iter() {
+        w.u32(o.raw());
+        w.u32(f.raw());
+    }
+    w.usize(n.props.len());
+    for (k, lk, v) in n.props.iter() {
+        w.u32(k.raw());
+        w.u32(lk.raw());
+        encode_prop(v, w);
+    }
+    w.usize(n.aliases.len());
+    for a in n.aliases.iter() {
+        w.str(a);
+    }
+}
+
+fn decode_note(r: &mut Reader, strings: &Interner) -> Result<NoteEntry, Error> {
+    let bad = || Error::Other("index cache is corrupt".into());
+    let sym = |r: &mut Reader| -> Result<Sym, Error> { strings.sym(r.u32()?).ok_or_else(bad) };
+    let mut hash = [0u8; 16];
+    hash.copy_from_slice(r.raw(16)?);
+    let word_count = r.u32()?;
+    let line_count = r.u32()?;
+    let frontmatter_error = r.u8()? != 0;
+    let nh = r.len(3)?;
+    let mut headings = Vec::with_capacity(nh);
+    for _ in 0..nh {
+        let level = r.u8()?;
+        let line = r.u32()?;
+        headings.push(HeadingRec {
+            level,
+            line,
+            text: r.str()?.into(),
+        });
+    }
+    let nb = r.len(1)?;
+    let mut block_ids = Vec::with_capacity(nb);
+    for _ in 0..nb {
+        block_ids.push(r.str()?.into());
+    }
+    let nl = r.len(5)?;
+    let mut links = Vec::with_capacity(nl);
+    let mut resolved = Vec::with_capacity(nl);
+    for _ in 0..nl {
+        let target = sym(r)?;
+        let subpath = sym(r)?;
+        let line = r.u32()?;
+        let flags = r.u8()?;
+        links.push(LinkRec {
+            target,
+            subpath,
+            line,
+            flags,
+        });
+        let t = r.uv()?;
+        resolved.push(if t == 0 {
+            NO_FILE
+        } else {
+            FileId::try_from(t - 1).map_err(|_| bad())?
+        });
+    }
+    let nt = r.len(2)?;
+    let mut tags = Vec::with_capacity(nt);
+    for _ in 0..nt {
+        tags.push((sym(r)?, sym(r)?));
+    }
+    let np = r.len(3)?;
+    let mut props = Vec::with_capacity(np);
+    for _ in 0..np {
+        let k = sym(r)?;
+        let lk = sym(r)?;
+        props.push((k, lk, decode_prop(r, 0)?));
+    }
+    let na = r.len(1)?;
+    let mut aliases = Vec::with_capacity(na);
+    for _ in 0..na {
+        aliases.push(r.str()?.into());
+    }
+    Ok(NoteEntry {
+        hash,
+        word_count,
+        line_count,
+        headings: headings.into(),
+        block_ids: block_ids.into(),
+        links: links.into(),
+        resolved: resolved.into(),
+        tags: tags.into(),
+        props: props.into(),
+        aliases: aliases.into(),
+        frontmatter_error,
+    })
 }
 
 /// Prefer: same folder as the source, then fewer path segments, then shorter, then alphabetical.

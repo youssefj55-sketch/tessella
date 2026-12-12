@@ -10,6 +10,10 @@ pub struct Sym(u32);
 impl Sym {
     /// The empty string; always symbol 0.
     pub const EMPTY: Sym = Sym(0);
+
+    pub fn raw(self) -> u32 {
+        self.0
+    }
 }
 
 #[derive(Debug)]
@@ -53,6 +57,31 @@ impl Interner {
         &self.strs[s.0 as usize]
     }
 
+    /// Symbol from its raw number, if it exists in this interner.
+    pub fn sym(&self, raw: u32) -> Option<Sym> {
+        ((raw as usize) < self.strs.len()).then_some(Sym(raw))
+    }
+
+    pub fn encode(&self, w: &mut crate::codec::Writer) {
+        w.usize(self.strs.len());
+        for s in &self.strs[1..] {
+            w.str(s);
+        }
+    }
+
+    pub fn decode(r: &mut crate::codec::Reader) -> Result<Interner, crate::Error> {
+        let n = r.len(1)?;
+        let mut i = Interner::new();
+        i.map.reserve(n);
+        i.strs.reserve_exact(n);
+        for k in 1..n {
+            if i.intern(r.str()?) != Sym(k as u32) {
+                return Err(crate::Error::Other("index cache is corrupt".into()));
+            }
+        }
+        Ok(i)
+    }
+
     pub fn len(&self) -> usize {
         self.strs.len()
     }
@@ -79,5 +108,12 @@ mod tests {
         assert_eq!(i.get("x"), None);
         assert_eq!(i.intern(""), Sym::EMPTY);
         assert_eq!(i.len(), 3);
+        let mut w = crate::codec::Writer::new();
+        i.encode(&mut w);
+        let j = Interner::decode(&mut crate::codec::Reader::new(&w.buf)).unwrap();
+        assert_eq!(j.get("other"), Some(b));
+        assert_eq!(j.sym(2), Some(b));
+        assert_eq!(j.sym(3), None);
+        assert_eq!(b.raw(), 2);
     }
 }

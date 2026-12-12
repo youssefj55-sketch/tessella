@@ -158,6 +158,70 @@ impl TaskStore {
         self.folded.shrink_to_fit();
     }
 
+    pub fn encode(&self, w: &mut crate::codec::Writer) {
+        w.usize(self.items.len());
+        for it in &self.items {
+            w.u32(it.file);
+            w.u32(it.line);
+            w.u32(it.status as u32);
+            w.u32(it.orig.0);
+            w.u32(it.orig.1);
+            w.u32(it.folded.0);
+            w.u32(it.folded.1);
+        }
+        w.str(&self.orig);
+        w.str(&self.folded);
+    }
+
+    pub fn decode(r: &mut crate::codec::Reader) -> Result<TaskStore, crate::Error> {
+        let bad = || crate::Error::Other("index cache is corrupt".into());
+        let n = r.len(7)?;
+        let mut items = Vec::with_capacity(n);
+        for _ in 0..n {
+            let file = r.u32()?;
+            let line = r.u32()?;
+            let status = char::from_u32(r.u32()?).ok_or_else(bad)?;
+            let orig = (r.u32()?, r.u32()?);
+            let folded = (r.u32()?, r.u32()?);
+            items.push(TaskItem {
+                file,
+                line,
+                status,
+                orig,
+                folded,
+            });
+        }
+        let orig = r.str()?.to_string();
+        let folded = r.str()?.to_string();
+        let mut t = TaskStore {
+            items,
+            orig,
+            folded,
+            by_file: HashMap::default(),
+            dead: 0,
+        };
+        for (i, it) in t.items.iter().enumerate() {
+            let ok =
+                |(a, b): (u32, u32), s: &str| a <= b && s.get(a as usize..b as usize).is_some();
+            if !ok(it.orig, &t.orig) || !ok(it.folded, &t.folded) {
+                return Err(bad());
+            }
+            if it.file == DEAD {
+                t.dead += 1;
+                continue;
+            }
+            let i = i as u32;
+            match t.by_file.get_mut(&it.file) {
+                Some(r) if r.1 == i => r.1 = i + 1,
+                Some(_) => return Err(bad()),
+                None => {
+                    t.by_file.insert(it.file, (i, i + 1));
+                }
+            }
+        }
+        Ok(t)
+    }
+
     /// Release spare capacity (after a bulk build).
     pub fn shrink(&mut self) {
         self.compact();
@@ -461,5 +525,13 @@ mod tests {
         assert!(t[1].is_done());
         assert!(ts.heap_bytes() > 0);
         assert!(!ts.is_empty());
+        let mut w = crate::codec::Writer::new();
+        ts.encode(&mut w);
+        let u = TaskStore::decode(&mut crate::codec::Reader::new(&w.buf)).unwrap();
+        assert_eq!(u.len(), 8_000);
+        assert_eq!(u.text(&u.of_file(9_999)[0]), "Do it");
+        for cut in (0..w.buf.len()).step_by(997) {
+            let _ = TaskStore::decode(&mut crate::codec::Reader::new(&w.buf[..cut]));
+        }
     }
 }
