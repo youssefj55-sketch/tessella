@@ -229,6 +229,30 @@ fn wiki_candidates(dest: &str, keep_ext: bool) -> Vec<String> {
     (0..segs.len()).rev().map(|i| segs[i..].join("/")).collect()
 }
 
+/// Read a note for editing: `None` when it is not valid UTF-8 (such files are
+/// never rewritten, their links are reported instead).
+fn read_editable(
+    idx: &Index,
+    path: &str,
+) -> Result<Option<(String, crate::parse::Document)>, Error> {
+    let bytes = idx.vault.read(path)?;
+    match String::from_utf8(bytes) {
+        Ok(text) => {
+            let doc = parse::parse(&text);
+            Ok(Some((text, doc)))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
+fn not_utf8(path: &str) -> Skipped {
+    Skipped {
+        path: path.to_string(),
+        line: 0,
+        reason: "not valid UTF-8 text; its links were left as they are".into(),
+    }
+}
+
 fn hash(content: &[u8]) -> [u8; 32] {
     *blake3::hash(content).as_bytes()
 }
@@ -299,8 +323,20 @@ pub fn plan_moves(idx: &Index, moves: &[(String, String)]) -> Result<Plan, Error
     let mut sources: Vec<String> = sources.into_iter().collect();
     sources.sort();
     for src in sources {
-        let (text, doc) = idx.parse_note(&src)?;
         let src_new = new_of(&src);
+        let Some((text, doc)) = read_editable(idx, &src)? else {
+            let (_, doc) = idx.parse_note(&src)?;
+            let affected = doc.links.iter().any(|l| {
+                idx.resolve(&l.target, &src, l.kind).is_some_and(|r| {
+                    world.resolve(&l.target, &src_new, l.kind).as_deref()
+                        != Some(new_of(&r).as_str())
+                })
+            });
+            if affected {
+                plan.skipped.push(not_utf8(&src));
+            }
+            continue;
+        };
         let mut edits = Vec::new();
         for l in &doc.links {
             let Some(old_target) = idx.resolve(&l.target, &src, l.kind) else {
@@ -446,7 +482,10 @@ fn plan_subpath_rename(
     sources.sort();
     sources.dedup();
     for src in sources {
-        let (text, doc) = idx.parse_note(&src)?;
+        let Some((text, doc)) = read_editable(idx, &src)? else {
+            plan.skipped.push(not_utf8(&src));
+            continue;
+        };
         let mut edits = if src == path {
             own_edits.clone()
         } else {
@@ -549,7 +588,8 @@ pub fn plan_rename_heading(
     new_text: &str,
 ) -> Result<Plan, Error> {
     check_link_safe(new_text, "heading")?;
-    let (text, doc) = idx.parse_note(path)?;
+    let (text, doc) = read_editable(idx, path)?
+        .ok_or_else(|| Error::Other(format!("{path} is not valid UTF-8 text")))?;
     let h = doc
         .headings
         .iter()
@@ -596,7 +636,8 @@ pub fn plan_rename_block(idx: &Index, path: &str, old: &str, new: &str) -> Resul
             "a block id may only contain letters, digits and -".into(),
         ));
     }
-    let (text, doc) = idx.parse_note(path)?;
+    let (text, doc) = read_editable(idx, path)?
+        .ok_or_else(|| Error::Other(format!("{path} is not valid UTF-8 text")))?;
     let b = doc
         .blocks
         .iter()
