@@ -10,7 +10,31 @@ use tessella_core::index::Index;
 use tessella_core::parse::{self, LinkKind};
 use tessella_core::props::PropValue;
 use tessella_core::vault::Vault;
-use tessella_core::{propedit, query, refactor};
+use tessella_core::{propedit, query, refactor, render};
+
+/// Resolves every target to a note whose text is the fuzzed text itself, so
+/// embeds recurse as deep as the renderer allows.
+struct AnyResolver(String);
+impl render::Resolver for AnyResolver {
+    fn resolve(&self, target: &str, _from: &str, _md: bool) -> Option<String> {
+        (!target.contains('?')).then(|| {
+            if target.contains('.') {
+                target.to_string()
+            } else {
+                format!("{target}.md")
+            }
+        })
+    }
+    fn read(&self, _path: &str) -> Option<String> {
+        Some(self.0.clone())
+    }
+    fn file_url(&self, path: &str) -> String {
+        format!("asset://localhost/{path}")
+    }
+    fn note_url(&self, path: &str, _sub: Option<&str>) -> String {
+        format!("tessella://open/{path}")
+    }
+}
 
 /// Text made of Markdown-significant fragments, so the parser's tricky paths
 /// are hit far more often than with random characters.
@@ -109,6 +133,16 @@ proptest! {
     #[test]
     fn parse_markdownish(text in markdownish()) {
         check_document(&text);
+    }
+
+    #[test]
+    fn render_never_panics_and_stays_safe(text in markdownish(), extra in "\\PC{0,40}") {
+        let text = format!("{text}<script>x</script><img src=a onerror=b>{extra}");
+        let html = render::render(&text, "a.md", &AnyResolver(text.clone()), &render::RenderOptions::default());
+        prop_assert!(!html.contains("<script"), "{}", html);
+        // `onerror` may appear as escaped text, never inside a tag.
+        let in_tag = regex::Regex::new(r"<[^>]*\sonerror").unwrap();
+        prop_assert!(!in_tag.is_match(&html), "{}", html);
     }
 
     #[test]

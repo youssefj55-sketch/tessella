@@ -17,6 +17,7 @@ pub mod propedit;
 pub mod props;
 pub mod query;
 pub mod refactor;
+pub mod render;
 pub mod textindex;
 pub mod vault;
 pub mod watch;

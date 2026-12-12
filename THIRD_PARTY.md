@@ -9,6 +9,7 @@ No code from Obsidian or from its community plugins is used (see CLEANROOM.md).
 | Component | Version | Licence | Used for | Source |
 |---|---|---|---|---|
 | aho-corasick | 1.1.5 | Unlicense OR MIT | runtime | crates.io |
+| ammonia | 4.2.6 | MIT OR Apache-2.0 | runtime | crates.io |
 | arraydeque | 0.5.1 | MIT/Apache-2.0 | runtime | crates.io |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 | runtime | crates.io |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT | tests | crates.io |
@@ -29,19 +30,34 @@ No code from Obsidian or from its community plugins is used (see CLEANROOM.md).
 | crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 | runtime | crates.io |
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 | runtime | crates.io |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | runtime | crates.io |
+| cssparser | 0.38.0 | MPL-2.0 | runtime | crates.io |
 | diffy | 0.4.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| displaydoc | 0.2.7 | MIT OR Apache-2.0 | runtime | crates.io |
+| dtoa | 1.0.11 | MIT OR Apache-2.0 | runtime | crates.io |
+| dtoa-short | 0.3.5 | MPL-2.0 | runtime | crates.io |
 | either | 1.19.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | runtime | crates.io |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | tests | crates.io |
 | errno | 0.3.15 | MIT OR Apache-2.0 | tests | crates.io |
-| fastrand | 2.5.0 | Apache-2.0 OR MIT | tests | crates.io |
+| fastrand | 2.5.0 | Apache-2.0 OR MIT | build | crates.io |
 | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | build | crates.io |
 | fnv | 1.0.7 | Apache-2.0 / MIT | tests | crates.io |
 | foldhash | 0.1.5 | Zlib | runtime | crates.io |
+| form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | runtime | crates.io |
 | getrandom | 0.4.4 | MIT OR Apache-2.0 | tests | crates.io |
 | hashbrown | 0.15.5 | MIT OR Apache-2.0 | runtime | crates.io |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 | tests | crates.io |
 | hashlink | 0.10.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| html5ever | 0.40.1 | MIT OR Apache-2.0 | runtime | crates.io |
+| icu_collections | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| icu_locale_core | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| icu_normalizer | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| icu_normalizer_data | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| icu_properties | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| icu_properties_data | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| icu_provider | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| idna | 1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| idna_adapter | 1.2.2 | Apache-2.0 OR MIT | runtime | crates.io |
 | indexmap | 2.15.0 | Apache-2.0 OR MIT | tests | crates.io |
 | inotify | 0.11.5 | ISC | runtime | crates.io |
 | inotify-sys | 0.1.8 | ISC | runtime | crates.io |
@@ -49,16 +65,30 @@ No code from Obsidian or from its community plugins is used (see CLEANROOM.md).
 | jobserver | 0.1.35 | MIT OR Apache-2.0 | build | crates.io |
 | libc | 0.2.191 | MIT OR Apache-2.0 | runtime | crates.io |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | tests | crates.io |
+| litemap | 0.8.3 | Unicode-3.0 | runtime | crates.io |
+| lock_api | 0.4.14 | MIT OR Apache-2.0 | runtime | crates.io |
 | log | 0.4.35 | MIT OR Apache-2.0 | runtime | crates.io |
+| maplit | 1.0.2 | MIT/Apache-2.0 | runtime | crates.io |
+| markup5ever | 0.40.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | memchr | 2.8.4 | Unlicense OR MIT | runtime | crates.io |
 | mio | 1.2.6 | MIT | runtime | crates.io |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| new_debug_unreachable | 1.0.6 | MIT | runtime | crates.io |
 | notify | 8.2.2 | CC0-1.0 | runtime | crates.io |
 | notify-types | 2.3.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | nu-ansi-term | 0.50.3 | MIT | runtime | crates.io |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | tests | crates.io |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | tests | crates.io |
+| parking_lot | 0.12.5 | MIT OR Apache-2.0 | runtime | crates.io |
+| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | runtime | crates.io |
+| percent-encoding | 2.3.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| phf | 0.14.0 | MIT | runtime | crates.io |
+| phf_codegen | 0.14.0 | MIT | build | crates.io |
+| phf_generator | 0.14.0 | MIT | build | crates.io |
+| phf_shared | 0.14.0 | MIT | runtime | crates.io |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 | build | crates.io |
+| potential_utf | 0.1.6 | Unicode-3.0 | runtime | crates.io |
+| precomputed-hash | 0.1.1 | MIT | runtime | crates.io |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | tests | crates.io |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | runtime | crates.io |
 | proptest | 1.12.0 | MIT OR Apache-2.0 | tests | crates.io |
@@ -86,10 +116,18 @@ No code from Obsidian or from its community plugins is used (see CLEANROOM.md).
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | runtime | crates.io |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | build | crates.io |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | runtime | crates.io |
+| siphasher | 1.0.5 | MIT OR Apache-2.0 | runtime | crates.io |
+| smallvec | 1.16.6 | MIT OR Apache-2.0 | runtime | crates.io |
+| stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | runtime | crates.io |
+| string_cache | 0.11.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| string_cache_codegen | 0.11.2 | MIT OR Apache-2.0 | build | crates.io |
 | syn | 3.0.10 | MIT OR Apache-2.0 | runtime | crates.io |
+| synstructure | 0.14.0 | MIT | runtime | crates.io |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | tests | crates.io |
+| tendril | 0.5.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | runtime | crates.io |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | runtime | crates.io |
+| tinystr | 0.8.5 | Unicode-3.0 | runtime | crates.io |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | runtime | crates.io |
 | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | tests | crates.io |
 | toml_edit | 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 | tests | crates.io |
@@ -98,13 +136,25 @@ No code from Obsidian or from its community plugins is used (see CLEANROOM.md).
 | unicase | 2.10.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | runtime | crates.io |
 | unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | runtime | crates.io |
+| url | 2.5.9 | MIT OR Apache-2.0 | runtime | crates.io |
+| utf8_iter | 1.1.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| utf_types | 1.0.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | wait-timeout | 0.2.1 | MIT/Apache-2.0 | tests | crates.io |
 | walkdir | 2.5.1 | Unlicense/MIT | runtime | crates.io |
+| web_atoms | 0.3.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | winnow | 1.0.5 | MIT | tests | crates.io |
+| writeable | 0.6.4 | Unicode-3.0 | runtime | crates.io |
 | yaml-rust2 | 0.10.4 | MIT OR Apache-2.0 | runtime | crates.io |
+| yoke | 0.8.4 | Unicode-3.0 | runtime | crates.io |
+| yoke-derive | 0.8.4 | Unicode-3.0 | runtime | crates.io |
+| zerofrom | 0.1.8 | Unicode-3.0 | runtime | crates.io |
+| zerofrom-derive | 0.1.8 | Unicode-3.0 | runtime | crates.io |
+| zerotrie | 0.2.5 | Unicode-3.0 | runtime | crates.io |
+| zerovec | 0.11.9 | Unicode-3.0 | runtime | crates.io |
+| zerovec-derive | 0.11.7 | Unicode-3.0 | runtime | crates.io |
 | zmij | 1.0.23 | MIT | runtime | crates.io |
 | zstd | 0.13.6 | BSD-3-Clause | runtime | crates.io |
 | zstd-safe | 7.4.2 | BSD-3-Clause | runtime | crates.io |
 | zstd-sys | 2.2.0+zstd.1.6.0 | BSD-3-Clause AND BSD-2-Clause | runtime | crates.io |
 
-98 components.
+148 components.

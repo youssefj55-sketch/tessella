@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc 82922d4ead4ace18b3c56d521084ca1d4b4d066d57e3644a28a995499256235e # shrinks to before = "a: \n", after = "b: \n", value = "a:", body = ""
 cc 6f07fbf92c9092974ab6229d2a443a273589ab6ff453f167d8bba643450b2020 # shrinks to before = "a: \n", after = "b: \n", value = ",", body = ""
+cc e208c5267d45f637468e08d901d44163e272c6d66a4a0d47db5023115bde565b # shrinks to text = "```\n~~~", extra = ""
