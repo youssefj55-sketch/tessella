@@ -237,14 +237,15 @@ pub fn split_wikilink(inner: &str) -> (String, Option<String>, Option<String>) {
     )
 }
 
-fn percent_decode(s: &str) -> String {
+pub fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
+    let hex = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
+            if let (Some(h), Some(l)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push(h * 16 + l);
                 i += 3;
                 continue;
             }
@@ -253,6 +254,16 @@ fn percent_decode(s: &str) -> String {
         i += 1;
     }
     String::from_utf8(out).unwrap_or_else(|_| s.to_string())
+}
+
+#[cfg(test)]
+#[test]
+fn percent_decoding() {
+    assert_eq!(percent_decode("a%20b"), "a b");
+    assert_eq!(percent_decode("%aé%"), "%aé%");
+    assert_eq!(percent_decode("%C3%A9t%C3%A9"), "été");
+    assert_eq!(percent_decode("%ff"), "%ff");
+    assert_eq!(percent_decode("x%2"), "x%2");
 }
 
 /// True for link destinations that point outside the vault.

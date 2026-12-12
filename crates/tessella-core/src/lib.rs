@@ -15,6 +15,7 @@ pub mod normalize;
 pub mod parse;
 pub mod props;
 pub mod query;
+pub mod refactor;
 pub mod textindex;
 pub mod vault;
 pub mod watch;

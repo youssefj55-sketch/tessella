@@ -133,7 +133,7 @@ pub struct Index {
 }
 
 /// Keys under which a file can be found by a link target's last segment.
-fn name_keys(path: &str) -> Vec<String> {
+pub(crate) fn name_keys(path: &str) -> Vec<String> {
     let name = fold(vault::file_name(path));
     match FileKind::from_path(path) {
         FileKind::Note => {
@@ -149,13 +149,13 @@ fn name_keys(path: &str) -> Vec<String> {
 }
 
 /// Key used to look up a link target.
-fn target_key(target: &str) -> String {
+pub(crate) fn target_key(target: &str) -> String {
     let t = target.trim().trim_end_matches('/');
     fold(t.rsplit('/').next().unwrap_or(t))
 }
 
 /// Normalise `a/./b/../c` (no leading slash). None if it escapes the root.
-fn normalize_join(base_dir: &str, rel: &str) -> Option<String> {
+pub(crate) fn normalize_join(base_dir: &str, rel: &str) -> Option<String> {
     let mut parts: Vec<&str> = if base_dir.is_empty() {
         Vec::new()
     } else {
@@ -674,20 +674,8 @@ impl Index {
         let mut best: Option<(FileId, &str)> = None;
         for &c in cands {
             let Some(cp) = self.path_of(c) else { continue };
-            if has_dir {
-                let fc = fold(cp);
-                if ![&ft, &ft_md]
-                    .iter()
-                    .any(|s| fc == **s || fc.ends_with(&format!("/{s}")))
-                {
-                    continue;
-                }
-            } else {
-                let fname = fold(vault::file_name(cp));
-                let is_note = FileKind::from_path(cp) == FileKind::Note;
-                if !(fname == ft || (is_note && fold(vault::stem(cp)) == ft)) {
-                    continue;
-                }
+            if !name_matches(cp, &ft, &ft_md, has_dir) {
+                continue;
             }
             best = match best {
                 Some((bf, bp)) if !better_candidate(cp, bp, from_dir) => Some((bf, bp)),
@@ -1320,8 +1308,23 @@ fn decode_note(r: &mut Reader, strings: &Interner) -> Result<NoteEntry, Error> {
     })
 }
 
+/// Does `candidate` answer a by-name link whose folded target is `ft`
+/// (`ft_md` = `ft` with `.md`)?
+pub(crate) fn name_matches(candidate: &str, ft: &str, ft_md: &str, has_dir: bool) -> bool {
+    if has_dir {
+        let fc = fold(candidate);
+        [ft, ft_md]
+            .iter()
+            .any(|s| fc == *s || fc.ends_with(&format!("/{s}")))
+    } else {
+        let fname = fold(vault::file_name(candidate));
+        let is_note = FileKind::from_path(candidate) == FileKind::Note;
+        fname == ft || (is_note && fold(vault::stem(candidate)) == ft)
+    }
+}
+
 /// Prefer: same folder as the source, then fewer path segments, then shorter, then alphabetical.
-fn better_candidate(a: &str, b: &str, from_dir: &str) -> bool {
+pub(crate) fn better_candidate(a: &str, b: &str, from_dir: &str) -> bool {
     let same_a = vault::parent(a) == from_dir;
     let same_b = vault::parent(b) == from_dir;
     if same_a != same_b {

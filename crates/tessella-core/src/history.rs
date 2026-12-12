@@ -304,9 +304,7 @@ impl History {
                 let v = &self.log[i];
                 let age = now.saturating_sub(v.time);
                 // Rename records are tiny and needed to follow history.
-                let k = if v.reason == Reason::Rename {
-                    true
-                } else if kept_content < policy.keep_min {
+                let k = if v.reason == Reason::Rename || kept_content < policy.keep_min {
                     true
                 } else if age > policy.keep_days * DAY {
                     false
