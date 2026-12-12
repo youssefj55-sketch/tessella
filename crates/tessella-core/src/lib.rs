@@ -7,6 +7,7 @@ pub mod index;
 pub mod normalize;
 pub mod parse;
 pub mod props;
+pub mod query;
 pub mod textindex;
 pub mod vault;
 
