@@ -1,0 +1,10 @@
+[package]
+name = "tessella-bench"
+description = "Synthetic vault generator and core benchmarks for Tessella"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tessella-core = { workspace = true }
+serde_json = { workspace = true }
