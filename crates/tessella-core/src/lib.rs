@@ -4,15 +4,19 @@
 pub mod bitset;
 pub mod cache;
 pub mod codec;
+pub mod dirs;
 pub mod error;
 pub mod facets;
+pub mod history;
 pub mod index;
 pub mod intern;
+pub mod merge;
 pub mod normalize;
 pub mod parse;
 pub mod props;
 pub mod query;
 pub mod textindex;
 pub mod vault;
+pub mod watch;
 
 pub use error::Error;

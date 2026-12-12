@@ -23,24 +23,7 @@ pub const FORMAT: u32 = 1;
 /// re-read even if size and mtime match (same-millisecond edits).
 const MTIME_SLACK_MS: u64 = 2000;
 
-/// `$XDG_CACHE_HOME/tessella` (or `~/.cache/tessella`).
-pub fn cache_root() -> Option<PathBuf> {
-    if let Some(x) = std::env::var_os("XDG_CACHE_HOME").filter(|x| !x.is_empty()) {
-        let p = PathBuf::from(x);
-        if p.is_absolute() {
-            return Some(p.join("tessella"));
-        }
-    }
-    std::env::var_os("HOME")
-        .filter(|h| !h.is_empty())
-        .map(|h| PathBuf::from(h).join(".cache").join("tessella"))
-}
-
-/// Stable identifier of a vault, derived from its canonical path.
-pub fn vault_id(root: &Path) -> String {
-    let h = blake3::hash(root.as_os_str().as_encoded_bytes());
-    h.to_hex()[..16].to_string()
-}
+pub use crate::dirs::{cache_root, vault_id};
 
 /// Default cache file for a vault.
 pub fn default_cache_file(root: &Path) -> Option<PathBuf> {
