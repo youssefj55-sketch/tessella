@@ -1,0 +1,246 @@
+//! Property-based fuzzing of the Markdown analysis, the search query parser,
+//! property edits and rename planning. Runs in normal `cargo test`; set
+//! PROPTEST_CASES to run longer (CI nightly uses 20000).
+
+use std::fs;
+use std::ops::Range;
+
+use proptest::prelude::*;
+use tessella_core::index::Index;
+use tessella_core::parse::{self, LinkKind};
+use tessella_core::props::PropValue;
+use tessella_core::vault::Vault;
+use tessella_core::{propedit, query, refactor};
+
+/// Text made of Markdown-significant fragments, so the parser's tricky paths
+/// are hit far more often than with random characters.
+fn markdownish() -> impl Strategy<Value = String> {
+    let frag = prop_oneof![
+        Just("[[".to_string()),
+        Just("]]".to_string()),
+        Just("![[".to_string()),
+        Just("#".to_string()),
+        Just("^".to_string()),
+        Just("|".to_string()),
+        Just("\\".to_string()),
+        Just("---\n".to_string()),
+        Just("...\n".to_string()),
+        Just("`".to_string()),
+        Just("```\n".to_string()),
+        Just("~~~".to_string()),
+        Just("$$".to_string()),
+        Just("%%".to_string()),
+        Just("\n".to_string()),
+        Just("\r\n".to_string()),
+        Just("\r".to_string()),
+        Just("](".to_string()),
+        Just(")".to_string()),
+        Just("<".to_string()),
+        Just(">".to_string()),
+        Just("> ".to_string()),
+        Just("- [ ] ".to_string()),
+        Just("- [x] ".to_string()),
+        Just("1. ".to_string()),
+        Just("    ".to_string()),
+        Just("\t".to_string()),
+        Just("tags: [a, b]\n".to_string()),
+        Just("key: value\n".to_string()),
+        Just("%20".to_string()),
+        Just("%".to_string()),
+        Just("é".to_string()),
+        Just("🦀".to_string()),
+        Just("\u{feff}".to_string()),
+        Just("\u{301}".to_string()),
+        Just("📅 2026-01-02".to_string()),
+        Just("[^1]".to_string()),
+        Just("[a]: b.md\n".to_string()),
+        "[a-zA-Z0-9 /._-]{0,8}",
+    ];
+    prop::collection::vec(frag, 0..60).prop_map(|v| v.concat())
+}
+
+fn check_range(text: &str, r: &Range<usize>, what: &str) {
+    assert!(
+        r.start <= r.end && r.end <= text.len(),
+        "{what} range {r:?} out of bounds in {text:?}"
+    );
+    assert!(
+        text.is_char_boundary(r.start) && text.is_char_boundary(r.end),
+        "{what} range {r:?} splits a character in {text:?}"
+    );
+}
+
+fn check_document(text: &str) {
+    let doc = parse::parse(text);
+    let lines = text.split('\n').count();
+    if let Some(fm) = &doc.frontmatter {
+        check_range(text, &fm.range, "frontmatter");
+        check_range(text, &fm.yaml_range, "yaml");
+    }
+    for h in &doc.headings {
+        check_range(text, &h.range, "heading");
+        assert!(h.line < lines);
+        assert!((1..=6).contains(&h.level));
+    }
+    for b in &doc.blocks {
+        check_range(text, &b.range, "block");
+    }
+    for l in &doc.links {
+        check_range(text, &l.range, "link");
+        assert!(l.line < lines);
+        assert!(!l.target.contains('\n'));
+        let _ = parse::is_external(&l.target);
+    }
+    for t in &doc.tags {
+        check_range(text, &t.range, "tag");
+        assert!(parse::valid_tag(&t.name), "invalid tag {:?}", t.name);
+    }
+    for t in &doc.tasks {
+        check_range(text, &t.range, "task");
+    }
+    assert!(doc.line_count <= lines);
+    // Analysis is a pure function of the text.
+    assert_eq!(parse::parse(text), doc);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(1500)))]
+
+    #[test]
+    fn parse_markdownish(text in markdownish()) {
+        check_document(&text);
+    }
+
+    #[test]
+    fn parse_any_unicode(text in "\\PC{0,200}") {
+        check_document(&text);
+    }
+
+    #[test]
+    fn query_parser_never_panics(q in "[a-z:#\\[\\]()\"'/\\\\<>=*.^$| -]{0,40}") {
+        if let Ok(parsed) = query::parse(&q) {
+            let _ = query::explain(&parsed, true);
+            let _ = query::match_lines(&parsed, "some text with a b c\n# heading\n- [ ] task", 10);
+        }
+    }
+
+    #[test]
+    fn property_edits_touch_only_their_entry(
+        before in "[a-z]{1,3}: [a-z0-9]{0,4}\n",
+        after in "[a-z]{1,3}: [a-z0-9]{0,4}\n",
+        value in "\\PC{0,12}",
+        body in markdownish(),
+    ) {
+        let text = format!("---\n{before}target: old\n{after}---\n{body}");
+        let (_, y) = parse::find_frontmatter(&text).unwrap();
+        let (props, err) = tessella_core::props::parse_yaml(&text[y]);
+        prop_assume!(err.is_none() && props.iter().filter(|(k, _)| k == "target").count() == 1);
+        let out = propedit::set_property(&text, "target", Some(&PropValue::Text(value.clone()))).unwrap();
+        // Everything before and after the entry is byte-identical.
+        let head = format!("---\n{before}");
+        let tail = format!("{after}---\n{body}");
+        prop_assert!(out.starts_with(&head));
+        prop_assert!(out.ends_with(&tail));
+        let back = propedit::set_property(&out, "target", Some(&PropValue::Text("old".into()))).unwrap();
+        prop_assert_eq!(back, text);
+    }
+}
+
+/// Notes whose links point at each other in every supported style.
+fn vault_case() -> impl Strategy<Value = (Vec<(String, String)>, usize, String)> {
+    let names = prop::sample::subsequence(
+        vec![
+            "Alpha",
+            "beta",
+            "Gamma ray",
+            "d/Delta",
+            "d/e/Eps",
+            "Ünï",
+            "x (1)",
+        ],
+        3..7,
+    );
+    names
+        .prop_flat_map(|names| {
+            let n = names.len();
+            let link = (0..n, 0..6usize, prop::bool::ANY);
+            let note = prop::collection::vec((link, "[a-z ]{0,6}"), 0..6);
+            (
+                Just(names),
+                prop::collection::vec(note, n),
+                0..n,
+                "[A-Za-z]{1,6}( [a-z]{1,4})?",
+            )
+        })
+        .prop_map(|(names, notes, pick, new_name)| {
+            let paths: Vec<String> = names.iter().map(|n| format!("{n}.md")).collect();
+            let mut files = Vec::new();
+            for (i, links) in notes.iter().enumerate() {
+                let mut body = String::from("# Head\n");
+                for ((t, style, embed), filler) in links {
+                    let path = &paths[*t];
+                    let stem = path.trim_end_matches(".md");
+                    let base = stem.rsplit('/').next().unwrap();
+                    let bang = if *embed { "!" } else { "" };
+                    let l = match style {
+                        0 => format!("{bang}[[{base}]]"),
+                        1 => format!("[[{stem}|alias]]"),
+                        2 => format!("[[{base}#Head]]"),
+                        3 => format!("[t](</{path}>)"),
+                        4 => format!(
+                            "[t](/{})",
+                            path.replace(' ', "%20")
+                                .replace('(', "%28")
+                                .replace(')', "%29")
+                        ),
+                        _ => format!("[[{path}]]"),
+                    };
+                    body.push_str(&format!("{filler} {l} {filler}\n"));
+                }
+                files.push((paths[i].clone(), body));
+            }
+            (files, pick, new_name)
+        })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse::<u32>().ok()).map(|c| c / 10).unwrap_or(120)))]
+
+    #[test]
+    fn rename_keeps_every_link_and_every_other_byte((files, pick, new_name) in vault_case(), into_dir in prop::bool::ANY) {
+        let d = tempfile::tempdir().unwrap();
+        for (p, c) in &files {
+            let f = d.path().join(p);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, c).unwrap();
+        }
+        let mut idx = Index::build(Vault::open(d.path()).unwrap()).unwrap();
+        let from = files[pick].0.clone();
+        let to = if into_dir { format!("moved/{new_name}.md") } else { format!("{new_name}.md") };
+        prop_assume!(idx.file(&to).is_none());
+        // Resolution of every link before.
+        let before: Vec<(String, Vec<Option<String>>)> = files.iter().map(|(p, _)| {
+            let (_, doc) = idx.parse_note(p).unwrap();
+            (p.clone(), doc.links.iter().map(|l| idx.resolve(&l.target, p, l.kind)).collect())
+        }).collect();
+        let plan = refactor::plan_rename(&idx, &from, &to).unwrap();
+        prop_assert!(plan.skipped.is_empty(), "{:?}", plan.skipped);
+        let edited: Vec<String> = plan.files.iter().map(|f| f.new_path.clone()).collect();
+        refactor::apply(&mut idx, &plan, None, None).unwrap();
+        let moved = |p: &str| if p == from { to.clone() } else { p.to_string() };
+        for ((p, original), (_, resolved)) in files.iter().zip(&before) {
+            let now = moved(p);
+            let text = fs::read_to_string(d.path().join(&now)).unwrap();
+            if !edited.contains(&now) {
+                prop_assert_eq!(&text, original, "{} changed without being in the plan", now);
+            }
+            let doc = parse::parse(&text);
+            prop_assert_eq!(doc.links.len(), resolved.len(), "link count changed in {}", now);
+            for (l, r) in doc.links.iter().zip(resolved) {
+                let got = idx.resolve(&l.target, &now, l.kind);
+                prop_assert_eq!(got, r.as_deref().map(moved), "{} link {:?} ({:?})", now, l.target, l.kind == LinkKind::Wiki);
+                prop_assert_eq!(&l.subpath.is_some(), &text[l.range.clone()].contains('#'));
+            }
+        }
+    }
+}

@@ -226,27 +226,52 @@ pub fn to_yaml_fragment(v: &PropValue) -> String {
     }
 }
 
-fn yaml_quote(s: &str) -> String {
-    let needs = s.is_empty()
-        || s.starts_with(|c: char| "!&*-?:,[]{}#|>@`\"'% ".contains(c))
-        || s.ends_with(' ')
-        || s.contains(": ")
-        || s.contains(" #")
-        || s.contains('\n')
-        || matches!(
+pub(crate) fn yaml_quote(s: &str) -> String {
+    // Plain style only for unambiguous text; everything else is double-quoted.
+    let safe_char = |c: char| c.is_alphanumeric() || " .-_/,()+'&@!?".contains(c);
+    let plain = !s.is_empty()
+        && s.chars().all(safe_char)
+        && s.starts_with(char::is_alphanumeric)
+        && !s.ends_with(' ')
+        && !matches!(
             s.to_ascii_lowercase().as_str(),
-            "true" | "false" | "null" | "yes" | "no" | "~" | "on" | "off"
+            "true"
+                | "false"
+                | "null"
+                | "yes"
+                | "no"
+                | "~"
+                | "on"
+                | "off"
+                | "y"
+                | "n"
+                | ".nan"
+                | ".inf"
+                | "-.inf"
+                | "+.inf"
         )
-        || s.parse::<f64>().is_ok();
-    if needs && !is_date(s) {
-        let esc = s
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\n', "\\n");
-        format!("\"{esc}\"")
-    } else {
-        s.to_string()
+        && s.parse::<f64>().is_err()
+        && !s.starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == '+');
+    if plain || is_date(s) {
+        return s.to_string();
     }
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}' | '\u{feff}') => {
+                out.push_str(&format!("\\u{:04X}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 #[cfg(test)]

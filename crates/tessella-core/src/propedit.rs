@@ -175,17 +175,7 @@ fn find_entry<'a>(list: &'a [Entry], key: &str) -> Result<Option<&'a Entry>, Err
 }
 
 fn key_text(key: &str) -> String {
-    let plain = !key.is_empty()
-        && !key.starts_with(|c: char| "!&*-?:,[]{}#|>@`\"'% ".contains(c))
-        && !key.contains(": ")
-        && !key.contains(" #")
-        && !key.ends_with([' ', ':'])
-        && !key.contains(['\n', '\r', '\t']);
-    if plain {
-        key.to_string()
-    } else {
-        format!("\"{}\"", key.replace('\\', "\\\\").replace('"', "\\\""))
-    }
+    crate::props::yaml_quote(key)
 }
 
 fn entry_text(key_written: &str, v: &PropValue, nl: &str) -> String {
