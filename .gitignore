@@ -1,6 +1,9 @@
-/target
-node_modules/
-/ui/dist/
-/app/src-tauri/target
 *.deb
+/app/src-tauri/target
 /dist/
+/target
+/ui/dist/
+crates/tessella-app/gen/
+node_modules/
+ui/dist/
+ui/node_modules/

@@ -7,6 +7,7 @@ pub mod codec;
 pub mod dirs;
 pub mod error;
 pub mod facets;
+pub mod fuzzy;
 pub mod history;
 pub mod index;
 pub mod intern;

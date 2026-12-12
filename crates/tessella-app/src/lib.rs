@@ -1,0 +1,390 @@
+//! Tessella desktop application (Tauri 2). The commands below are thin
+//! wrappers over [`service::Workspace`]; the web interface lives in `ui/`.
+
+pub mod service;
+pub mod settings;
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::Serialize;
+use service::{Listing, NoteData, NoteMeta, OpenInfo, OutLink, PlanView, PropertyInfo, SaveOutcome, Sort, SwitchItem, Workspace};
+use settings::Settings;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tessella_core::history::{DiffHunk, Version};
+use tessella_core::index::{BacklinkHit, MentionHit, TagCount};
+use tessella_core::props::PropValue;
+use tessella_core::query::SearchResult;
+use tessella_core::watch::VaultWatcher;
+
+/// URL prefix of Tauri's asset protocol on Linux (see `convertFileSrc`).
+pub const ASSET_BASE: &str = "asset://localhost/";
+
+#[derive(Default)]
+pub struct AppState {
+    ws: Arc<Mutex<Option<Workspace>>>,
+    /// Bumped on every vault change so an old watcher thread stops.
+    generation: Arc<AtomicU64>,
+    settings: Mutex<Settings>,
+    /// File given on the command line or by a second launch, not yet opened.
+    pending_open: Mutex<Option<PathBuf>>,
+}
+
+type Res<T> = Result<T, String>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+fn with_ws<T>(state: &AppState, f: impl FnOnce(&mut Workspace) -> Result<T, tessella_core::Error>) -> Res<T> {
+    let mut guard = state.ws.lock().map_err(err)?;
+    let ws = guard.as_mut().ok_or_else(|| "no vault is open".to_string())?;
+    f(ws).map_err(err)
+}
+
+/// The vault a file belongs to: the nearest folder above it that holds a
+/// `.tessella` or `.obsidian` folder, else the file's own folder.
+pub fn locate_vault(file: &Path) -> (PathBuf, Option<String>) {
+    let start = if file.is_dir() { file.to_path_buf() } else { file.parent().map(Path::to_path_buf).unwrap_or_default() };
+    let mut dir = Some(start.as_path());
+    while let Some(d) = dir {
+        if d.join(".tessella").is_dir() || d.join(".obsidian").is_dir() {
+            break;
+        }
+        dir = d.parent();
+    }
+    let root = dir.map(Path::to_path_buf).unwrap_or(start);
+    let rel = if file.is_dir() { None } else { file.strip_prefix(&root).ok().map(|r| r.to_string_lossy().replace('\\', "/")) };
+    (root, rel)
+}
+
+#[derive(Serialize, Clone)]
+struct ChangedEvent {
+    paths: Vec<String>,
+}
+
+fn start_watcher(app: AppHandle, state: &AppState) {
+    let gen = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
+    let generation = state.generation.clone();
+    let ws = state.ws.clone();
+    let watcher = {
+        let guard = match ws.lock() {
+            Ok(g) => g,
+            Err(_) => return,
+        };
+        let Some(w) = guard.as_ref() else { return };
+        match VaultWatcher::start(&w.index.vault) {
+            Ok(mut watcher) => {
+                watcher.own = w.own.clone();
+                watcher
+            }
+            Err(e) => {
+                let _ = app.emit("vault:watch-error", e.to_string());
+                return;
+            }
+        }
+    };
+    std::thread::spawn(move || loop {
+        let changes = watcher.poll(Duration::from_millis(400), Duration::from_millis(120));
+        if generation.load(Ordering::SeqCst) != gen {
+            return;
+        }
+        if changes.is_empty() {
+            continue;
+        }
+        let paths = match ws.lock() {
+            Ok(mut g) => match g.as_mut() {
+                Some(w) => w.apply_fs_changes(&changes).unwrap_or_default(),
+                None => return,
+            },
+            Err(_) => return,
+        };
+        if !paths.is_empty() {
+            let _ = app.emit("vault:changed", ChangedEvent { paths });
+        }
+    });
+}
+
+#[tauri::command]
+fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenInfo> {
+    let root = PathBuf::from(&path);
+    if !root.is_dir() {
+        return Err(format!("not a folder: {path}"));
+    }
+    // Save the previous vault's index before switching.
+    if let Ok(g) = state.ws.lock() {
+        if let Some(w) = g.as_ref() {
+            let _ = w.save_cache();
+        }
+    }
+    let (ws, info) = Workspace::open(&root, None, None, ASSET_BASE).map_err(err)?;
+    let _ = app.asset_protocol_scope().allow_directory(ws.root(), true);
+    *state.ws.lock().map_err(err)? = Some(ws);
+    {
+        let mut s = state.settings.lock().map_err(err)?;
+        s.remember_vault(&info.root, tessella_core::history::now_ms());
+        if let Some(f) = Settings::default_file() {
+            let _ = s.save(&f);
+        }
+    }
+    start_watcher(app, &state);
+    Ok(info)
+}
+
+#[tauri::command]
+fn vault_close(state: State<AppState>) -> Res<()> {
+    state.generation.fetch_add(1, Ordering::SeqCst);
+    if let Some(w) = state.ws.lock().map_err(err)?.take() {
+        w.save_cache().map_err(err)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn vault_save_cache(state: State<AppState>) -> Res<()> {
+    with_ws(&state, |w| w.save_cache())
+}
+
+/// A file passed on the command line (or by a second launch) waiting to be opened:
+/// returns (vault root, file inside it).
+#[tauri::command]
+fn take_pending_open(state: State<AppState>) -> Res<Option<(String, Option<String>)>> {
+    let p = state.pending_open.lock().map_err(err)?.take();
+    Ok(p.map(|p| {
+        let (root, rel) = locate_vault(&p);
+        (root.to_string_lossy().to_string(), rel)
+    }))
+}
+
+#[tauri::command]
+fn settings_get(state: State<AppState>) -> Res<Settings> {
+    Ok(state.settings.lock().map_err(err)?.clone())
+}
+
+#[tauri::command]
+fn settings_set(state: State<AppState>, settings: Settings) -> Res<Settings> {
+    let mut s = state.settings.lock().map_err(err)?;
+    let mut new = settings.sanitized();
+    new.recent_vaults = s.recent_vaults.clone();
+    if let Some(f) = Settings::default_file() {
+        new.save(&f).map_err(err)?;
+    }
+    *s = new.clone();
+    Ok(new)
+}
+
+#[tauri::command]
+fn list(state: State<AppState>) -> Res<Listing> {
+    with_ws(&state, |w| w.list())
+}
+
+#[tauri::command]
+fn read(state: State<AppState>, path: String) -> Res<NoteData> {
+    with_ws(&state, |w| w.read(&path))
+}
+
+#[tauri::command]
+fn save(state: State<AppState>, path: String, text: String, base: Option<String>) -> Res<SaveOutcome> {
+    with_ws(&state, |w| w.save(&path, &text, base.as_deref()))
+}
+
+#[tauri::command]
+fn unique_path(state: State<AppState>, dir: String, stem: String, ext: String) -> Res<String> {
+    with_ws(&state, |w| Ok(w.unique_path(&dir, &stem, &ext)))
+}
+
+#[tauri::command]
+fn create_note(state: State<AppState>, path: String, text: String) -> Res<()> {
+    with_ws(&state, |w| w.create_note(&path, &text))
+}
+
+#[tauri::command]
+fn create_folder(state: State<AppState>, path: String) -> Res<()> {
+    with_ws(&state, |w| w.create_folder(&path))
+}
+
+#[tauri::command]
+fn delete(state: State<AppState>, path: String) -> Res<()> {
+    with_ws(&state, |w| w.delete(&path))
+}
+
+#[tauri::command]
+fn plan_rename(state: State<AppState>, from: String, to: String) -> Res<PlanView> {
+    with_ws(&state, |w| w.plan_rename(&from, &to))
+}
+
+#[tauri::command]
+fn plan_rename_heading(state: State<AppState>, path: String, line: usize, text: String) -> Res<PlanView> {
+    with_ws(&state, |w| w.plan_rename_heading(&path, line, &text))
+}
+
+#[tauri::command]
+fn plan_rename_block(state: State<AppState>, path: String, old: String, new: String) -> Res<PlanView> {
+    with_ws(&state, |w| w.plan_rename_block(&path, &old, &new))
+}
+
+#[tauri::command]
+fn plan_rename_property(state: State<AppState>, old: String, new: String) -> Res<PlanView> {
+    with_ws(&state, |w| w.plan_rename_property(&old, &new))
+}
+
+#[tauri::command]
+fn apply_plan(state: State<AppState>, id: u64) -> Res<Vec<String>> {
+    with_ws(&state, |w| w.apply_plan(id))
+}
+
+#[tauri::command]
+fn set_property(state: State<AppState>, path: String, key: String, value: Option<PropValue>) -> Res<()> {
+    with_ws(&state, |w| w.set_property(&path, &key, value))
+}
+
+#[tauri::command]
+fn rename_property_key(state: State<AppState>, path: String, old: String, new: String) -> Res<()> {
+    with_ws(&state, |w| w.rename_property_key(&path, &old, &new))
+}
+
+#[tauri::command]
+fn search(state: State<AppState>, query: String, sort: Option<Sort>, limit: Option<usize>) -> Res<SearchResult> {
+    with_ws(&state, |w| w.search(&query, sort.unwrap_or_default(), limit.unwrap_or(200)))
+}
+
+#[tauri::command]
+fn switcher(state: State<AppState>, query: String, limit: Option<usize>) -> Res<Vec<SwitchItem>> {
+    with_ws(&state, |w| Ok(w.switcher(&query, limit.unwrap_or(50))))
+}
+
+#[tauri::command]
+fn backlinks(state: State<AppState>, path: String) -> Res<Vec<BacklinkHit>> {
+    with_ws(&state, |w| Ok(w.backlinks(&path)))
+}
+
+#[tauri::command]
+fn outgoing(state: State<AppState>, path: String) -> Res<Vec<OutLink>> {
+    with_ws(&state, |w| Ok(w.outgoing(&path)))
+}
+
+#[tauri::command]
+fn unlinked(state: State<AppState>, path: String) -> Res<Vec<MentionHit>> {
+    with_ws(&state, |w| Ok(w.unlinked(&path)))
+}
+
+#[tauri::command]
+fn tags(state: State<AppState>) -> Res<Vec<TagCount>> {
+    with_ws(&state, |w| Ok(w.tags()))
+}
+
+#[tauri::command]
+fn properties(state: State<AppState>) -> Res<Vec<PropertyInfo>> {
+    with_ws(&state, |w| Ok(w.properties()))
+}
+
+#[tauri::command]
+fn meta(text: String) -> NoteMeta {
+    Workspace::meta(&text)
+}
+
+#[tauri::command]
+fn outline(text: String) -> Vec<service::HeadingItem> {
+    Workspace::outline(&text)
+}
+
+#[tauri::command]
+fn render(state: State<AppState>, path: String, text: String) -> Res<String> {
+    with_ws(&state, |w| Ok(w.render(&path, &text)))
+}
+
+#[tauri::command]
+fn resolve(state: State<AppState>, target: String, from: String) -> Res<Option<String>> {
+    with_ws(&state, |w| Ok(w.resolve(&target, &from)))
+}
+
+#[tauri::command]
+fn file_url(state: State<AppState>, path: String) -> Res<String> {
+    with_ws(&state, |w| Ok(w.file_url(&path)))
+}
+
+#[tauri::command]
+fn versions(state: State<AppState>, path: String) -> Res<Vec<Version>> {
+    with_ws(&state, |w| Ok(w.versions(&path)))
+}
+
+#[tauri::command]
+fn version_text(state: State<AppState>, path: String, hash: String) -> Res<String> {
+    with_ws(&state, |w| w.version_text(&path, &hash))
+}
+
+#[tauri::command]
+fn restore(state: State<AppState>, path: String, hash: String) -> Res<()> {
+    with_ws(&state, |w| w.restore(&path, &hash))
+}
+
+#[tauri::command]
+fn diff(old: String, new: String) -> Vec<DiffHunk> {
+    Workspace::diff(&old, &new)
+}
+
+/// Tessella's version and the licences of what it is built from.
+#[tauri::command]
+fn about() -> (String, &'static str) {
+    (env!("CARGO_PKG_VERSION").to_string(), include_str!("../../../THIRD_PARTY.md"))
+}
+
+fn file_arg(args: &[String], cwd: &Path) -> Option<PathBuf> {
+    args.iter().skip(1).filter(|a| !a.starts_with('-')).map(|a| {
+        let p = PathBuf::from(a.strip_prefix("file://").unwrap_or(a));
+        if p.is_absolute() { p } else { cwd.join(p) }
+    }).find(|p| p.exists())
+}
+
+pub fn run() {
+    let settings = Settings::default_file().map(|f| Settings::load(&f).sanitized()).unwrap_or_default();
+    let args: Vec<String> = std::env::args().collect();
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let state = AppState { settings: Mutex::new(settings), pending_open: Mutex::new(file_arg(&args, &cwd)), ..Default::default() };
+    tauri::Builder::default()
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![
+            vault_open, vault_close, vault_save_cache, take_pending_open, settings_get, settings_set, list, read, save, unique_path,
+            create_note, create_folder, delete, plan_rename, plan_rename_heading, plan_rename_block, plan_rename_property,
+            apply_plan, set_property, rename_property_key, search, switcher, backlinks, outgoing, unlinked, tags, properties,
+            meta, outline, render, resolve, file_url, versions, version_text, restore, diff, about
+        ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                let state = window.state::<AppState>();
+                if let Ok(g) = state.ws.lock() {
+                    if let Some(w) = g.as_ref() {
+                        let _ = w.save_cache();
+                    }
+                };
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Tessella");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vault_location() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("v/.obsidian")).unwrap();
+        std::fs::create_dir_all(d.path().join("v/sub")).unwrap();
+        std::fs::write(d.path().join("v/sub/n.md"), "x").unwrap();
+        std::fs::write(d.path().join("loose.md"), "x").unwrap();
+        let (root, rel) = locate_vault(&d.path().join("v/sub/n.md"));
+        assert_eq!(root, d.path().join("v"));
+        assert_eq!(rel.as_deref(), Some("sub/n.md"));
+        let (root, rel) = locate_vault(&d.path().join("loose.md"));
+        assert_eq!(root, d.path());
+        assert_eq!(rel.as_deref(), Some("loose.md"));
+        assert_eq!(locate_vault(&d.path().join("v")).1, None);
+        let args = vec!["tessella".to_string(), "--flag".into(), "v/sub/n.md".into()];
+        assert_eq!(file_arg(&args, d.path()), Some(d.path().join("v/sub/n.md")));
+        assert_eq!(file_arg(&["t".into(), "nope.md".into()], d.path()), None);
+    }
+}

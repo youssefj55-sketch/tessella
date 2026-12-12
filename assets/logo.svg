@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Tessella</title>
+  <!-- Three hexagonal tiles fitted edge to edge. -->
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22c1b3"/><stop offset="1" stop-color="#11808f"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a66e0"/><stop offset="1" stop-color="#2a389c"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4bb45"/><stop offset="1" stop-color="#e2782a"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#f7f4ec"/>
+  <g stroke="#f7f4ec" stroke-width="7" stroke-linejoin="round">
+    <polygon points="128.0,47.5 167.8,70.5 167.8,116.5 128.0,139.5 88.2,116.5 88.2,70.5" fill="url(#a)"/>
+    <polygon points="88.2,116.5 128.0,139.5 128.0,185.5 88.2,208.5 48.3,185.5 48.3,139.5" fill="url(#b)"/>
+    <polygon points="167.8,116.5 207.7,139.5 207.7,185.5 167.8,208.5 128.0,185.5 128.0,139.5" fill="url(#c)"/>
+  </g>
+</svg>

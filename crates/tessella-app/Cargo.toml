@@ -1,0 +1,37 @@
+[package]
+name = "tessella-app"
+description = "Tessella: local, private Markdown notes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+default-run = "tessella"
+
+[[bin]]
+name = "tessella"
+path = "src/main.rs"
+
+[lib]
+name = "tessella_app"
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tessella-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tauri = { version = "2", features = ["protocol-asset"] }
+trash = "5"
+blake3 = "1"
+percent-encoding = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[features]
+# Used by `cargo tauri build`; keeps the dev server URL out of release builds.
+custom-protocol = ["tauri/custom-protocol"]

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window may call Tessella's own commands and listen to its events; no shell, no network, no file system access outside the open vault.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

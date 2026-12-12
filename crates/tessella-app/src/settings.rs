@@ -1,0 +1,120 @@
+//! Application settings, stored in `$XDG_CONFIG_HOME/tessella/settings.json`.
+//! Nothing is written there until a setting is changed.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use tessella_core::Error;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    /// "auto" (system language), "fr" or "en".
+    pub language: String,
+    /// "system", "light" or "dark".
+    pub theme: String,
+    /// Accent colour as #rrggbb; empty = the system's accent.
+    pub accent: String,
+    pub font_size: u8,
+    pub readable_width: bool,
+    pub spellcheck: bool,
+    pub vim: bool,
+    pub line_numbers: bool,
+    /// Load images and media from the internet inside notes.
+    pub remote_media: bool,
+    /// Milliseconds of inactivity before an edited note is saved.
+    pub autosave_ms: u32,
+    pub recent_vaults: Vec<RecentVault>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentVault {
+    pub path: String,
+    pub opened_at: u64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            language: "auto".into(),
+            theme: "system".into(),
+            accent: String::new(),
+            font_size: 16,
+            readable_width: true,
+            spellcheck: true,
+            vim: false,
+            line_numbers: false,
+            remote_media: true,
+            autosave_ms: 600,
+            recent_vaults: Vec::new(),
+        }
+    }
+}
+
+impl Settings {
+    pub fn default_file() -> Option<PathBuf> {
+        tessella_core::dirs::config_root().map(|d| d.join("settings.json"))
+    }
+
+    /// Read settings; a missing or unreadable file gives the defaults.
+    pub fn load(file: &Path) -> Settings {
+        std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    pub fn save(&self, file: &Path) -> Result<(), Error> {
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let data = serde_json::to_vec_pretty(self).map_err(|e| Error::Other(e.to_string()))?;
+        tessella_core::vault::atomic_write(file, &data)
+    }
+
+    /// Clamp values a hand-edited file may have set out of range.
+    pub fn sanitized(mut self) -> Settings {
+        if !["auto", "fr", "en"].contains(&self.language.as_str()) {
+            self.language = "auto".into();
+        }
+        if !["system", "light", "dark"].contains(&self.theme.as_str()) {
+            self.theme = "system".into();
+        }
+        let hex = self.accent.len() == 7 && self.accent.starts_with('#') && self.accent[1..].chars().all(|c| c.is_ascii_hexdigit());
+        if !hex {
+            self.accent.clear();
+        }
+        self.font_size = self.font_size.clamp(10, 32);
+        self.autosave_ms = self.autosave_ms.clamp(100, 10_000);
+        self.recent_vaults.truncate(20);
+        self
+    }
+
+    pub fn remember_vault(&mut self, path: &str, now: u64) {
+        self.recent_vaults.retain(|v| v.path != path);
+        self.recent_vaults.insert(0, RecentVault { path: path.to_string(), opened_at: now });
+        self.recent_vaults.truncate(20);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_defaults_and_clamping() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("cfg/settings.json");
+        assert_eq!(Settings::load(&f), Settings::default());
+        let mut s = Settings { language: "fr".into(), accent: "#12abef".into(), ..Default::default() };
+        s.remember_vault("/a", 1);
+        s.remember_vault("/b", 2);
+        s.remember_vault("/a", 3);
+        assert_eq!(s.recent_vaults.iter().map(|v| v.path.as_str()).collect::<Vec<_>>(), vec!["/a", "/b"]);
+        s.save(&f).unwrap();
+        assert_eq!(Settings::load(&f), s);
+        std::fs::write(&f, r#"{"theme":"neon","fontSize":200,"accent":"red","unknown":1}"#).unwrap();
+        let l = Settings::load(&f).sanitized();
+        assert_eq!((l.theme.as_str(), l.font_size, l.accent.as_str(), l.language.as_str()), ("system", 32, "", "auto"));
+        std::fs::write(&f, "not json").unwrap();
+        assert_eq!(Settings::load(&f), Settings::default());
+    }
+}
