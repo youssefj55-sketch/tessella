@@ -8,47 +8,147 @@ No code from Obsidian or from its community plugins is used (see CLEANROOM.md).
 
 | Component | Version | Licence | Used for | Source |
 |---|---|---|---|---|
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | runtime | crates.io |
 | aho-corasick | 1.1.5 | Unlicense OR MIT | runtime | crates.io |
+| alloc-no-stdlib | 3.0.0 | BSD-3-Clause | runtime | crates.io |
+| alloc-stdlib | 0.3.0 | BSD-3-Clause | runtime | crates.io |
 | ammonia | 4.2.6 | MIT OR Apache-2.0 | runtime | crates.io |
+| anyhow | 1.0.105 | MIT OR Apache-2.0 | runtime | crates.io |
 | arraydeque | 0.5.1 | MIT/Apache-2.0 | runtime | crates.io |
 | arrayvec | 0.7.9 | MIT OR Apache-2.0 | runtime | crates.io |
-| autocfg | 1.5.1 | Apache-2.0 OR MIT | tests | crates.io |
-| bit-set | 0.11.1 | Apache-2.0 OR MIT | tests | crates.io |
-| bit-vec | 0.10.2 | Apache-2.0 OR MIT | tests | crates.io |
+| async-broadcast | 0.7.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| async-channel | 2.5.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| async-executor | 1.14.1 | Apache-2.0 OR MIT | runtime | crates.io |
+| async-io | 2.6.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| async-lock | 3.5.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| async-process | 2.6.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| async-recursion | 1.2.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| async-signal | 0.2.15 | Apache-2.0 OR MIT | runtime | crates.io |
+| async-task | 4.8.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| async-trait | 0.1.92 | MIT OR Apache-2.0 | runtime | crates.io |
+| atk | 0.19.0 | MIT | runtime | crates.io |
+| atk-sys | 0.19.0 | MIT | runtime | crates.io |
+| atomic-waker | 1.1.2 | Apache-2.0 OR MIT | runtime | crates.io |
+| autocfg | 1.5.1 | Apache-2.0 OR MIT | build | crates.io |
+| base64 | 0.23.1 | MIT OR Apache-2.0 | runtime | crates.io |
+| bit-set | 0.11.1 | Apache-2.0 OR MIT | runtime | crates.io |
+| bit-vec | 0.10.2 | Apache-2.0 OR MIT | runtime | crates.io |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | runtime | crates.io |
 | blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | runtime | crates.io |
-| borsh | 1.9.0 | MIT OR Apache-2.0 | tests | crates.io |
-| borsh-derive | 1.9.0 | Apache-2.0 | tests | crates.io |
-| bytes | 1.12.2 | MIT | tests | crates.io |
+| block-buffer | 0.12.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| blocking | 1.7.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| borsh | 1.9.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| borsh-derive | 1.9.0 | Apache-2.0 | runtime | crates.io |
+| brotli | 9.1.5 | BSD-3-Clause AND MIT | runtime | crates.io |
+| brotli-decompressor | 6.4.2 | BSD-3-Clause/MIT | runtime | crates.io |
+| byteorder | 1.5.1 | Unlicense OR MIT | runtime | crates.io |
+| bytes | 1.12.2 | MIT | runtime | crates.io |
+| cairo-rs | 0.22.11 | MIT | runtime | crates.io |
+| cairo-sys-rs | 0.22.9 | MIT | runtime | crates.io |
+| camino | 1.2.6 | MIT OR Apache-2.0 | runtime | crates.io |
+| cargo-platform | 0.3.3 | MIT OR Apache-2.0 | runtime | crates.io |
+| cargo_metadata | 0.23.1 | MIT | runtime | crates.io |
+| cargo_toml | 1.0.1 | Apache-2.0 OR MIT | build | crates.io |
 | cc | 1.14.0 | MIT OR Apache-2.0 | build | crates.io |
+| cfb | 0.14.0 | MIT | runtime | crates.io |
+| cfg-expr | 0.20.11 | MIT OR Apache-2.0 | build | crates.io |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | runtime | crates.io |
-| cfg_aliases | 0.2.2 | MIT | tests | crates.io |
+| cfg_aliases | 0.2.2 | MIT | build | crates.io |
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 | tests | crates.io |
+| concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| const-oid | 0.10.3 | Apache-2.0 OR MIT | runtime | crates.io |
 | constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | runtime | crates.io |
+| cookie | 0.18.4 | MIT OR Apache-2.0 | runtime | crates.io |
 | core_detect | 1.0.0 | MIT/Apache-2.0 | runtime | crates.io |
 | cpufeatures | 0.3.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| crc32fast | 1.5.6 | MIT OR Apache-2.0 | runtime | crates.io |
+| crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | runtime | crates.io |
 | crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 | runtime | crates.io |
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 | runtime | crates.io |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | runtime | crates.io |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 | runtime | crates.io |
 | cssparser | 0.38.0 | MPL-2.0 | runtime | crates.io |
+| cssparser-macros | 0.7.1 | MPL-2.0 | runtime | crates.io |
+| ctor | 1.0.14 | Apache-2.0 OR MIT | runtime | crates.io |
+| darling | 0.24.1 | MIT | runtime | crates.io |
+| darling_core | 0.24.1 | MIT | runtime | crates.io |
+| darling_macro | 0.24.1 | MIT | runtime | crates.io |
+| dbus | 0.9.12 | Apache-2.0/MIT | runtime | crates.io |
+| deranged | 0.5.9 | MIT OR Apache-2.0 | runtime | crates.io |
+| derive_more | 2.1.1 | MIT | runtime | crates.io |
+| derive_more-impl | 2.1.1 | MIT | runtime | crates.io |
 | diffy | 0.4.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| digest | 0.11.3 | MIT OR Apache-2.0 | runtime | crates.io |
+| dirs | 7.0.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| dirs-sys | 0.5.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 | runtime | crates.io |
+| dlopen2 | 0.8.2 | MIT | runtime | crates.io |
+| dlopen2_derive | 0.4.3 | MIT | runtime | crates.io |
+| dom_query | 0.30.0 | MIT | runtime | crates.io |
+| dpi | 0.1.2 | Apache-2.0 AND MIT | runtime | crates.io |
 | dtoa | 1.0.11 | MIT OR Apache-2.0 | runtime | crates.io |
 | dtoa-short | 0.3.5 | MPL-2.0 | runtime | crates.io |
+| dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | runtime | crates.io |
+| dyn-clone | 1.0.20 | MIT OR Apache-2.0 | runtime | crates.io |
 | either | 1.19.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| embed-resource | 3.0.12 | MIT | build | crates.io |
 | encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | runtime | crates.io |
-| equivalent | 1.0.3 | Apache-2.0 OR MIT | tests | crates.io |
-| errno | 0.3.15 | MIT OR Apache-2.0 | tests | crates.io |
-| fastrand | 2.5.0 | Apache-2.0 OR MIT | build | crates.io |
+| endi | 1.1.1 | MIT | runtime | crates.io |
+| enumflags2 | 0.7.12 | MIT OR Apache-2.0 | runtime | crates.io |
+| enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 | runtime | crates.io |
+| equivalent | 1.0.3 | Apache-2.0 OR MIT | runtime | crates.io |
+| erased-serde | 0.4.11 | MIT OR Apache-2.0 | runtime | crates.io |
+| errno | 0.3.15 | MIT OR Apache-2.0 | runtime | crates.io |
+| event-listener | 5.4.2 | Apache-2.0 OR MIT | runtime | crates.io |
+| event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT | runtime | crates.io |
+| fastrand | 2.5.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| fdeflate | 0.3.7 | MIT OR Apache-2.0 | runtime | crates.io |
+| field-offset | 0.3.6 | MIT OR Apache-2.0 | runtime | crates.io |
 | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | build | crates.io |
-| fnv | 1.0.7 | Apache-2.0 / MIT | tests | crates.io |
+| flate2 | 1.1.11 | MIT OR Apache-2.0 | runtime | crates.io |
+| fnv | 1.0.7 | Apache-2.0 / MIT | runtime | crates.io |
 | foldhash | 0.1.5 | Zlib | runtime | crates.io |
+| foldhash | 0.2.0 | Zlib | runtime | crates.io |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | runtime | crates.io |
-| getrandom | 0.4.4 | MIT OR Apache-2.0 | tests | crates.io |
+| futures-channel | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| futures-core | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| futures-executor | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| futures-io | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| futures-lite | 2.7.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| futures-macro | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| futures-sink | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| futures-task | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 | runtime | crates.io |
+| gdk | 0.19.0 | MIT | runtime | crates.io |
+| gdk-pixbuf | 0.22.11 | MIT | runtime | crates.io |
+| gdk-pixbuf-sys | 0.22.9 | MIT | runtime | crates.io |
+| gdk-sys | 0.19.0 | MIT | runtime | crates.io |
+| gdkwayland-sys | 0.19.0 | MIT | runtime | crates.io |
+| gdkx11 | 0.19.0 | MIT | runtime | crates.io |
+| gdkx11-sys | 0.19.0 | MIT | runtime | crates.io |
+| getrandom | 0.3.4 | MIT OR Apache-2.0 | runtime | crates.io |
+| getrandom | 0.4.4 | MIT OR Apache-2.0 | runtime | crates.io |
+| gio | 0.22.11 | MIT | runtime | crates.io |
+| gio-sys | 0.22.11 | MIT | runtime | crates.io |
+| glib | 0.22.11 | MIT | runtime | crates.io |
+| glib-macros | 0.22.11 | MIT | runtime | crates.io |
+| glib-sys | 0.22.11 | MIT | runtime | crates.io |
+| glob | 0.3.4 | MIT OR Apache-2.0 | runtime | crates.io |
+| gobject-sys | 0.22.9 | MIT | runtime | crates.io |
+| gtk | 0.19.0 | MIT | runtime | crates.io |
+| gtk-sys | 0.19.0 | MIT | runtime | crates.io |
+| gtk3-macros | 0.19.0 | MIT | runtime | crates.io |
+| hashbrown | 0.12.3 | MIT OR Apache-2.0 | runtime | crates.io |
 | hashbrown | 0.15.5 | MIT OR Apache-2.0 | runtime | crates.io |
-| hashbrown | 0.17.2 | MIT OR Apache-2.0 | tests | crates.io |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 | runtime | crates.io |
 | hashlink | 0.10.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| heck | 0.5.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| hex | 0.4.3 | MIT OR Apache-2.0 | runtime | crates.io |
 | html5ever | 0.40.1 | MIT OR Apache-2.0 | runtime | crates.io |
+| http | 1.6.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| http-range | 0.1.6 | MIT | runtime | crates.io |
+| hybrid-array | 0.4.16 | MIT OR Apache-2.0 | runtime | crates.io |
+| ico | 0.6.0 | MIT | runtime | crates.io |
 | icu_collections | 2.4.0 | Unicode-3.0 | runtime | crates.io |
 | icu_locale_core | 2.4.0 | Unicode-3.0 | runtime | crates.io |
 | icu_normalizer | 2.4.0 | Unicode-3.0 | runtime | crates.io |
@@ -56,105 +156,550 @@ No code from Obsidian or from its community plugins is used (see CLEANROOM.md).
 | icu_properties | 2.4.0 | Unicode-3.0 | runtime | crates.io |
 | icu_properties_data | 2.4.0 | Unicode-3.0 | runtime | crates.io |
 | icu_provider | 2.4.0 | Unicode-3.0 | runtime | crates.io |
+| ident_case | 1.0.1 | MIT/Apache-2.0 | runtime | crates.io |
 | idna | 1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | idna_adapter | 1.2.2 | Apache-2.0 OR MIT | runtime | crates.io |
-| indexmap | 2.15.0 | Apache-2.0 OR MIT | tests | crates.io |
+| indexmap | 1.9.3 | Apache-2.0 OR MIT | runtime | crates.io |
+| indexmap | 2.15.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| infer | 0.22.0 | MIT | runtime | crates.io |
 | inotify | 0.11.5 | ISC | runtime | crates.io |
 | inotify-sys | 0.1.8 | ISC | runtime | crates.io |
+| is-docker | 0.2.0 | MIT | runtime | crates.io |
+| is-wsl | 0.4.0 | MIT | runtime | crates.io |
 | itoa | 1.0.19 | MIT OR Apache-2.0 | runtime | crates.io |
+| javascriptcore-rs | 2.1.0 | MIT | runtime | crates.io |
+| javascriptcore-rs-sys | 2.1.0 | MIT | runtime | crates.io |
+| jiff | 1.1.1 | Unlicense OR MIT | runtime | crates.io |
+| jiff-core | 1.1.1 | Unlicense OR MIT | runtime | crates.io |
 | jobserver | 0.1.35 | MIT OR Apache-2.0 | build | crates.io |
+| json-patch | 5.0.0 | MIT/Apache-2.0 | runtime | crates.io |
+| jsonptr | 0.8.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| keyboard-types | 0.8.3 | MIT OR Apache-2.0 | runtime | crates.io |
+| libappindicator | 0.10.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| libappindicator-sys | 0.10.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | libc | 0.2.191 | MIT OR Apache-2.0 | runtime | crates.io |
-| linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | tests | crates.io |
+| libdbus-sys | 0.2.7 | Apache-2.0/MIT | runtime | crates.io |
+| libloading | 0.9.1 | ISC | runtime | crates.io |
+| linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | runtime | crates.io |
 | litemap | 0.8.3 | Unicode-3.0 | runtime | crates.io |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | runtime | crates.io |
 | log | 0.4.35 | MIT OR Apache-2.0 | runtime | crates.io |
 | maplit | 1.0.2 | MIT/Apache-2.0 | runtime | crates.io |
 | markup5ever | 0.40.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | memchr | 2.8.4 | Unlicense OR MIT | runtime | crates.io |
+| memoffset | 0.9.1 | MIT | runtime | crates.io |
+| mime | 0.3.18 | MIT OR Apache-2.0 | runtime | crates.io |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | runtime | crates.io |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | runtime | crates.io |
 | mio | 1.2.6 | MIT | runtime | crates.io |
+| muda | 0.22.2 | Apache-2.0 OR MIT | runtime | crates.io |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | new_debug_unreachable | 1.0.6 | MIT | runtime | crates.io |
 | notify | 8.2.2 | CC0-1.0 | runtime | crates.io |
 | notify-types | 2.3.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | nu-ansi-term | 0.50.3 | MIT | runtime | crates.io |
+| num-conv | 0.2.2 | MIT OR Apache-2.0 | runtime | crates.io |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | tests | crates.io |
-| once_cell | 1.21.4 | MIT OR Apache-2.0 | tests | crates.io |
+| once_cell | 1.21.4 | MIT OR Apache-2.0 | runtime | crates.io |
+| open | 5.4.5 | MIT | runtime | crates.io |
+| option-ext | 0.2.0 | MPL-2.0 | runtime | crates.io |
+| ordered-stream | 0.2.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| pango | 0.22.9 | MIT | runtime | crates.io |
+| pango-sys | 0.22.11 | MIT | runtime | crates.io |
+| parking | 2.2.1 | Apache-2.0 OR MIT | runtime | crates.io |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | runtime | crates.io |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | runtime | crates.io |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | runtime | crates.io |
 | phf | 0.14.0 | MIT | runtime | crates.io |
 | phf_codegen | 0.14.0 | MIT | build | crates.io |
-| phf_generator | 0.14.0 | MIT | build | crates.io |
+| phf_generator | 0.14.0 | MIT | runtime | crates.io |
+| phf_macros | 0.14.0 | MIT | runtime | crates.io |
 | phf_shared | 0.14.0 | MIT | runtime | crates.io |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | runtime | crates.io |
+| piper | 0.2.5 | MIT OR Apache-2.0 | runtime | crates.io |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 | build | crates.io |
+| plist | 1.10.5 | MIT | runtime | crates.io |
+| png | 0.18.1 | MIT OR Apache-2.0 | runtime | crates.io |
+| polling | 3.12.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | potential_utf | 0.1.6 | Unicode-3.0 | runtime | crates.io |
+| powerfmt | 0.2.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | precomputed-hash | 0.1.1 | MIT | runtime | crates.io |
-| proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | tests | crates.io |
+| proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | runtime | crates.io |
 | proptest | 1.12.0 | MIT OR Apache-2.0 | tests | crates.io |
 | pulldown-cmark | 0.13.6 | MIT | runtime | crates.io |
 | pulldown-cmark-escape | 0.11.0 | MIT | runtime | crates.io |
 | quick-error | 1.2.3 | MIT/Apache-2.0 | tests | crates.io |
+| quick-xml | 0.42.0 | MIT | runtime | crates.io |
 | quote | 1.0.47 | MIT OR Apache-2.0 | runtime | crates.io |
 | rand | 0.10.5 | MIT OR Apache-2.0 | tests | crates.io |
-| rand_core | 0.10.1 | MIT OR Apache-2.0 | tests | crates.io |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | rand_xorshift | 0.5.0 | MIT OR Apache-2.0 | tests | crates.io |
+| raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | runtime | crates.io |
 | rayon | 1.12.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | regex | 1.13.2 | MIT OR Apache-2.0 | runtime | crates.io |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 | runtime | crates.io |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | runtime | crates.io |
+| rfd | 0.18.0 | MIT | runtime | crates.io |
 | rustc-hash | 2.1.4 | Apache-2.0 OR MIT | runtime | crates.io |
-| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | tests | crates.io |
+| rustc_version | 0.4.1 | MIT OR Apache-2.0 | build | crates.io |
+| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | runtime | crates.io |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | build | crates.io |
 | rusty-fork | 0.3.1 | MIT/Apache-2.0 | tests | crates.io |
 | same-file | 1.0.6 | Unlicense/MIT | runtime | crates.io |
+| schemars | 0.8.22 | MIT | runtime | crates.io |
+| schemars_derive | 0.8.22 | MIT | runtime | crates.io |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| selectors | 0.41.0 | MPL-2.0 | runtime | crates.io |
+| semver | 1.0.28 | MIT OR Apache-2.0 | runtime | crates.io |
 | serde | 1.0.230 | MIT OR Apache-2.0 | runtime | crates.io |
+| serde-untagged | 0.1.9 | MIT OR Apache-2.0 | runtime | crates.io |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 | runtime | crates.io |
 | serde_derive | 1.0.230 | MIT OR Apache-2.0 | runtime | crates.io |
+| serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | runtime | crates.io |
+| serde_repr | 0.1.21 | MIT OR Apache-2.0 | runtime | crates.io |
+| serde_spanned | 1.1.3 | MIT OR Apache-2.0 | runtime | crates.io |
+| serde_with | 3.25.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| serde_with_macros | 3.25.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 | runtime | crates.io |
+| servo_arc | 0.5.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | runtime | crates.io |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | build | crates.io |
+| signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 | runtime | crates.io |
+| simd-adler32 | 0.3.10 | MIT | runtime | crates.io |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | runtime | crates.io |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 | runtime | crates.io |
+| slab | 0.4.12 | MIT | runtime | crates.io |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 | runtime | crates.io |
+| socket2 | 0.6.7 | MIT OR Apache-2.0 | runtime | crates.io |
+| soup3 | 0.9.0 | MIT | runtime | crates.io |
+| soup3-sys | 0.9.0 | MIT | runtime | crates.io |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | runtime | crates.io |
+| static_vcruntime | 3.0.0 | MIT OR Apache-2.0 OR Zlib | build | crates.io |
 | string_cache | 0.11.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | string_cache_codegen | 0.11.2 | MIT OR Apache-2.0 | build | crates.io |
+| strsim | 0.11.1 | MIT | runtime | crates.io |
+| syn | 2.0.119 | MIT OR Apache-2.0 | runtime | crates.io |
 | syn | 3.0.10 | MIT OR Apache-2.0 | runtime | crates.io |
 | synstructure | 0.14.0 | MIT | runtime | crates.io |
+| system-deps | 7.0.8 | MIT OR Apache-2.0 | build | crates.io |
+| system-deps | 9.0.1 | MIT OR Apache-2.0 | build | crates.io |
+| tao | 0.38.0 | Apache-2.0 | runtime | crates.io |
+| target-lexicon | 0.13.5 | Apache-2.0 WITH LLVM-exception | build | crates.io |
+| tauri | 2.13.1 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-build | 2.8.1 | Apache-2.0 OR MIT | build | crates.io |
+| tauri-codegen | 2.8.1 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-macros | 2.8.1 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-plugin | 2.8.1 | Apache-2.0 OR MIT | build | crates.io |
+| tauri-plugin-dialog | 2.9.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-plugin-fs | 2.8.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-plugin-opener | 2.7.3 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-runtime | 2.13.1 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-utils | 2.11.1 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-winres | 0.3.7 | MIT | build | crates.io |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | tests | crates.io |
 | tendril | 0.5.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | runtime | crates.io |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | runtime | crates.io |
+| time | 0.3.55 | MIT OR Apache-2.0 | runtime | crates.io |
+| time-core | 0.1.9 | MIT OR Apache-2.0 | runtime | crates.io |
+| time-macros | 0.2.32 | MIT OR Apache-2.0 | runtime | crates.io |
 | tinystr | 0.8.5 | Unicode-3.0 | runtime | crates.io |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | runtime | crates.io |
-| toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | tests | crates.io |
-| toml_edit | 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 | tests | crates.io |
-| toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | tests | crates.io |
+| tokio | 1.54.2 | MIT | runtime | crates.io |
+| toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| toml_edit | 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| tracing | 0.1.44 | MIT | runtime | crates.io |
+| tracing-attributes | 0.1.32 | MIT | runtime | crates.io |
+| tracing-core | 0.1.37 | MIT | runtime | crates.io |
+| trash | 5.4.0 | MIT | runtime | crates.io |
+| tray-icon | 0.27.0 | MIT OR Apache-2.0 | runtime | crates.io |
+| typeid | 1.0.3 | MIT OR Apache-2.0 | runtime | crates.io |
+| typenum | 1.20.1 | MIT OR Apache-2.0 | runtime | crates.io |
 | unarray | 0.1.4 | MIT OR Apache-2.0 | tests | crates.io |
 | unicase | 2.10.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | runtime | crates.io |
 | unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | runtime | crates.io |
 | url | 2.5.9 | MIT OR Apache-2.0 | runtime | crates.io |
+| urlencoding | 2.1.3 | MIT | runtime | crates.io |
+| urlpattern | 0.6.0 | MIT | runtime | crates.io |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | runtime | crates.io |
+| uuid | 1.29.3 | Apache-2.0 OR MIT | runtime | crates.io |
+| version-compare | 0.2.1 | MIT | build | crates.io |
+| version_check | 0.9.5 | MIT/Apache-2.0 | build | crates.io |
 | wait-timeout | 0.2.1 | MIT/Apache-2.0 | tests | crates.io |
 | walkdir | 2.5.1 | Unlicense/MIT | runtime | crates.io |
+| web-time | 1.1.0 | MIT OR Apache-2.0 | runtime | crates.io |
 | web_atoms | 0.3.0 | MIT OR Apache-2.0 | runtime | crates.io |
-| winnow | 1.0.5 | MIT | tests | crates.io |
+| webkit2gtk | 3.1.0 | MIT | runtime | crates.io |
+| webkit2gtk-sys | 3.1.0 | MIT | runtime | crates.io |
+| winnow | 1.0.5 | MIT | runtime | crates.io |
 | writeable | 0.6.4 | Unicode-3.0 | runtime | crates.io |
+| wry | 0.58.2 | Apache-2.0 OR MIT | runtime | crates.io |
+| x11 | 2.21.0 | MIT | runtime | crates.io |
+| x11-dl | 2.21.0 | MIT | runtime | crates.io |
 | yaml-rust2 | 0.10.4 | MIT OR Apache-2.0 | runtime | crates.io |
 | yoke | 0.8.4 | Unicode-3.0 | runtime | crates.io |
 | yoke-derive | 0.8.4 | Unicode-3.0 | runtime | crates.io |
+| zbus | 5.19.0 | MIT | runtime | crates.io |
+| zbus_macros | 5.19.0 | MIT | runtime | crates.io |
+| zbus_names | 4.3.5 | MIT | runtime | crates.io |
+| zcheapstr | 1.4.0 | MIT | runtime | crates.io |
 | zerofrom | 0.1.8 | Unicode-3.0 | runtime | crates.io |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 | runtime | crates.io |
 | zerotrie | 0.2.5 | Unicode-3.0 | runtime | crates.io |
 | zerovec | 0.11.9 | Unicode-3.0 | runtime | crates.io |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | runtime | crates.io |
+| zlib-rs | 0.6.9 | Zlib | runtime | crates.io |
 | zmij | 1.0.23 | MIT | runtime | crates.io |
 | zstd | 0.13.6 | BSD-3-Clause | runtime | crates.io |
 | zstd-safe | 7.4.2 | BSD-3-Clause | runtime | crates.io |
 | zstd-sys | 2.2.0+zstd.1.6.0 | BSD-3-Clause AND BSD-2-Clause | runtime | crates.io |
+| zvariant | 5.15.1 | MIT | runtime | crates.io |
+| zvariant_derive | 5.15.1 | MIT | runtime | crates.io |
+| zvariant_utils | 4.2.0 | MIT | runtime | crates.io |
+| @antfu/install-pkg | 2.1.0 | MIT | runtime (UI) | npm |
+| @babel/helper-string-parser | 7.29.17 | MIT | build/tests (UI) | npm |
+| @babel/helper-validator-identifier | 7.29.17 | MIT | build/tests (UI) | npm |
+| @babel/parser | 7.29.19 | MIT | build/tests (UI) | npm |
+| @babel/types | 7.29.18 | MIT | build/tests (UI) | npm |
+| @bcoe/v8-coverage | 1.0.2 | MIT | build/tests (UI) | npm |
+| @braintree/sanitize-url | 7.1.2 | MIT | runtime (UI) | npm |
+| @cacheable/memory | 2.2.0 | MIT | build/tests (UI) | npm |
+| @cacheable/utils | 2.5.0 | MIT | build/tests (UI) | npm |
+| @chevrotain/cst-dts-gen | 13.2.0 | Apache-2.0 | runtime (UI) | npm |
+| @chevrotain/gast | 13.2.0 | Apache-2.0 | runtime (UI) | npm |
+| @chevrotain/regexp-to-ast | 13.2.0 | Apache-2.0 | runtime (UI) | npm |
+| @chevrotain/types | 13.2.0 | Apache-2.0 | runtime (UI) | npm |
+| @chevrotain/utils | 13.2.0 | Apache-2.0 | runtime (UI) | npm |
+| @codemirror/autocomplete | 6.20.4 | MIT | runtime (UI) | npm |
+| @codemirror/commands | 6.11.2 | MIT | runtime (UI) | npm |
+| @codemirror/lang-angular | 0.1.4 | MIT | runtime (UI) | npm |
+| @codemirror/lang-cpp | 6.0.3 | MIT | runtime (UI) | npm |
+| @codemirror/lang-css | 6.3.1 | MIT | runtime (UI) | npm |
+| @codemirror/lang-go | 6.0.1 | MIT | runtime (UI) | npm |
+| @codemirror/lang-html | 6.4.12 | MIT | runtime (UI) | npm |
+| @codemirror/lang-java | 6.0.3 | MIT | runtime (UI) | npm |
+| @codemirror/lang-javascript | 6.2.5 | MIT | runtime (UI) | npm |
+| @codemirror/lang-jinja | 6.0.1 | MIT | runtime (UI) | npm |
+| @codemirror/lang-json | 6.0.2 | MIT | runtime (UI) | npm |
+| @codemirror/lang-less | 6.0.2 | MIT | runtime (UI) | npm |
+| @codemirror/lang-liquid | 6.3.4 | MIT | runtime (UI) | npm |
+| @codemirror/lang-markdown | 6.5.3 | MIT | runtime (UI) | npm |
+| @codemirror/lang-php | 6.0.2 | MIT | runtime (UI) | npm |
+| @codemirror/lang-python | 6.2.1 | MIT | runtime (UI) | npm |
+| @codemirror/lang-rust | 6.0.2 | MIT | runtime (UI) | npm |
+| @codemirror/lang-sass | 6.0.2 | MIT | runtime (UI) | npm |
+| @codemirror/lang-sql | 6.10.0 | MIT | runtime (UI) | npm |
+| @codemirror/lang-vue | 0.1.3 | MIT | runtime (UI) | npm |
+| @codemirror/lang-wast | 6.0.2 | MIT | runtime (UI) | npm |
+| @codemirror/lang-xml | 6.1.0 | MIT | runtime (UI) | npm |
+| @codemirror/lang-yaml | 6.1.3 | MIT | runtime (UI) | npm |
+| @codemirror/language | 6.13.1 | MIT | runtime (UI) | npm |
+| @codemirror/language-data | 6.5.2 | MIT | runtime (UI) | npm |
+| @codemirror/legacy-modes | 6.5.5 | MIT | runtime (UI) | npm |
+| @codemirror/lint | 6.9.8 | MIT | runtime (UI) | npm |
+| @codemirror/search | 6.7.3 | MIT | runtime (UI) | npm |
+| @codemirror/state | 6.7.6 | MIT | runtime (UI) | npm |
+| @codemirror/streamparser | 6.0.0 | MIT | runtime (UI) | npm |
+| @codemirror/view | 6.44.3 | MIT | runtime (UI) | npm |
+| @eslint-community/eslint-utils | 4.10.1 | MIT | build/tests (UI) | npm |
+| @eslint-community/regexpp | 4.12.4 | MIT | build/tests (UI) | npm |
+| @eslint/config-array | 0.23.7 | Apache-2.0 | build/tests (UI) | npm |
+| @eslint/config-helpers | 0.7.0 | Apache-2.0 | build/tests (UI) | npm |
+| @eslint/core | 1.2.1 | Apache-2.0 | build/tests (UI) | npm |
+| @eslint/js | 10.0.1 | MIT | build/tests (UI) | npm |
+| @eslint/object-schema | 3.0.5 | Apache-2.0 | build/tests (UI) | npm |
+| @eslint/plugin-kit | 0.7.3 | Apache-2.0 | build/tests (UI) | npm |
+| @exodus/bytes | 1.16.0 | MIT | build/tests (UI) | npm |
+| @humanfs/core | 0.19.2 | Apache-2.0 | build/tests (UI) | npm |
+| @humanfs/node | 0.16.8 | Apache-2.0 | build/tests (UI) | npm |
+| @humanfs/types | 0.15.0 | Apache-2.0 | build/tests (UI) | npm |
+| @humanwhocodes/module-importer | 1.0.1 | Apache-2.0 | build/tests (UI) | npm |
+| @humanwhocodes/retry | 0.4.3 | Apache-2.0 | build/tests (UI) | npm |
+| @iconify/types | 2.0.0 | MIT | runtime (UI) | npm |
+| @iconify/utils | 3.1.8 | MIT | runtime (UI) | npm |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | build/tests (UI) | npm |
+| @jridgewell/resolve-uri | 3.1.3 | MIT | build/tests (UI) | npm |
+| @jridgewell/sourcemap-codec | 1.6.0 | MIT | build/tests (UI) | npm |
+| @jridgewell/trace-mapping | 0.3.31 | MIT | build/tests (UI) | npm |
+| @keyv/bigmap | 1.3.1 | MIT | build/tests (UI) | npm |
+| @keyv/serialize | 1.1.1 | MIT | build/tests (UI) | npm |
+| @lezer/common | 1.5.7 | MIT | runtime (UI) | npm |
+| @lezer/cpp | 1.1.6 | MIT | runtime (UI) | npm |
+| @lezer/css | 1.3.9 | MIT | runtime (UI) | npm |
+| @lezer/go | 1.0.3 | MIT | runtime (UI) | npm |
+| @lezer/highlight | 1.2.5 | MIT | runtime (UI) | npm |
+| @lezer/html | 1.3.14 | MIT | runtime (UI) | npm |
+| @lezer/java | 1.2.4 | MIT | runtime (UI) | npm |
+| @lezer/javascript | 1.5.8 | MIT | runtime (UI) | npm |
+| @lezer/json | 1.0.3 | MIT | runtime (UI) | npm |
+| @lezer/lr | 1.4.13 | MIT | runtime (UI) | npm |
+| @lezer/markdown | 1.8.3 | MIT | runtime (UI) | npm |
+| @lezer/php | 1.0.6 | MIT | runtime (UI) | npm |
+| @lezer/python | 1.1.22 | MIT | runtime (UI) | npm |
+| @lezer/rust | 1.0.3 | MIT | runtime (UI) | npm |
+| @lezer/sass | 1.1.0 | MIT | runtime (UI) | npm |
+| @lezer/xml | 1.0.7 | MIT | runtime (UI) | npm |
+| @lezer/yaml | 1.0.4 | MIT | runtime (UI) | npm |
+| @marijn/find-cluster-break | 1.0.4 | MIT | runtime (UI) | npm |
+| @mermaid-js/parser | 2.0.1 | MIT | runtime (UI) | npm |
+| @oxc-project/types | 0.161.0 | MIT | build/tests (UI) | npm |
+| @rolldown/pluginutils | 1.1.2 | MIT | build/tests (UI) | npm |
+| @tauri-apps/api | 2.13.0 | Apache-2.0 OR MIT | runtime (UI) | npm |
+| @tauri-apps/plugin-dialog | 2.9.0 | MIT OR Apache-2.0 | runtime (UI) | npm |
+| @tauri-apps/plugin-opener | 2.7.3 | MIT OR Apache-2.0 | runtime (UI) | npm |
+| @types/chai | 5.2.3 | MIT | build/tests (UI) | npm |
+| @types/d3 | 7.4.3 | MIT | runtime (UI) | npm |
+| @types/d3-array | 3.2.2 | MIT | runtime (UI) | npm |
+| @types/d3-axis | 3.0.6 | MIT | runtime (UI) | npm |
+| @types/d3-brush | 3.0.6 | MIT | runtime (UI) | npm |
+| @types/d3-chord | 3.0.6 | MIT | runtime (UI) | npm |
+| @types/d3-color | 3.1.3 | MIT | runtime (UI) | npm |
+| @types/d3-contour | 3.0.6 | MIT | runtime (UI) | npm |
+| @types/d3-delaunay | 6.0.4 | MIT | runtime (UI) | npm |
+| @types/d3-dispatch | 3.0.7 | MIT | runtime (UI) | npm |
+| @types/d3-drag | 3.0.7 | MIT | runtime (UI) | npm |
+| @types/d3-dsv | 3.0.7 | MIT | runtime (UI) | npm |
+| @types/d3-ease | 3.0.2 | MIT | runtime (UI) | npm |
+| @types/d3-fetch | 3.0.7 | MIT | runtime (UI) | npm |
+| @types/d3-force | 3.0.10 | MIT | runtime (UI) | npm |
+| @types/d3-format | 3.0.4 | MIT | runtime (UI) | npm |
+| @types/d3-geo | 3.1.1 | MIT | runtime (UI) | npm |
+| @types/d3-hierarchy | 3.1.7 | MIT | runtime (UI) | npm |
+| @types/d3-interpolate | 3.0.4 | MIT | runtime (UI) | npm |
+| @types/d3-path | 3.1.1 | MIT | runtime (UI) | npm |
+| @types/d3-polygon | 3.0.2 | MIT | runtime (UI) | npm |
+| @types/d3-quadtree | 3.0.6 | MIT | runtime (UI) | npm |
+| @types/d3-random | 3.0.4 | MIT | runtime (UI) | npm |
+| @types/d3-scale | 4.0.9 | MIT | runtime (UI) | npm |
+| @types/d3-scale-chromatic | 3.1.0 | MIT | runtime (UI) | npm |
+| @types/d3-selection | 3.0.14 | MIT | runtime (UI) | npm |
+| @types/d3-shape | 3.2.0 | MIT | runtime (UI) | npm |
+| @types/d3-time | 3.0.4 | MIT | runtime (UI) | npm |
+| @types/d3-time-format | 4.0.3 | MIT | runtime (UI) | npm |
+| @types/d3-timer | 3.0.2 | MIT | runtime (UI) | npm |
+| @types/d3-transition | 3.0.9 | MIT | runtime (UI) | npm |
+| @types/d3-zoom | 3.0.9 | MIT | runtime (UI) | npm |
+| @types/deep-eql | 4.0.2 | MIT | build/tests (UI) | npm |
+| @types/estree | 1.0.11 | MIT | build/tests (UI) | npm |
+| @types/geojson | 7946.0.16 | MIT | runtime (UI) | npm |
+| @types/json-schema | 7.0.15 | MIT | build/tests (UI) | npm |
+| @types/trusted-types | 2.0.7 | MIT | runtime (UI) | npm |
+| @typescript-eslint/eslint-plugin | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/parser | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/project-service | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/scope-manager | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/tsconfig-utils | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/type-utils | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/types | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/typescript-estree | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/utils | 8.75.0 | MIT | build/tests (UI) | npm |
+| @typescript-eslint/visitor-keys | 8.75.0 | MIT | build/tests (UI) | npm |
+| @upsetjs/venn.js | 2.0.0 | MIT | runtime (UI) | npm |
+| @vitest/coverage-v8 | 5.1.2 | MIT | build/tests (UI) | npm |
+| @vitest/istanbul-lib-coverage | 2.1.2 | MIT | build/tests (UI) | npm |
+| @vitest/istanbul-lib-report | 2.1.2 | MIT | build/tests (UI) | npm |
+| @vitest/mocker | 5.1.2 | MIT | build/tests (UI) | npm |
+| @vitest/spy | 5.1.2 | MIT | build/tests (UI) | npm |
+| acorn | 8.19.2 | MIT | build/tests (UI) | npm |
+| acorn-jsx | 5.3.2 | MIT | build/tests (UI) | npm |
+| ajv | 6.15.0 | MIT | build/tests (UI) | npm |
+| assertion-error | 2.0.1 | MIT | build/tests (UI) | npm |
+| ast-v8-to-istanbul | 1.1.1 | MIT | build/tests (UI) | npm |
+| balanced-match | 4.0.4 | MIT | build/tests (UI) | npm |
+| bcp-47 | 3.0.1 | MIT | build/tests (UI) | npm |
+| bcp-47-match | 3.0.0 | MIT | build/tests (UI) | npm |
+| brace-expansion | 5.1.4 | MIT | build/tests (UI) | npm |
+| cacheable | 2.5.0 | MIT | build/tests (UI) | npm |
+| chai | 6.3.0 | MIT | build/tests (UI) | npm |
+| chevrotain | 13.2.0 | Apache-2.0 | runtime (UI) | npm |
+| commander | 15.1.0 | MIT | runtime (UI) | npm |
+| commander | 7.2.0 | MIT | runtime (UI) | npm |
+| cose-base | 1.0.3 | MIT | runtime (UI) | npm |
+| cose-base | 2.2.0 | MIT | runtime (UI) | npm |
+| crelt | 1.0.7 | MIT | runtime (UI) | npm |
+| cross-spawn | 7.1.2 | MIT | build/tests (UI) | npm |
+| cytoscape | 3.35.1 | MIT | runtime (UI) | npm |
+| cytoscape-cose-bilkent | 4.1.0 | MIT | runtime (UI) | npm |
+| cytoscape-fcose | 2.2.0 | MIT | runtime (UI) | npm |
+| d3 | 7.9.2 | ISC | runtime (UI) | npm |
+| d3-array | 2.12.1 | BSD-3-Clause | runtime (UI) | npm |
+| d3-array | 3.2.5 | ISC | runtime (UI) | npm |
+| d3-axis | 3.0.1 | ISC | runtime (UI) | npm |
+| d3-brush | 3.0.1 | ISC | runtime (UI) | npm |
+| d3-chord | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-color | 3.1.1 | ISC | runtime (UI) | npm |
+| d3-contour | 4.0.3 | ISC | runtime (UI) | npm |
+| d3-delaunay | 6.0.6 | ISC | runtime (UI) | npm |
+| d3-dispatch | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-drag | 3.0.1 | ISC | runtime (UI) | npm |
+| d3-dsv | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-ease | 3.0.2 | BSD-3-Clause | runtime (UI) | npm |
+| d3-fetch | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-force | 3.0.1 | ISC | runtime (UI) | npm |
+| d3-format | 3.1.3 | ISC | runtime (UI) | npm |
+| d3-geo | 3.1.2 | ISC | runtime (UI) | npm |
+| d3-hierarchy | 3.1.3 | ISC | runtime (UI) | npm |
+| d3-interpolate | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-path | 1.0.9 | BSD-3-Clause | runtime (UI) | npm |
+| d3-path | 3.1.1 | ISC | runtime (UI) | npm |
+| d3-polygon | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-quadtree | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-random | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-sankey | 0.12.3 | BSD-3-Clause | runtime (UI) | npm |
+| d3-scale | 4.0.3 | ISC | runtime (UI) | npm |
+| d3-scale-chromatic | 3.1.1 | ISC | runtime (UI) | npm |
+| d3-selection | 3.0.1 | ISC | runtime (UI) | npm |
+| d3-shape | 1.3.7 | BSD-3-Clause | runtime (UI) | npm |
+| d3-shape | 3.2.1 | ISC | runtime (UI) | npm |
+| d3-time | 3.1.1 | ISC | runtime (UI) | npm |
+| d3-time-format | 4.1.1 | ISC | runtime (UI) | npm |
+| d3-timer | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-transition | 3.0.2 | ISC | runtime (UI) | npm |
+| d3-zoom | 3.0.1 | ISC | runtime (UI) | npm |
+| dagre-d3-es | 7.0.14 | MIT | runtime (UI) | npm |
+| data-urls | 8.0.0 | MIT | build/tests (UI) | npm |
+| dayjs | 1.11.23 | MIT | runtime (UI) | npm |
+| debug | 4.4.3 | MIT | build/tests (UI) | npm |
+| decimal.js | 10.6.0 | MIT | build/tests (UI) | npm |
+| deep-is | 0.1.4 | MIT | build/tests (UI) | npm |
+| delaunator | 5.1.0 | ISC | runtime (UI) | npm |
+| detect-libc | 2.1.2 | Apache-2.0 | build/tests (UI) | npm |
+| dompurify | 3.5.1 | (MPL-2.0 OR Apache-2.0) | runtime (UI) | npm |
+| elkjs | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later | runtime (UI) | npm |
+| entities | 9.0.0 | BSD-2-Clause | build/tests (UI) | npm |
+| es-module-lexer | 2.3.2 | MIT | build/tests (UI) | npm |
+| es-toolkit | 1.54.0 | MIT | runtime (UI) | npm |
+| escape-string-regexp | 4.0.0 | MIT | build/tests (UI) | npm |
+| eslint | 10.17.0 | MIT | build/tests (UI) | npm |
+| eslint-scope | 9.1.3 | BSD-2-Clause | build/tests (UI) | npm |
+| eslint-visitor-keys | 3.4.3 | Apache-2.0 | build/tests (UI) | npm |
+| eslint-visitor-keys | 5.0.1 | Apache-2.0 | build/tests (UI) | npm |
+| espree | 11.2.0 | BSD-2-Clause | build/tests (UI) | npm |
+| esquery | 1.7.0 | BSD-3-Clause | build/tests (UI) | npm |
+| estraverse | 5.3.0 | BSD-2-Clause | build/tests (UI) | npm |
+| estree-walker | 3.0.3 | MIT | build/tests (UI) | npm |
+| esutils | 2.0.3 | BSD-2-Clause | build/tests (UI) | npm |
+| expect-type | 1.4.0 | Apache-2.0 | build/tests (UI) | npm |
+| fast-deep-equal | 3.1.3 | MIT | build/tests (UI) | npm |
+| fast-json-stable-stringify | 2.1.0 | MIT | build/tests (UI) | npm |
+| fast-levenshtein | 2.0.6 | MIT | build/tests (UI) | npm |
+| fdir | 6.5.0 | MIT | build/tests (UI) | npm |
+| file-entry-cache | 11.1.5 | MIT | build/tests (UI) | npm |
+| find-up | 5.0.0 | MIT | build/tests (UI) | npm |
+| flat-cache | 6.1.23 | MIT | build/tests (UI) | npm |
+| flatted | 3.6.1 | ISC | build/tests (UI) | npm |
+| glob-parent | 6.0.2 | ISC | build/tests (UI) | npm |
+| hachure-fill | 0.5.2 | MIT | runtime (UI) | npm |
+| hashery | 1.5.1 | MIT | build/tests (UI) | npm |
+| hookified | 1.15.1 | MIT | build/tests (UI) | npm |
+| hookified | 2.2.0 | MIT | build/tests (UI) | npm |
+| html-encoding-sniffer | 7.0.0 | MIT | build/tests (UI) | npm |
+| iconv-lite | 0.6.3 | MIT | runtime (UI) | npm |
+| ignore | 5.3.2 | MIT | build/tests (UI) | npm |
+| ignore | 7.0.17 | MIT | build/tests (UI) | npm |
+| import-meta-resolve | 4.2.0 | MIT | runtime (UI) | npm |
+| imurmurhash | 0.1.4 | MIT | build/tests (UI) | npm |
+| internmap | 1.0.1 | ISC | runtime (UI) | npm |
+| internmap | 2.0.3 | ISC | runtime (UI) | npm |
+| is-alphabetical | 2.0.1 | MIT | build/tests (UI) | npm |
+| is-alphanumerical | 2.0.1 | MIT | build/tests (UI) | npm |
+| is-decimal | 2.0.1 | MIT | build/tests (UI) | npm |
+| is-extglob | 2.1.1 | MIT | build/tests (UI) | npm |
+| is-glob | 4.0.3 | MIT | build/tests (UI) | npm |
+| is-potential-custom-element-name | 1.0.1 | MIT | build/tests (UI) | npm |
+| isexe | 2.0.0 | ISC | build/tests (UI) | npm |
+| js-tokens | 10.0.2 | MIT | build/tests (UI) | npm |
+| jsdom | 31.2.0 | MIT | build/tests (UI) | npm |
+| json-schema-traverse | 0.4.1 | MIT | build/tests (UI) | npm |
+| json-stable-stringify-without-jsonify | 1.0.1 | MIT | build/tests (UI) | npm |
+| katex | 0.18.10 | MIT | runtime (UI) | npm |
+| katex | 0.19.1 | MIT | runtime (UI) | npm |
+| keyv | 5.6.0 | MIT | build/tests (UI) | npm |
+| khroma | 2.1.0 | MIT | runtime (UI) | npm |
+| layout-base | 1.0.2 | MIT | runtime (UI) | npm |
+| layout-base | 2.0.1 | MIT | runtime (UI) | npm |
+| levn | 0.4.1 | MIT | build/tests (UI) | npm |
+| lightningcss | 1.33.0 | MPL-2.0 | build/tests (UI) | npm |
+| locate-path | 6.0.0 | MIT | build/tests (UI) | npm |
+| lodash-es | 4.18.1 | MIT | runtime (UI) | npm |
+| lru-cache | 11.6.0 | BlueOak-1.0.0 | build/tests (UI) | npm |
+| magic-string | 1.4.5 | MIT | build/tests (UI) | npm |
+| magicast | 0.5.5 | MIT | build/tests (UI) | npm |
+| marked | 16.4.2 | MIT | runtime (UI) | npm |
+| mermaid | 12.4.1 | MIT | runtime (UI) | npm |
+| minimatch | 11.0.13 | BlueOak-1.0.0 | build/tests (UI) | npm |
+| ms | 2.1.3 | MIT | build/tests (UI) | npm |
+| nanoid | 3.3.20 | MIT | build/tests (UI) | npm |
+| natural-compare | 1.4.0 | MIT | build/tests (UI) | npm |
+| obug | 3.0.0 | MIT | build/tests (UI) | npm |
+| optionator | 0.9.4 | MIT | build/tests (UI) | npm |
+| p-limit | 3.1.0 | MIT | build/tests (UI) | npm |
+| p-locate | 5.0.0 | MIT | build/tests (UI) | npm |
+| package-manager-detector | 1.10.0 | MIT | runtime (UI) | npm |
+| parse5 | 8.1.1 | MIT | build/tests (UI) | npm |
+| parse5-parser-stream | 8.1.1 | MIT | build/tests (UI) | npm |
+| path-data-parser | 0.1.0 | MIT | runtime (UI) | npm |
+| path-exists | 4.0.0 | MIT | build/tests (UI) | npm |
+| path-key | 3.1.1 | MIT | build/tests (UI) | npm |
+| picocolors | 1.1.1 | ISC | build/tests (UI) | npm |
+| picomatch | 4.0.7 | MIT | build/tests (UI) | npm |
+| points-on-curve | 0.2.0 | MIT | runtime (UI) | npm |
+| points-on-path | 0.2.1 | MIT | runtime (UI) | npm |
+| postcss | 8.5.35 | MIT | build/tests (UI) | npm |
+| prelude-ls | 1.2.1 | MIT | build/tests (UI) | npm |
+| punycode | 2.3.1 | MIT | build/tests (UI) | npm |
+| qified | 0.10.1 | MIT | build/tests (UI) | npm |
+| robust-predicates | 3.0.3 | Unlicense | runtime (UI) | npm |
+| rolldown | 1.4.0 | MIT | build/tests (UI) | npm |
+| roughjs | 4.6.6 | MIT | runtime (UI) | npm |
+| rw | 1.3.3 | BSD-3-Clause | runtime (UI) | npm |
+| safer-buffer | 2.1.2 | MIT | runtime (UI) | npm |
+| saxes | 6.0.0 | ISC | build/tests (UI) | npm |
+| semver | 7.8.6 | ISC | build/tests (UI) | npm |
+| shebang-command | 2.0.0 | MIT | build/tests (UI) | npm |
+| shebang-regex | 3.0.0 | MIT | build/tests (UI) | npm |
+| source-map-js | 1.3.0 | BSD-3-Clause | build/tests (UI) | npm |
+| std-env | 4.3.0 | MIT | build/tests (UI) | npm |
+| style-mod | 4.1.5 | MIT | runtime (UI) | npm |
+| stylis | 4.4.0 | MIT | runtime (UI) | npm |
+| tinybench | 6.2.5 | MIT | build/tests (UI) | npm |
+| tinyexec | 1.5.1 | MIT | build/tests (UI) | npm |
+| tinyexec | 1.5.1 | MIT | runtime (UI) | npm |
+| tinyglobby | 0.2.17 | MIT | build/tests (UI) | npm |
+| tinyrainbow | 3.2.1 | MIT | build/tests (UI) | npm |
+| tldts | 7.6.8 | MIT | build/tests (UI) | npm |
+| tldts-core | 7.6.8 | MIT | build/tests (UI) | npm |
+| tough-cookie | 6.1.1 | BSD-3-Clause | build/tests (UI) | npm |
+| tr46 | 7.0.0 | MIT | build/tests (UI) | npm |
+| ts-api-utils | 2.5.0 | MIT | build/tests (UI) | npm |
+| ts-dedent | 2.3.0 | MIT | runtime (UI) | npm |
+| type-check | 0.4.0 | MIT | build/tests (UI) | npm |
+| typescript | 5.9.3 | Apache-2.0 | build/tests (UI) | npm |
+| typescript-eslint | 8.75.0 | MIT | build/tests (UI) | npm |
+| undici | 8.14.1 | MIT | build/tests (UI) | npm |
+| uri-js | 4.4.1 | BSD-2-Clause | build/tests (UI) | npm |
+| vite | 8.4.2 | MIT | build/tests (UI) | npm |
+| vitest | 5.1.2 | MIT | build/tests (UI) | npm |
+| w3c-keyname | 2.2.8 | MIT | runtime (UI) | npm |
+| w3c-xmlserializer | 6.0.0 | MIT | build/tests (UI) | npm |
+| webidl-conversions | 8.0.1 | BSD-2-Clause | build/tests (UI) | npm |
+| whatwg-mimetype | 5.0.0 | MIT | build/tests (UI) | npm |
+| whatwg-url | 17.3.1 | MIT | build/tests (UI) | npm |
+| which | 2.0.2 | ISC | build/tests (UI) | npm |
+| why-is-node-running | 3.2.1 | MIT | build/tests (UI) | npm |
+| word-wrap | 1.2.5 | MIT | build/tests (UI) | npm |
+| xml-name-validator | 5.0.0 | Apache-2.0 | build/tests (UI) | npm |
+| xmlchars | 2.2.0 | MIT | build/tests (UI) | npm |
+| yocto-queue | 0.1.0 | MIT | build/tests (UI) | npm |
 
-148 components.
+693 components.

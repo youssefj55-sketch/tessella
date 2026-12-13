@@ -72,6 +72,69 @@ sera rapportée dans BENCHMARK_REPORT.md.
 - Les liens Markdown « par référence » (`[a][ref]`) sont signalés lors d'un renommage
   plutôt que modifiés.
 
+## M2 — Application et éditeur : terminé
+
+Crate `tessella-app` (Tauri 2) et interface `ui/` (TypeScript strict, CodeMirror 6, sans
+framework, voir ADR 0009) :
+
+- ouverture d'un vault (dossier, ou fichier `.md` passé en argument : le vault est
+  trouvé en remontant jusqu'à `.tessella/` ou `.obsidian/`), vaults récents, état des
+  onglets et des barres latérales gardé par vault ;
+- éditeur avec aperçu en direct (balises masquées hors de la ligne du curseur, liens,
+  cases à cocher cliquables, formules KaTeX, propriétés affichées en tableau), mode
+  source, mode lecture (rendu du cœur, callouts, mermaid, coloration du code) ;
+- complétion des liens `[[`, des titres `[[note#` et des tags ; raccourcis de mise en
+  forme ;
+- arbre de fichiers accessible au clavier avec glisser-déposer, onglets avec historique
+  précédent/suivant, sélecteur rapide flou (alias compris), palette de commandes ;
+- panneaux : recherche (avec durée affichée), tags, liens (rétroliens, sortants, mentions
+  non liées avec bouton « Lier »), plan, propriétés typées, historique des versions avec
+  diff et restauration ;
+- renommage depuis le titre avec mise à jour des liens, suppression vers la corbeille du
+  système, nouvelle note ;
+- enregistrement automatique avec fusion à trois voies si un autre programme a modifié le
+  fichier ; mise à jour de la note ouverte quand elle change sur le disque ;
+- réglages : langue (français, anglais, système), thème clair/sombre/système, couleur
+  d'accent avec contraste vérifié (WCAG 4,5:1), taille du texte, largeur de lecture,
+  numéros de ligne, correcteur, médias distants désactivés par défaut ;
+- sécurité : CSP stricte, protocole `asset:` limité au dossier du vault, aucun accès
+  réseau sauf images distantes si l'utilisateur l'active.
+
+### Tests
+
+- Interface : 31 tests unitaires (vitest + jsdom) ; tsc et eslint strict sans erreur.
+- Application : 7 tests Rust, clippy sans avertissement.
+- Bout en bout (ADR 0010) : **17 scénarios sur le binaire release, 17 réussis** (trois
+  exécutions de suite) : ouverture par argument, aperçu en direct, frappe enregistrée sur
+  le disque, case cochée, sélecteur Ctrl+O, lien suivi et retour Alt+←, rétroliens et
+  mentions, recherche Ctrl+Maj+F, renommage qui réécrit les liens, modification externe,
+  fusion avec une modification externe, mode lecture Ctrl+E, fichier Latin-1 en lecture
+  seule et intact, Ctrl+N puis suppression vers la corbeille, historique hors du vault,
+  langue et thème, nom accessible de chaque contrôle.
+- Défauts trouvés par ces tests et corrigés : nouvelle note créée sans point avant
+  l'extension, panneau de liens dessiné deux fois lors de rafraîchissements rapprochés,
+  cases à cocher sans nom accessible, langage d'un bloc de code coloré comme un tag.
+- Couverture des lignes du cœur : **93,5 %**. Couverture des lignes de l'interface par
+  les tests unitaires : 38 % (le reste, `app.ts` et les panneaux, est couvert par les
+  tests de bout en bout).
+- Licences : 693 dépendances (Rust et npm), toutes compatibles GPL-3.0
+  (`scripts/third_party.py --check`).
+
+### Captures
+
+`docs/screenshots/` : aperçu en direct, sélecteur rapide, recherche, mode lecture,
+thème sombre en français.
+
+### Limites connues (traitées aux jalons indiqués)
+
+- Coller ou déposer une image ou un fichier joint dans l'éditeur : M5.
+- Callouts et commentaires sur plusieurs lignes rendus dans l'aperçu en direct (ils le
+  sont en mode lecture) : M5.
+- Couleur d'accent du système lue depuis GNOME : M3 (intégration Ubuntu).
+- Canvas : M11.
+- Mesures de l'application entière (démarrage à froid, RAM au repos, latence de frappe)
+  et comparaison avec Obsidian : au jalon des mesures, dans BENCHMARK_REPORT.md.
+
 ## Prochain jalon
 
-M2 : application Tauri 2 et éditeur CodeMirror 6.
+M3 : paquet .deb et intégration Ubuntu.

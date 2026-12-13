@@ -111,6 +111,13 @@ def cargo_deps():
     return sorted(out)
 
 
+# Packages whose package.json has no "license" field. Each entry was checked
+# by reading the licence file shipped inside the package.
+LICENCE_FILE_CHECKED = {
+    ("khroma", "2.1.0"): "MIT",  # node_modules/khroma/license: "The MIT License (MIT)"
+}
+
+
 def npm_deps():
     lock = os.path.join(ROOT, "ui", "pnpm-lock.yaml")
     if not os.path.exists(lock):
@@ -121,13 +128,13 @@ def npm_deps():
     for lic, items in data.items():
         for it in items:
             for v in it.get("versions", [it.get("version")]):
-                out.append((it["name"], v, lic, "runtime (UI)", "npm"))
+                out.append((it["name"], v, LICENCE_FILE_CHECKED.get((it["name"], v), lic), "runtime (UI)", "npm"))
     dev = json.loads(subprocess.check_output(
         ["pnpm", "licenses", "list", "--json", "--dev"], cwd=os.path.join(ROOT, "ui")))
     for lic, items in dev.items():
         for it in items:
             for v in it.get("versions", [it.get("version")]):
-                out.append((it["name"], v, lic, "build/tests (UI)", "npm"))
+                out.append((it["name"], v, LICENCE_FILE_CHECKED.get((it["name"], v), lic), "build/tests (UI)", "npm"))
     return sorted(set(out))
 
 
