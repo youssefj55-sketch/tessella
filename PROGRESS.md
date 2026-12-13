@@ -130,10 +130,11 @@ thème sombre en français.
 - Coller ou déposer une image ou un fichier joint dans l'éditeur : M5.
 - Callouts et commentaires sur plusieurs lignes rendus dans l'aperçu en direct (ils le
   sont en mode lecture) : M5.
-- Couleur d'accent du système lue depuis GNOME : M3 (intégration Ubuntu).
-- Canvas : M11.
+- Couleur d'accent du système lue depuis GNOME : M10.
+- Canvas : M10.
+- Git natif dans l'interface : M4.
 - Mesures de l'application entière (démarrage à froid, RAM au repos, latence de frappe)
-  et comparaison avec Obsidian : au jalon des mesures, dans BENCHMARK_REPORT.md.
+  et comparaison avec Obsidian : M11, dans BENCHMARK_REPORT.md.
 
 ## Prochain jalon
 
