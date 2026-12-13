@@ -2,8 +2,7 @@
 /app/src-tauri/target
 /dist/
 /target
-/ui/dist/
 crates/tessella-app/gen/
 node_modules/
+ui/coverage/
 ui/dist/
-ui/node_modules/
