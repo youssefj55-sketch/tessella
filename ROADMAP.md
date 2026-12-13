@@ -7,7 +7,7 @@
 | M2 | Application Tauri 2 + UI : éditeur CM6 (source, aperçu en direct, lecture), explorateur, onglets, sélecteur rapide, palette, recherche, backlinks, plan, tags, propriétés | e2e verts sous Xvfb |
 | M3 | Paquet .deb : .desktop, MIME, icônes, AppStream, man, lintian, test conteneur Ubuntu vierge (install/lancement/mise à jour/désinstallation), dépôt APT signé (scripts) | lintian sans erreur, test conteneur vert |
 | M4 | Historique des versions, surveillance externe + fusion, Git natif, renommage avec mise à jour des liens (fichiers, titres, blocs) | tests d'intégration verts |
-| M5 | TQL (tableaux, listes, tâches) **fait** ; notes quotidiennes/périodiques, calendrier, modèles, kanban, vues Bases (tableau, cartes, liste) et lecture des `.base` simples, fichiers joints collés/déposés, callouts en aperçu en direct | tests verts |
+| M5 | TQL (tableaux, listes, tâches) **fait** ; notes quotidiennes/périodiques, calendrier, modèles **faits** ; kanban, vues Bases (tableau, cartes, liste) et lecture des `.base` simples, fichiers joints collés/déposés, callouts en aperçu en direct | tests verts |
 | M6 | Graphe WebGL global/local | 60 i/s à 10 000 nœuds mesurés |
 | M7 | Export site statique | site généré testé |
 | M8 | Sync E2E : serveur + Docker, client, P2P LAN, fusion sans perte | tests d'intégration verts |

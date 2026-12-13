@@ -115,6 +115,39 @@ impl Settings {
     }
 }
 
+/// Settings of one vault, kept outside it in
+/// `$XDG_CONFIG_HOME/tessella/vaults/<id>.json` so the vault stays untouched.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct VaultSettings {
+    pub periodic: tessella_core::periodic::PeriodicSettings,
+    pub templates: tessella_core::template::TemplateSettings,
+}
+
+impl VaultSettings {
+    pub fn default_file(root: &Path) -> Option<PathBuf> {
+        tessella_core::dirs::config_root().map(|d| {
+            d.join("vaults")
+                .join(format!("{}.json", tessella_core::dirs::vault_id(root)))
+        })
+    }
+
+    pub fn load(file: &Path) -> VaultSettings {
+        std::fs::read(file)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, file: &Path) -> Result<(), Error> {
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let data = serde_json::to_vec_pretty(self).map_err(|e| Error::Other(e.to_string()))?;
+        tessella_core::vault::atomic_write(file, &data)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

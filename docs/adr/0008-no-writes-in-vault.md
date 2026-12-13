@@ -1,6 +1,6 @@
 # ADR 0008 : rien n'est écrit dans le vault sans action de l'utilisateur
 
-Statut : accepté (remplace la mention de `.tessella/history` dans ARCHITECTURE.md).
+Statut : accepté (remplace la mention de `.tessella/history` dans ARCHITECTURE.md). La phrase sur `.tessella/` est remplacée par l'ADR 0013 : les réglages d'un vault sont rangés hors du vault.
 
 ## Contexte
 

@@ -11,6 +11,7 @@ import { basename, h } from "./dom";
 import { enhanceReading, runQueries } from "./reading";
 import { localDate, toggleTaskLine, wantsDoneDate, type QueryHost } from "./tql";
 import { queryHost, refreshQueries } from "../editor/querypreview";
+import { minimalChange } from "./periodic";
 
 export type ViewMode = Mode | "reading";
 
@@ -236,6 +237,26 @@ export class NoteView {
     const next = toggleTaskLine(l.text, expect, doneDate);
     if (next === null || next === l.text) return;
     this.editor.view.dispatch({ changes: { from: l.from, to: l.to, insert: next } });
+  }
+
+  /** Cursor position in the text (UTF-16). */
+  cursor(): number {
+    return this.editor.view.state.selection.main.head;
+  }
+
+  /** Puts the cursor at a position (UTF-16) and focuses the editor. */
+  setCursor(pos: number): void {
+    const at = Math.max(0, Math.min(pos, this.editor.view.state.doc.length));
+    this.editor.view.dispatch({ selection: { anchor: at }, scrollIntoView: true });
+    if (this.mode !== "reading") this.editor.focus();
+  }
+
+  /** Replaces the text with the smallest edit (one undo step) and places the cursor. */
+  applyText(next: string, cursor: number): void {
+    const change = minimalChange(this.editor.view.state.doc.toString(), next);
+    this.editor.view.dispatch({ changes: change, selection: { anchor: Math.min(cursor, next.length) }, scrollIntoView: true });
+    if (this.mode === "reading") void this.renderReading();
+    else this.editor.focus();
   }
 
   /** Re-runs the query blocks (the vault changed). */

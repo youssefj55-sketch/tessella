@@ -1574,3 +1574,120 @@ button:disabled:hover {
 .cm-query .tql-result {
   font-size: calc(var(--font-size) * 0.95);
 }
+
+/* ---------- Calendar ---------- */
+
+.calendar-panel {
+  padding: 8px;
+}
+.calendar-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.calendar-title {
+  flex: 1;
+  font-weight: 600;
+  text-transform: capitalize;
+  background: none;
+  border: none;
+  color: var(--text);
+  padding: 4px;
+  border-radius: var(--radius);
+}
+.calendar-title:not(:disabled):hover {
+  background: var(--bg-hover);
+}
+.calendar-grid table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.85em;
+}
+.calendar-grid th {
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 2px 0;
+  text-transform: capitalize;
+}
+.calendar-grid td {
+  padding: 1px;
+  text-align: center;
+}
+.calendar-day,
+button.calendar-week {
+  width: 100%;
+  min-height: 2.2em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 2px 0;
+  line-height: 1.1;
+}
+.calendar-day:hover,
+button.calendar-week:hover {
+  background: var(--bg-hover);
+}
+.calendar-day.other-month {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+.calendar-day.today {
+  font-weight: 700;
+  color: var(--link);
+}
+.calendar-day.active {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+button.calendar-week {
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+button.calendar-week.has-note {
+  color: var(--link);
+  font-weight: 600;
+}
+.calendar-dots {
+  font-size: 0.7em;
+  letter-spacing: -1px;
+  color: var(--accent);
+  height: 0.9em;
+}
+.calendar-task {
+  margin-left: 2px;
+  color: var(--text-muted);
+}
+
+/* ---------- Template questions and vault settings ---------- */
+
+.template-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 320px;
+}
+.setting-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 8px 0;
+  padding: 4px 10px 8px;
+}
+.setting-group legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.setting-preview {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}

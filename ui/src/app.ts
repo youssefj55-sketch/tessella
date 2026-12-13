@@ -1,7 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
-import { api, type FileInfo, type Listing, type OpenInfo, type PlanView, type SaveOutcome, type Settings } from "./api";
+import { api, type FileInfo, type Listing, type OpenInfo, type Period, type PlanView, type SaveOutcome, type Settings, type VaultSettings } from "./api";
 import * as commands from "./commands";
 import { rank } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
@@ -14,6 +14,7 @@ import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
 import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel } from "./ui/panels";
 import { settingsDialog } from "./ui/settings";
+import { askPrompts, CalendarPanel, clock, isoDate } from "./ui/periodic";
 
 export interface Platform {
   pickFolder(title: string): Promise<string | null>;
@@ -130,6 +131,8 @@ export class App implements NoteHost, PanelHost {
   private git!: GitPanel;
   private gitTimer: ReturnType<typeof setInterval> | null = null;
   private lastMode: ViewMode = "live";
+  private vaultSet: VaultSettings | null = null;
+  private calendarPanel!: CalendarPanel;
 
   constructor(
     root: HTMLElement,
@@ -339,12 +342,14 @@ export class App implements NoteHost, PanelHost {
     const info = await api.vaultOpen(path);
     this.info = info;
     this.settings = await api.settingsGet();
+    this.vaultSet = await api.vaultSettingsGet();
     this.buildLayout();
     await this.reloadListing();
     notice(t("vault.opened", { name: info.name, n: info.notes, ms: info.ms.toFixed(0) }));
     const saved = this.loadWorkspace();
     if (file) await this.open(file);
     else if (saved.length) for (const p of saved) await this.open(p, { newTab: true, focus: false });
+    if (!file && this.vaultSet.periodic.openOnStart && this.vaultSet.periodic.day.enabled) await this.openPeriodic("day", isoDate(new Date()), false);
     if (!this.activeTab) this.renderEmpty();
     this.setTitle();
     this.scheduleGit();
@@ -485,7 +490,12 @@ export class App implements NoteHost, PanelHost {
     this.left = new Sidebar("left", [filesPanel, this.search, tagsPanel, this.git], {
       files: h("div", { class: "panel-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse),
     });
-    this.right = new Sidebar("right", [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this)]);
+    this.calendarPanel = new CalendarPanel({
+      openPeriodic: (p, d, newTab) => this.openPeriodic(p, d, newTab),
+      vaultSettings: () => this.vaultSet,
+      currentPath: () => this.activeTab?.view.path ?? null,
+    });
+    this.right = new Sidebar("right", [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this), this.calendarPanel]);
     this.tabBar = h("div", { class: "tabbar", role: "tablist", "aria-label": t("tabs.label") });
     this.header = h("div", { class: "view-header" });
     this.views = h("div", { class: "views" });
@@ -758,6 +768,121 @@ export class App implements NoteHost, PanelHost {
       { label: t("menu.delete"), danger: true, run: () => void this.deletePath(path, folder) },
     );
     openMenu(items, x, y);
+  }
+
+  // ---------- Periodic notes and templates ----------
+
+  /** Opens the note of the period holding `date`, creating it from its template (asking its questions) if needed. */
+  async openPeriodic(period: Period, date: string, newTab = false): Promise<void> {
+    if (!this.info || !this.vaultSet) return;
+    if (!this.vaultSet.periodic[period].enabled) {
+      notice(t("periodic.disabled", { period: t(`periodic.${period}`) }), "error");
+      return;
+    }
+    const c = clock();
+    try {
+      const info = await api.periodicInfo(period, date, c);
+      let answers: Record<string, string> = {};
+      if (!info.exists) {
+        const a = await askPrompts(t("template.questions"), info.prompts);
+        if (a === null) return;
+        answers = a;
+      }
+      const created = await api.periodicOpen(period, date, answers, c);
+      if (!info.exists) {
+        await this.reloadListing();
+        if (created.missingTemplate) notice(t("template.missing", { path: created.missingTemplate }), "error", 8000);
+      }
+      await this.open(created.path, { newTab });
+      if (created.cursor !== null) this.current()?.setCursor(created.cursor);
+      void this.calendarPanel.refresh();
+    } catch (e) {
+      notice(t("periodic.failed", { error: String(e) }), "error", 8000);
+    }
+  }
+
+  /** Opens the existing daily (or weekly…) note before or after the current one. */
+  private async adjacentPeriodic(dir: number): Promise<void> {
+    if (!this.info) return;
+    const path = this.activeTab?.view.path ?? "";
+    const target = await api.periodicAdjacent(path, isoDate(new Date()), dir, clock());
+    if (target) await this.open(target);
+    else notice(t(dir < 0 ? "periodic.noEarlier" : "periodic.noLater"));
+  }
+
+  /** Shifts the date of the current periodic note (or today) by `n` periods and opens that note. */
+  private async shiftPeriodic(n: number): Promise<void> {
+    const path = this.activeTab?.view.path;
+    const kind = path ? await api.periodicClassify(path, clock()) : null;
+    const [period, date] = kind ?? (["day", isoDate(new Date())] as [Period, string]);
+    const d = new Date(`${date}T12:00:00`);
+    if (period === "day") d.setDate(d.getDate() + n);
+    else if (period === "week") d.setDate(d.getDate() + 7 * n);
+    else d.setMonth(d.getMonth() + n * (period === "month" ? 1 : period === "quarter" ? 3 : 12));
+    await this.openPeriodic(period, isoDate(d));
+  }
+
+  private async pickTemplate(): Promise<string | null> {
+    const list = await api.templatesList();
+    if (list.length === 0) {
+      notice(t("template.none", { folder: this.vaultSet?.templates.folder || "—" }), "error", 8000);
+      return null;
+    }
+    return new Promise((resolve) => {
+      let chosen: string | null = null;
+      void pick<string>({
+        label: t("template.pick"),
+        placeholder: t("template.pick"),
+        items: (q) => (q ? rank(q, list, (x) => x).map((r) => r.item) : list),
+        render: (x) => document.createTextNode(basename(x).replace(/\.md$/, "")),
+        hint: (x) => dirname(x),
+        choose: (item) => {
+          chosen = item;
+        },
+      }).then(() => resolve(chosen));
+    });
+  }
+
+  /** Inserts a template at the cursor of the current note. */
+  async insertTemplate(): Promise<void> {
+    const view = this.current();
+    if (!view) return;
+    const tpl = await this.pickTemplate();
+    if (!tpl) return;
+    try {
+      const answers = await askPrompts(t("template.questions"), await api.templatePrompts(tpl));
+      if (answers === null) return;
+      const [text, cursor] = await api.templateInsert(tpl, view.path, view.text(), view.cursor(), answers, clock());
+      view.applyText(text, cursor);
+    } catch (e) {
+      notice(t("template.failed", { error: String(e) }), "error", 8000);
+    }
+  }
+
+  /** Creates a note from a template, asking its name and the template's questions. */
+  async newFromTemplate(): Promise<void> {
+    if (!this.info) return;
+    const tpl = await this.pickTemplate();
+    if (!tpl) return;
+    const name = await prompt(t("template.newName"), t("note.untitled"), t("common.ok"));
+    if (!name?.trim()) return;
+    try {
+      const answers = await askPrompts(t("template.questions"), await api.templatePrompts(tpl));
+      if (answers === null) return;
+      const dir = dirname(this.activeTab?.view.path ?? "");
+      const path = await api.uniquePath(dir, name.trim().replace(/[\\/:]/g, "-"), "md");
+      const created = await api.createFromTemplate(tpl, path, answers, clock());
+      await this.reloadListing();
+      await this.open(created.path, { newTab: true });
+      if (created.cursor !== null) this.current()?.setCursor(created.cursor);
+    } catch (e) {
+      notice(t("template.failed", { error: String(e) }), "error", 8000);
+    }
+  }
+
+  private async applyVaultSettings(v: VaultSettings): Promise<void> {
+    this.vaultSet = await api.vaultSettingsSet(v);
+    void this.calendarPanel.refresh();
   }
 
   async newNote(folder?: string): Promise<void> {
@@ -1049,7 +1174,17 @@ export class App implements NoteHost, PanelHost {
       { id: "app:switcher", name: () => t("cmd.app-switcher"), keys: ["Mod+O"], when: vault, run: () => this.switcher() },
       { id: "app:palette", name: () => t("cmd.app-palette"), keys: ["Mod+P", "Mod+Shift+P"], run: () => this.palette() },
       { id: "app:search", name: () => t("cmd.app-search"), keys: ["Mod+Shift+F"], when: vault, run: () => this.searchFor(this.search?.input.value ?? "") },
-      { id: "app:settings", name: () => t("cmd.app-settings"), keys: ["Mod+,"], run: () => settingsDialog(this.settings, (s) => this.applySettings(s)) },
+      {
+        id: "app:settings",
+        name: () => t("cmd.app-settings"),
+        keys: ["Mod+,"],
+        run: async () =>
+          settingsDialog(
+            this.settings,
+            (s) => this.applySettings(s),
+            this.info && this.vaultSet ? { settings: this.vaultSet, templates: await api.templatesList(), apply: (v) => this.applyVaultSettings(v) } : undefined,
+          ),
+      },
       { id: "app:shortcuts", name: () => t("cmd.app-shortcuts"), keys: ["F1"], run: () => this.shortcuts() },
       { id: "app:about", name: () => t("cmd.app-about"), run: () => this.about() },
       { id: "vault:open", name: () => t("cmd.vault-open"), run: () => this.chooseVault() },
@@ -1080,6 +1215,22 @@ export class App implements NoteHost, PanelHost {
           await this.git.sync();
         },
       },
+      { id: "periodic:today", name: () => t("cmd.periodic-today"), keys: ["Alt+D"], when: vault, run: () => this.openPeriodic("day", isoDate(new Date())) },
+      { id: "periodic:yesterday", name: () => t("cmd.periodic-yesterday"), when: vault, run: () => this.openPeriodic("day", isoDate(new Date(Date.now() - 86_400_000))) },
+      { id: "periodic:tomorrow", name: () => t("cmd.periodic-tomorrow"), when: vault, run: () => this.openPeriodic("day", isoDate(new Date(Date.now() + 86_400_000))) },
+      { id: "periodic:previous", name: () => t("cmd.periodic-previous"), keys: ["Alt+Shift+ArrowLeft"], when: vault, run: () => this.adjacentPeriodic(-1) },
+      { id: "periodic:next", name: () => t("cmd.periodic-next"), keys: ["Alt+Shift+ArrowRight"], when: vault, run: () => this.adjacentPeriodic(1) },
+      { id: "periodic:shift-back", name: () => t("cmd.periodic-shift-back"), when: vault, run: () => this.shiftPeriodic(-1) },
+      { id: "periodic:shift-forward", name: () => t("cmd.periodic-shift-forward"), when: vault, run: () => this.shiftPeriodic(1) },
+      ...(["week", "month", "quarter", "year"] as Period[]).map((p) => ({
+        id: `periodic:${p}`,
+        name: () => t(`cmd.periodic-${p}`),
+        when: () => vault() && !!this.vaultSet?.periodic[p].enabled,
+        run: () => this.openPeriodic(p, isoDate(new Date())),
+      })),
+      { id: "view:calendar", name: () => t("cmd.view-calendar"), when: vault, run: () => this.showRight("calendar") },
+      { id: "template:insert", name: () => t("cmd.template-insert"), keys: ["Alt+T"], when: note, run: () => this.insertTemplate() },
+      { id: "template:new-note", name: () => t("cmd.template-new-note"), keys: ["Alt+N"], when: vault, run: () => this.newFromTemplate() },
       { id: "note:new", name: () => t("cmd.note-new"), keys: ["Mod+N"], when: vault, run: () => this.newNote() },
       { id: "folder:new", name: () => t("cmd.folder-new"), when: vault, run: () => this.newFolder(dirname(this.activeTab?.view.path ?? "")) },
       { id: "note:rename", name: () => t("cmd.note-rename"), keys: ["F2"], when: tab, run: () => this.renamePrompt(this.activeTab!.view.path) },

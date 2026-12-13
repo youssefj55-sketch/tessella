@@ -9,14 +9,18 @@ use tessella_core::history::{self, History, Reason, Version};
 use tessella_core::index::{BacklinkHit, Index, MentionHit, TagCount};
 use tessella_core::merge::{self, MergeResult};
 use tessella_core::parse::{self, LinkKind};
+use tessella_core::periodic::{Date, Lang, Period, Time};
 use tessella_core::props::{PropKind, PropValue};
 use tessella_core::query::{self, SearchResult, SortOrder};
 use tessella_core::refactor::{self, Plan};
 use tessella_core::render::{self, RenderOptions, Resolver};
+use tessella_core::template::{self, Prompt};
 use tessella_core::tql::{self, TqlResult};
 use tessella_core::vault::{self, FileKind, Vault};
 use tessella_core::watch::{FsChange, OwnWrites};
 use tessella_core::{cache, fuzzy, propedit, Error};
+
+use crate::settings::VaultSettings;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -28,6 +32,61 @@ pub struct OpenInfo {
     pub files: usize,
     pub from_cache: bool,
     pub ms: f64,
+}
+
+/// The local date and time and the interface language, sent by the
+/// interface: the core never guesses the time zone.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Clock {
+    /// `YYYY-MM-DDTHH:MM[:SS]`, local time.
+    pub now: String,
+    pub lang: String,
+}
+
+impl Clock {
+    pub fn today(&self) -> Result<Date> {
+        Date::parse_iso(&self.now).ok_or_else(|| Error::Other(format!("bad clock: {}", self.now)))
+    }
+
+    pub fn time(&self) -> Time {
+        self.now.get(11..).and_then(Time::parse).unwrap_or_default()
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeriodicNote {
+    pub path: String,
+    pub exists: bool,
+    /// First day of the period.
+    pub date: String,
+    /// Questions of its template, to ask before creating it.
+    pub prompts: Vec<Prompt>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Created {
+    pub path: String,
+    /// Where to put the cursor (UTF-16), from `{{cursor}}`.
+    pub cursor: Option<usize>,
+    /// Template that could not be read; the note was created empty.
+    pub missing_template: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarNote {
+    pub period: Period,
+    pub date: String,
+    pub path: String,
+    pub words: u32,
+    pub open_tasks: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct Calendar {
+    pub notes: Vec<CalendarNote>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -155,6 +214,8 @@ pub struct Workspace {
     asset_base: String,
     plans: HashMap<u64, Plan>,
     next_plan: u64,
+    pub vault_settings: VaultSettings,
+    vault_settings_file: Option<PathBuf>,
 }
 
 fn hex_hash(b: &[u8]) -> String {
@@ -233,6 +294,16 @@ impl Workspace {
     ) -> Result<(Workspace, OpenInfo)> {
         let vault = Vault::open(root)?;
         let _ = vault.cleanup_temp_files();
+        // Settings of the vault live in the user's config folder; when the
+        // caller chose where the cache goes (tests), they go beside it.
+        let vault_settings_file = match &cache_file {
+            Some(c) => c.parent().map(|d| d.join("vault-settings.json")),
+            None => VaultSettings::default_file(vault.root()),
+        };
+        let vault_settings = vault_settings_file
+            .as_deref()
+            .map(VaultSettings::load)
+            .unwrap_or_default();
         let cache_file = cache_file
             .or_else(|| cache::default_cache_file(vault.root()))
             .ok_or_else(|| Error::Other("no cache directory".into()))?;
@@ -264,6 +335,8 @@ impl Workspace {
                 asset_base: asset_base.to_string(),
                 plans: HashMap::new(),
                 next_plan: 1,
+                vault_settings,
+                vault_settings_file,
             },
             info,
         ))
@@ -521,6 +594,298 @@ impl Workspace {
     pub fn search(&self, q: &str, sort: Sort, limit: usize) -> Result<SearchResult> {
         let parsed = query::parse(q)?;
         Ok(query::search(&self.index, &parsed, sort.into(), limit))
+    }
+
+    pub fn set_vault_settings(&mut self, s: VaultSettings) -> Result<VaultSettings> {
+        if let Some(f) = &self.vault_settings_file {
+            s.save(f)?;
+        }
+        self.vault_settings = s.clone();
+        Ok(s)
+    }
+
+    fn locale(&self, clock: &Clock) -> tessella_core::periodic::Locale {
+        self.vault_settings
+            .periodic
+            .locale(Lang::from_code(&clock.lang))
+    }
+
+    /// Link target for a path: its name when no other note has it, else its
+    /// path, both without `.md`.
+    fn link_target(&self, path: &str) -> String {
+        let no_ext = path.strip_suffix(".md").unwrap_or(path);
+        let stem = no_ext.rsplit('/').next().unwrap_or(no_ext);
+        match self.index.resolve(stem, "", LinkKind::Wiki) {
+            Some(p) if p != path => no_ext.to_string(),
+            _ => stem.to_string(),
+        }
+    }
+
+    fn template_context_parts(
+        &self,
+        note_path: &str,
+        clock: &Clock,
+    ) -> Result<(Date, Option<String>, Option<String>)> {
+        let loc = self.locale(clock);
+        let today = clock.today()?;
+        let p = &self.vault_settings.periodic;
+        let (period, date) = p.classify(note_path, loc).unwrap_or((Period::Day, today));
+        let set = p.get(period);
+        let around = |n: i64| {
+            let d = period.shift(date, n, loc.week_start);
+            self.link_target(&set.path(period, d, loc))
+        };
+        let (prev, next) = if p.classify(note_path, loc).is_some() {
+            (around(-1), around(1))
+        } else {
+            let day = &p.day;
+            (
+                self.link_target(&day.path(Period::Day, today.add_days(-1), loc)),
+                self.link_target(&day.path(Period::Day, today.add_days(1), loc)),
+            )
+        };
+        Ok((date, Some(prev), Some(next)))
+    }
+
+    /// Fills in the template `tpl` for the note at `note_path`.
+    pub fn render_template(
+        &self,
+        tpl: &str,
+        note_path: &str,
+        answers: &HashMap<String, String>,
+        clock: &Clock,
+    ) -> Result<template::Rendered> {
+        let (date, previous, next) = self.template_context_parts(note_path, clock)?;
+        let title = note_path
+            .rsplit('/')
+            .next()
+            .unwrap_or(note_path)
+            .trim_end_matches(".md");
+        let t = &self.vault_settings.templates;
+        let ctx = template::Context {
+            title,
+            date,
+            today: clock.today()?,
+            now: clock.time(),
+            locale: self.locale(clock),
+            date_format: if t.date_format.trim().is_empty() {
+                "YYYY-MM-DD"
+            } else {
+                t.date_format.trim()
+            },
+            time_format: if t.time_format.trim().is_empty() {
+                "HH:mm"
+            } else {
+                t.time_format.trim()
+            },
+            previous,
+            next,
+            answers,
+        };
+        Ok(template::render(tpl, &ctx))
+    }
+
+    fn read_text(&self, path: &str) -> Result<String> {
+        Ok(String::from_utf8_lossy(&self.index.vault.read(path)?).into_owned())
+    }
+
+    /// Notes of the templates folder (and its sub-folders), sorted.
+    pub fn templates(&self) -> Vec<String> {
+        let folder = self
+            .vault_settings
+            .templates
+            .folder
+            .trim()
+            .trim_matches('/');
+        if folder.is_empty() {
+            return Vec::new();
+        }
+        let prefix = format!("{folder}/");
+        let mut out: Vec<String> = self
+            .index
+            .notes()
+            .filter(|(_, p, _)| p.starts_with(&prefix))
+            .map(|(_, p, _)| p.to_string())
+            .collect();
+        out.sort_by_key(|p| p.to_lowercase());
+        out
+    }
+
+    pub fn template_prompts(&self, template_path: &str) -> Result<Vec<Prompt>> {
+        Ok(template::prompts(&self.read_text(template_path)?))
+    }
+
+    /// Inserts a template into the text of the note at `note_path` (the
+    /// editor's current text) at `at` (UTF-16). Nothing is written: the
+    /// editor applies the result. Returns the new text and the cursor.
+    pub fn template_insert(
+        &self,
+        template_path: &str,
+        note_path: &str,
+        text: &str,
+        at: usize,
+        answers: &HashMap<String, String>,
+        clock: &Clock,
+    ) -> Result<(String, usize)> {
+        let tpl = self.read_text(template_path)?;
+        let r = self.render_template(&tpl, note_path, answers, clock)?;
+        Ok(template::insert(text, at, &r))
+    }
+
+    /// Creates a note from a template (or empty). Fails if it exists.
+    pub fn create_from_template(
+        &mut self,
+        template_path: Option<&str>,
+        path: &str,
+        answers: &HashMap<String, String>,
+        clock: &Clock,
+    ) -> Result<Created> {
+        let (text, cursor, warning) = match template_path.filter(|t| !t.trim().is_empty()) {
+            None => (String::new(), None, None),
+            Some(t) => match self.read_text(t) {
+                Ok(tpl) => {
+                    let r = self.render_template(&tpl, path, answers, clock)?;
+                    (r.text, r.cursor, None)
+                }
+                Err(_) => (String::new(), None, Some(t.to_string())),
+            },
+        };
+        self.create_note(path, &text)?;
+        Ok(Created {
+            path: path.to_string(),
+            cursor,
+            missing_template: warning,
+        })
+    }
+
+    /// Today's date (and time) written with `fmt`, to preview a format.
+    pub fn format_preview(&self, fmt: &str, clock: &Clock) -> Result<String> {
+        Ok(tessella_core::periodic::format(
+            fmt,
+            clock.today()?,
+            clock.time(),
+            self.locale(clock),
+        ))
+    }
+
+    /// The note for the period holding `date`, and what its template asks.
+    pub fn periodic_info(&self, period: Period, date: &str, clock: &Clock) -> Result<PeriodicNote> {
+        let d = Date::parse_iso(date).ok_or_else(|| Error::Other(format!("bad date: {date}")))?;
+        let loc = self.locale(clock);
+        let set = self.vault_settings.periodic.get(period);
+        let path = set.path(period, d, loc);
+        let exists = self.index.file_id(&path).is_some();
+        let prompts = if exists || set.template.trim().is_empty() {
+            Vec::new()
+        } else {
+            self.read_text(set.template.trim())
+                .map(|t| template::prompts(&t))
+                .unwrap_or_default()
+        };
+        Ok(PeriodicNote {
+            path,
+            exists,
+            date: period.start(d, loc.week_start).iso(),
+            prompts,
+        })
+    }
+
+    /// Opens (creating it from its template if needed) the note for the
+    /// period holding `date`.
+    pub fn periodic_open(
+        &mut self,
+        period: Period,
+        date: &str,
+        answers: &HashMap<String, String>,
+        clock: &Clock,
+    ) -> Result<Created> {
+        let info = self.periodic_info(period, date, clock)?;
+        if info.exists {
+            return Ok(Created {
+                path: info.path,
+                cursor: None,
+                missing_template: None,
+            });
+        }
+        let tpl = self.vault_settings.periodic.get(period).template.clone();
+        self.create_from_template(Some(&tpl), &info.path, answers, clock)
+    }
+
+    /// The existing note of the same kind before (`dir` < 0) or after the
+    /// periodic note `path`, or after/before `date` when `path` is not one.
+    pub fn periodic_adjacent(
+        &self,
+        path: &str,
+        date: &str,
+        dir: i32,
+        clock: &Clock,
+    ) -> Result<Option<String>> {
+        let loc = self.locale(clock);
+        let p = &self.vault_settings.periodic;
+        let (period, from) = match p.classify(path, loc) {
+            Some(x) => x,
+            None => (
+                Period::Day,
+                Date::parse_iso(date).ok_or_else(|| Error::Other(format!("bad date: {date}")))?,
+            ),
+        };
+        Ok(p.adjacent(&self.index, period, from, dir, loc)
+            .map(|(_, path)| path.to_string()))
+    }
+
+    /// Which periodic note `path` is: its period and start date.
+    pub fn periodic_classify(&self, path: &str, clock: &Clock) -> Option<(Period, String)> {
+        self.vault_settings
+            .periodic
+            .classify(path, self.locale(clock))
+            .map(|(p, d)| (p, d.iso()))
+    }
+
+    /// Periodic notes between two dates, for the calendar.
+    pub fn calendar(&self, from: &str, to: &str, clock: &Clock) -> Result<Calendar> {
+        let bad = || Error::Other("bad date range".into());
+        let from = Date::parse_iso(from).ok_or_else(bad)?;
+        let to = Date::parse_iso(to).ok_or_else(bad)?;
+        if to.days() - from.days() > 800 {
+            return Err(bad());
+        }
+        let loc = self.locale(clock);
+        let p = &self.vault_settings.periodic;
+        let mut cal = Calendar::default();
+        for period in Period::ALL {
+            let set = p.get(period);
+            if !set.enabled {
+                continue;
+            }
+            let mut d = period.start(from, loc.week_start);
+            while d <= to {
+                let path = set.path(period, d, loc);
+                if let Some(fid) = self.index.file_id(&path) {
+                    let (words, open_tasks) = match self.index.note_by_id(fid) {
+                        Some(n) => (
+                            n.word_count,
+                            self.index
+                                .facets
+                                .tasks
+                                .of_file(fid)
+                                .iter()
+                                .filter(|t| t.status == ' ')
+                                .count() as u32,
+                        ),
+                        None => (0, 0),
+                    };
+                    cal.notes.push(CalendarNote {
+                        period,
+                        date: d.iso(),
+                        path,
+                        words,
+                        open_tasks,
+                    });
+                }
+                d = period.shift(d, 1, loc.week_start);
+            }
+        }
+        Ok(cal)
     }
 
     /// Runs a TQL query written in `origin`.
@@ -957,6 +1322,148 @@ mod tests {
         assert!(task_parts("-[ ] x").is_none());
         assert!(task_parts("- [ ]x").is_none());
         assert!(task_parts("1 [ ] x").is_none());
+    }
+
+    fn clock() -> Clock {
+        Clock {
+            now: "2026-12-13T08:05:00".into(),
+            lang: "fr".into(),
+        }
+    }
+
+    #[test]
+    fn periodic_notes_and_templates() {
+        let (d, state, mut w) = ws(&[
+            ("Modèles/Jour.md", "---\ntype: journal\n---\n# {{date:dddd D MMMM}}\n{{previous}} · {{next}}\nHumeur : {{choice:Humeur|bien|moyen}}\n{{cursor}}\n"),
+            ("Modèles/Réunion.md", "---\ntags: [réunion]\n---\n## {{title}} — {{prompt:Sujet}}\n{{cursor}}"),
+            ("Journal/2026-12-10.md", "- [ ] a\n- [x] b\n- [ ] c\n"),
+        ]);
+        let mut s = w.vault_settings.clone();
+        s.periodic.day.folder = "Journal".into();
+        s.periodic.day.template = "Modèles/Jour.md".into();
+        s.periodic.week.enabled = true;
+        s.periodic.week.folder = "Journal".into();
+        s.templates.folder = "Modèles".into();
+        w.set_vault_settings(s).unwrap();
+        // Saved beside the cache in tests, never in the vault.
+        assert!(state.path().join("vault-settings.json").exists());
+        assert_eq!(w.templates(), vec!["Modèles/Jour.md", "Modèles/Réunion.md"]);
+
+        let info = w
+            .periodic_info(Period::Day, "2026-12-13", &clock())
+            .unwrap();
+        assert_eq!(info.path, "Journal/2026-12-13.md");
+        assert!(!info.exists);
+        assert_eq!(info.prompts.len(), 1);
+        let mut answers = HashMap::new();
+        answers.insert("Humeur".to_string(), "moyen".to_string());
+        let c = w
+            .periodic_open(Period::Day, "2026-12-13", &answers, &clock())
+            .unwrap();
+        let text = fs::read_to_string(d.path().join("Journal/2026-12-13.md")).unwrap();
+        assert_eq!(
+            text,
+            "---\ntype: journal\n---\n# dimanche 13 décembre\n[[2026-12-12]] · [[2026-12-14]]\nHumeur : moyen\n\n"
+        );
+        assert_eq!(c.cursor, Some(text.encode_utf16().count() - 1));
+        // Opening it again does not touch it.
+        let c2 = w
+            .periodic_open(Period::Day, "2026-12-13", &HashMap::new(), &clock())
+            .unwrap();
+        assert_eq!(
+            (c2.path.as_str(), c2.cursor),
+            ("Journal/2026-12-13.md", None)
+        );
+        // Week notes, adjacent notes, classification, calendar.
+        let wk = w
+            .periodic_open(Period::Week, "2026-12-13", &HashMap::new(), &clock())
+            .unwrap();
+        assert_eq!(wk.path, "Journal/2026-W50.md");
+        assert_eq!(
+            w.periodic_adjacent("Journal/2026-12-13.md", "", -1, &clock())
+                .unwrap()
+                .as_deref(),
+            Some("Journal/2026-12-10.md")
+        );
+        assert_eq!(
+            w.periodic_adjacent("Ailleurs.md", "2026-12-11", 1, &clock())
+                .unwrap()
+                .as_deref(),
+            Some("Journal/2026-12-13.md")
+        );
+        assert_eq!(
+            w.periodic_classify("Journal/2026-W50.md", &clock()),
+            Some((Period::Week, "2026-12-07".to_string()))
+        );
+        let cal = w.calendar("2026-11-30", "2027-01-03", &clock()).unwrap();
+        let got: Vec<_> = cal
+            .notes
+            .iter()
+            .map(|n| (n.period, n.date.as_str(), n.open_tasks))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (Period::Day, "2026-12-10", 2),
+                (Period::Day, "2026-12-13", 0),
+                (Period::Week, "2026-12-07", 0)
+            ]
+        );
+        assert!(w.calendar("2020-01-01", "2026-01-01", &clock()).is_err());
+        assert_eq!(
+            w.format_preview("dddd [à] HH:mm", &clock()).unwrap(),
+            "dimanche à 08:05"
+        );
+
+        // Inserting a template in an open note: properties merged, title of
+        // the note, answer to the prompt, cursor at {{cursor}}.
+        let mut a = HashMap::new();
+        a.insert("Sujet".to_string(), "budget".to_string());
+        let (text, cur) = w
+            .template_insert(
+                "Modèles/Réunion.md",
+                "Notes/Point.md",
+                "Début\n",
+                6,
+                &a,
+                &clock(),
+            )
+            .unwrap();
+        assert_eq!(
+            text,
+            "---\ntags: [réunion]\n---\nDébut\n## Point — budget\n"
+        );
+        assert_eq!(cur, text.encode_utf16().count());
+        // New note from a template; a missing template gives an empty note.
+        let c = w
+            .create_from_template(Some("Modèles/Réunion.md"), "Notes/Point.md", &a, &clock())
+            .unwrap();
+        assert!(c.missing_template.is_none());
+        assert!(fs::read_to_string(d.path().join("Notes/Point.md"))
+            .unwrap()
+            .contains("## Point — budget"));
+        let c = w
+            .create_from_template(Some("Modèles/Absent.md"), "Notes/Vide.md", &a, &clock())
+            .unwrap();
+        assert_eq!(c.missing_template.as_deref(), Some("Modèles/Absent.md"));
+        assert!(w
+            .create_from_template(None, "Notes/Vide.md", &a, &clock())
+            .is_err());
+        assert_eq!(
+            w.template_prompts("Modèles/Réunion.md").unwrap()[0].label,
+            "Sujet"
+        );
+
+        // Settings come back when the vault is opened again.
+        drop(w);
+        let (w2, _) = Workspace::open(
+            d.path(),
+            Some(state.path().join("c.bin")),
+            Some(state.path().join("h")),
+            "asset://localhost/",
+        )
+        .unwrap();
+        assert_eq!(w2.vault_settings.periodic.day.folder, "Journal");
     }
 
     #[test]

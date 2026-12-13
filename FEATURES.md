@@ -17,8 +17,8 @@ pas ici : ce fichier décrit la cible.
 
 | # | Fonction (d'après la doc publique) | Cible | Comment Tessella fait mieux |
 |---|---|---|---|
-| F01 | Vault = simple dossier local de fichiers `.md` | parité | Même modèle. Aucun fichier de config obligatoire dans le vault : la config Tessella va dans `.tessella/` et n'est créée qu'au premier réglage modifié. |
-| F02 | Ouvrir un vault existant sans le modifier | meilleur | Garantie testée : un vault ouvert, indexé et parcouru reste identique octet par octet (test d'intégration qui compare les empreintes SHA-256 avant/après). Le dossier `.obsidian/` est lu (thème clair/sombre, dossier des pièces jointes, modèles, notes quotidiennes) mais jamais écrit. |
+| F01 | Vault = simple dossier local de fichiers `.md` | parité | Même modèle. Aucun fichier de config dans le vault : les réglages propres à un vault sont rangés hors du vault, dans `$XDG_CONFIG_HOME/tessella/vaults/` (ADR 0013). |
+| F02 | Ouvrir un vault existant sans le modifier | meilleur | Garantie testée : un vault ouvert, indexé et parcouru reste identique octet par octet (test d'intégration qui compare les empreintes SHA-256 avant/après). Le dossier `.obsidian/` sert seulement à reconnaître la racine du vault : ses fichiers ne sont ni lus ni écrits (leurs clés ne sont pas documentées publiquement, ADR 0013) ; dossier, format et modèle des notes du jour se règlent une fois dans Tessella. |
 | F03 | Explorateur de fichiers (créer, renommer, déplacer, supprimer, tri) | meilleur | Renommage/déplacement met à jour tous les liens entrants (wikilinks et liens Markdown) en une transaction ; suppression vers la corbeille du système (spécification freedesktop), jamais `rm` direct. |
 | F04 | Pièces jointes (images, PDF, audio, vidéo) dans le vault | parité | Dossier de pièces jointes configurable, collage d'image depuis le presse-papiers. |
 | F05 | Fichiers modifiés hors de l'app pendant l'édition | meilleur | Surveillance inotify (crate `notify`), fusion à trois voies si l'éditeur a des changements non enregistrés ; jamais d'écrasement silencieux. |
@@ -111,8 +111,8 @@ pas ici : ce fichier décrit la cible.
 
 | # | Fonction | Cible | Comment faire mieux |
 |---|---|---|---|
-| F85 | Notes quotidiennes (format de date, dossier, modèle) | meilleur | Aussi hebdomadaires/mensuelles et vue calendrier native. |
-| F86 | Modèles avec `{{date}}`, `{{time}}`, `{{title}}` | meilleur | Variables avec format, curseur, invites — sans exécuter de code arbitraire. |
+| F85 | Notes quotidiennes (format de date, dossier, modèle) | meilleur | **Fait.** Aussi hebdomadaires, mensuelles, trimestrielles et annuelles ; panneau calendrier natif (points selon la longueur, tâches ouvertes, numéros de semaine, clavier complet) ; formats de date FR/EN avec aperçu en direct ; note précédente/suivante existante (Alt+Maj+←/→). Voir docs/TEMPLATES.md. |
+| F86 | Modèles avec `{{date}}`, `{{time}}`, `{{title}}` | meilleur | **Fait.** Variables avec format et décalage (`{{date+1w:dddd}}`), `{{cursor}}`, invites et choix, liens vers la note précédente/suivante ; propriétés du modèle fusionnées dans la note sans écraser les siennes ; nouvelle note depuis un modèle — sans exécuter de code. |
 | F87 | Canvas (format ouvert JSON Canvas) | parité | Lecture/écriture JSON Canvas 1.0 en préservant les clés inconnues. |
 | F88 | Diapositives depuis une note (`---` séparateur) | parité | |
 | F89 | Enregistreur audio | parité | |

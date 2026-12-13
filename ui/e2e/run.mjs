@@ -19,7 +19,7 @@ mkdirSync(shots, { recursive: true });
 
 const base = mkdtempSync(join(tmpdir(), "tessella-e2e-"));
 const vault = join(base, "vault");
-for (const d of ["vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
+for (const d of ["vault/Modèles", "vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
 const write = (p, s) => writeFileSync(join(vault, p), s);
 write(
   "Bienvenue.md",
@@ -56,6 +56,8 @@ write(
   "Tableau.md",
   "# Tableau\n\nIntro.\n\n```tql\nTABLE statut AS \"État\", length(file.tags) AS \"Tags\" FROM #demo\n```\n\n```tql\nTASK FROM \"Courses\" SORT text DESC\n```\n\nFin.\n",
 );
+write("Modèles/Jour.md", "# {{date:YYYY-MM-DD}}\n\nHumeur : {{choice:Humeur|bien|moyen}}\n\n{{cursor}}\n");
+write("Modèles/Réunion.md", "---\ntype: réunion\n---\n## {{title}} — {{prompt:Sujet}}\n{{cursor}}");
 write("Latin1.md", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
 const latin1 = readFileSync(join(vault, "Latin1.md"));
 
@@ -414,6 +416,63 @@ try {
     // Clicking a result opens the note.
     await clickOnce(".note-view:not([hidden]) .cm-query td a");
     await until("Bienvenue opened", () => exec("return document.querySelector('.title-input').value === 'Bienvenue'"));
+  });
+
+  await test("daily notes, calendar and templates", async () => {
+    const pad = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    // Vault settings: daily notes in Journal with a template, weekly notes on, templates folder.
+    await keys("^,");
+    await until("vault settings", () => exec("return document.querySelectorAll('.settings-vault fieldset').length === 5"));
+    await exec(`
+      const set = (el, v) => { if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('change')); };
+      const fs = document.querySelectorAll('.settings-vault fieldset');
+      const day = fs[0].querySelectorAll('input[type=text]');
+      set(day[0], 'Journal'); set(day[2], 'Modèles/Jour.md');
+      set(fs[1].querySelector('input[role=switch]'), true);
+      set(fs[1].querySelectorAll('input[type=text]')[0], 'Journal');
+      const all = document.querySelectorAll('.settings-vault > .setting input[type=text]');
+      set(all[0], 'Modèles');
+      return true;`);
+    await until("preview", () => exec("return /\\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.settings-vault .setting-preview')?.textContent ?? '')"));
+    await sleep(300);
+    await keys("\uE00C");
+    // Alt+D: the template asks its question, then the note opens with the cursor.
+    await chord([ALT], "d");
+    await until("template question", () => exec("return document.querySelector('form.template-prompts select') !== null"));
+    await exec("const s = document.querySelector('form.template-prompts select'); s.value = 'moyen'; return true;");
+    await clickOnce("form.template-prompts button[type=submit]");
+    const daily = `Journal/${today}.md`;
+    await until("daily note", () => exec(`return document.querySelector('.title-input')?.value === '${today}'`));
+    if (read(daily) !== `# ${today}\n\nHumeur : moyen\n\n\n`) throw new Error(JSON.stringify(read(daily)));
+    await keys("écrit");
+    await until("typed at the cursor", () => read(daily) === `# ${today}\n\nHumeur : moyen\n\nécrit\n`);
+    // Calendar: today has a note; the week number opens the weekly note.
+    await clickOnce("#tab-calendar");
+    await until("calendar", () => exec(`return document.querySelector('[data-date="${today}"]')?.classList.contains('has-note')`));
+    await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
+    await shot("calendar");
+    await clickOnce(`tr:has([data-date="${today}"]) button.calendar-week`);
+    await until("weekly note", () => exec("return /^\\d{4}-W\\d{2}$/.test(document.querySelector('.title-input')?.value ?? '')"));
+    // Alt+T inserts a template: properties merged into the note, body at the cursor.
+    await chord([ALT], "t");
+    await until("template list", () => exec("return [...document.querySelectorAll('.modal-list li')].map((li) => li.textContent).join(',').includes('Réunion')"));
+    await keys("réu", ENTER);
+    await until("question", () => exec("return document.querySelector('form.template-prompts input') !== null"));
+    await exec("const i = document.querySelector('form.template-prompts input'); i.value = 'budget'; return true;");
+    await clickOnce("form.template-prompts button[type=submit]");
+    const week = await exec("return document.querySelector('.title-input').value");
+    await until("template inserted", () => {
+      try {
+        return read(`Journal/${week}.md`) === `---\ntype: réunion\n---\n## ${week} — budget\n`;
+      } catch {
+        return false;
+      }
+    });
+    // Alt+D again opens the existing daily note without asking anything.
+    await chord([ALT], "d");
+    await until("daily again", () => exec(`return document.querySelector('.title-input')?.value === '${today}'`));
   });
 
   await test("settings switch the language and the theme", async () => {

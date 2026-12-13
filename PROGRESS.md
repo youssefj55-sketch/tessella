@@ -215,23 +215,45 @@ faits en M1/M2. Ajouts de M4 :
 - Cocher une tâche dans un résultat modifie la note source (même ouverte ailleurs), ajoute
   `✅ date` et vérifie d'abord que la ligne n'a pas changé ; aucun autre octet modifié.
 
+### Fait : notes périodiques, calendrier et modèles (ADR 0013, docs/TEMPLATES.md)
+
+- Notes du jour, de la semaine, du mois, du trimestre et de l'année : dossier, format de
+  date et modèle propres à chaque période ; semaine commençant le lundi (ISO) ou le
+  dimanche ; ouverture de la note du jour au démarrage en option.
+- Formats de date écrits par le cœur (`periodic.rs`) : jetons usuels (`YYYY`, `MMMM`,
+  `dddd`, `Do`, `gggg-[W]ww`, `Q`…), noms FR/EN, lecture stricte d'un nom de fichier
+  (un fichier n'est reconnu que s'il redonne exactement le même nom).
+- Panneau calendrier dans la barre latérale droite : un point par tranche de 250 mots,
+  un cercle pour les tâches ouvertes, numéros de semaine cliquables, titre du mois
+  cliquable, navigation complète au clavier, noms lus par Orca.
+- Modèles (`template.rs`) : `{{title}}`, `{{date[±N][:format]}}`, `{{time}}`, `{{now}}`,
+  `{{cursor}}`, `{{prompt:…}}`, `{{choice:…}}`, `{{previous}}`, `{{next}}` ; insertion au
+  curseur (Alt+T) qui fusionne les propriétés ; nouvelle note depuis un modèle (Alt+N).
+- Commandes : Alt+D (aujourd'hui), hier, demain, Alt+Maj+←/→ (note voisine existante),
+  période précédente/suivante, semaine, mois, trimestre, année.
+- Réglages rangés hors du vault (`$XDG_CONFIG_HOME/tessella/vaults/<id>.json`).
+
 ### Tests et mesures
 
-- Cœur : 97 tests unitaires (8 pour TQL), 9 fuzz dont 2 nouveaux qui génèrent des
+- Notes périodiques et modèles : 7 tests unitaires du cœur, 2 fuzz (formats et
+  modèles quelconques, 40 000 cas sans panique, aller-retour format → lecture vérifié),
+  1 test de l'application, 8 tests d'interface, 1 test de bout en bout (réglages, invite
+  du modèle, note du jour, calendrier, note de la semaine, insertion d'un modèle).
+  Couverture : periodic.rs 89,6 %, template.rs 96,1 %, cœur 92,7 %.
+- Cœur : 104 tests unitaires (8 pour TQL), 11 fuzz dont 2 pour TQL qui génèrent des
   requêtes aléatoires (aucune panique sur 20 000 cas). Le fuzz a trouvé un découpage au
   milieu d'un caractère UTF-8 dans la lecture rapide des champs de tâche : corrigé.
   Couverture des lignes du cœur : **92,8 %** (tql.rs 89,4 %).
-- Application : 10 tests ; interface : 47 tests (11 pour les blocs de requête).
-- Bout en bout : **20/20** sur le binaire release, dont un bloc tableau et un bloc de
+- Application : 11 tests ; interface : 55 tests (11 pour les blocs de requête, 8 pour le calendrier et les modèles).
+- Bout en bout : **21/21** sur le binaire release (20/20 avant les notes périodiques), dont un bloc tableau et un bloc de
   tâches réels, une tâche cochée dans une autre note, et la navigation par lien.
 - Sur 100 000 notes et 349 000 tâches (médianes, `tessella-bench tql`) : 43 à 78 ms pour
   les requêtes sur les propriétés, liens et groupes, 12 ms avec `FROM #tag … LIMIT 50`,
   56 ms pour `TASK WHERE !completed`, 112 ms pour `TASK WHERE due <= …` (lecture des dates
   de chaque tâche, 280 ms avant optimisation).
-- Capture : `docs/screenshots/query-blocks.png`.
+- Captures : `docs/screenshots/query-blocks.png`, `docs/screenshots/calendar.png`.
 
 ### Reste à faire dans M5
 
-Notes quotidiennes, hebdomadaires et mensuelles, panneau calendrier, modèles ; kanban et
-vues base de données (tableau, cartes, liste) sur les propriétés, lecture des `.base`
+Kanban et vues base de données (tableau, cartes, liste) sur les propriétés, lecture des `.base`
 simples ; collage et dépôt de fichiers joints ; callouts dans l'aperçu en direct.

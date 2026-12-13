@@ -72,6 +72,53 @@ export interface Settings {
   recentVaults: RecentVault[];
 }
 
+export type Period = "day" | "week" | "month" | "quarter" | "year";
+
+export interface PeriodSettings {
+  enabled: boolean;
+  folder: string;
+  format: string;
+  template: string;
+}
+
+export interface VaultSettings {
+  periodic: Record<Period, PeriodSettings> & { weekStart: "monday" | "sunday"; openOnStart: boolean };
+  templates: { folder: string; dateFormat: string; timeFormat: string };
+}
+
+/** Local date and time, and the interface language. */
+export interface Clock {
+  now: string;
+  lang: string;
+}
+
+export interface TemplatePrompt {
+  label: string;
+  default: string;
+  choices: string[];
+}
+
+export interface PeriodicNote {
+  path: string;
+  exists: boolean;
+  date: string;
+  prompts: TemplatePrompt[];
+}
+
+export interface Created {
+  path: string;
+  cursor: number | null;
+  missingTemplate: string | null;
+}
+
+export interface CalendarNote {
+  period: Period;
+  date: string;
+  path: string;
+  words: number;
+  openTasks: number;
+}
+
 export type Invoker = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
 let call: Invoker = async (cmd, args) => {
@@ -111,6 +158,19 @@ export const api = {
   renamePropertyKey: (path: string, old: string, newName: string) => c<null>("rename_property_key", { path, old, new: newName }),
   search: (query: string, sort: Sort = "name-asc", limit = 200) => c<SearchResult>("search", { query, sort, limit }),
   tql: (query: string, origin: string) => c<TqlResult>("tql", { query, origin, utcOffsetMin: -new Date().getTimezoneOffset() }),
+  vaultSettingsGet: () => c<VaultSettings>("vault_settings_get"),
+  vaultSettingsSet: (settings: VaultSettings) => c<VaultSettings>("vault_settings_set", { settings }),
+  periodicInfo: (period: Period, date: string, clock: Clock) => c<PeriodicNote>("periodic_info", { period, date, clock }),
+  periodicOpen: (period: Period, date: string, answers: Record<string, string>, clock: Clock) => c<Created>("periodic_open", { period, date, answers, clock }),
+  periodicAdjacent: (path: string, date: string, dir: number, clock: Clock) => c<string | null>("periodic_adjacent", { path, date, dir, clock }),
+  periodicClassify: (path: string, clock: Clock) => c<[Period, string] | null>("periodic_classify", { path, clock }),
+  calendar: (from: string, to: string, clock: Clock) => c<{ notes: CalendarNote[] }>("calendar", { from, to, clock }),
+  templatesList: () => c<string[]>("templates_list"),
+  formatPreview: (format: string, clock: Clock) => c<string>("format_preview", { format, clock }),
+  templatePrompts: (path: string) => c<TemplatePrompt[]>("template_prompts", { path }),
+  templateInsert: (template: string, path: string, text: string, at: number, answers: Record<string, string>, clock: Clock) =>
+    c<[string, number]>("template_insert", { template, path, text, at, answers, clock }),
+  createFromTemplate: (template: string | null, path: string, answers: Record<string, string>, clock: Clock) => c<Created>("create_from_template", { template, path, answers, clock }),
   toggleTask: (path: string, line: number, text: string, doneDate: string | null) => c<string>("toggle_task", { path, line, text, doneDate }),
   switcher: (query: string, limit = 50) => c<SwitchItem[]>("switcher", { query, limit }),
   backlinks: (path: string) => c<BacklinkHit[]>("backlinks", { path }),

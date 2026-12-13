@@ -196,8 +196,8 @@ export function confirm(label: string, body: Node | string, okLabel: string, dan
 }
 
 /** Shows any content in a dialog until closed. */
-export function show(label: string, content: Node, wide = false): () => void {
-  const { box, close } = shell(label, () => undefined);
+export function show(label: string, content: Node, wide = false, onClose: () => void = () => undefined): () => void {
+  const { box, close } = shell(label, onClose);
   box.classList.toggle("wide", wide);
   box.append(h("div", { class: "modal-header" }, h("h2", { class: "modal-title" }, label), h("button", { type: "button", class: "icon", "aria-label": t("common.close"), onclick: () => close() }, "×")), content);
   (box.querySelector<HTMLElement>("button, input, [tabindex='0']") ?? box).focus();

@@ -10,17 +10,21 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
+use service::{Calendar, Clock, Created, PeriodicNote};
 use service::{
     Listing, NoteData, NoteMeta, OpenInfo, OutLink, PlanView, PropertyInfo, SaveOutcome, Sort,
     SwitchItem, Workspace,
 };
-use settings::Settings;
+use settings::{Settings, VaultSettings};
+use std::collections::HashMap;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tessella_core::git::{self, Commit, RepoInfo, SyncOutcome};
 use tessella_core::history::{DiffHunk, Version};
 use tessella_core::index::{BacklinkHit, MentionHit, TagCount};
+use tessella_core::periodic::Period;
 use tessella_core::props::PropValue;
 use tessella_core::query::SearchResult;
+use tessella_core::template::Prompt;
 use tessella_core::tql::TqlResult;
 use tessella_core::watch::VaultWatcher;
 
@@ -418,6 +422,106 @@ fn tql(
 }
 
 #[tauri::command]
+fn vault_settings_get(state: State<AppState>) -> Res<VaultSettings> {
+    with_ws(&state, |w| Ok(w.vault_settings.clone()))
+}
+
+#[tauri::command]
+fn vault_settings_set(state: State<AppState>, settings: VaultSettings) -> Res<VaultSettings> {
+    with_ws(&state, |w| w.set_vault_settings(settings))
+}
+
+#[tauri::command]
+fn periodic_info(
+    state: State<AppState>,
+    period: Period,
+    date: String,
+    clock: Clock,
+) -> Res<PeriodicNote> {
+    with_ws(&state, |w| w.periodic_info(period, &date, &clock))
+}
+
+#[tauri::command]
+fn periodic_open(
+    state: State<AppState>,
+    period: Period,
+    date: String,
+    answers: HashMap<String, String>,
+    clock: Clock,
+) -> Res<Created> {
+    with_ws(&state, |w| w.periodic_open(period, &date, &answers, &clock))
+}
+
+#[tauri::command]
+fn periodic_adjacent(
+    state: State<AppState>,
+    path: String,
+    date: String,
+    dir: i32,
+    clock: Clock,
+) -> Res<Option<String>> {
+    with_ws(&state, |w| w.periodic_adjacent(&path, &date, dir, &clock))
+}
+
+#[tauri::command]
+fn periodic_classify(
+    state: State<AppState>,
+    path: String,
+    clock: Clock,
+) -> Res<Option<(Period, String)>> {
+    with_ws(&state, |w| Ok(w.periodic_classify(&path, &clock)))
+}
+
+#[tauri::command]
+fn calendar(state: State<AppState>, from: String, to: String, clock: Clock) -> Res<Calendar> {
+    with_ws(&state, |w| w.calendar(&from, &to, &clock))
+}
+
+#[tauri::command]
+fn format_preview(state: State<AppState>, format: String, clock: Clock) -> Res<String> {
+    with_ws(&state, |w| w.format_preview(&format, &clock))
+}
+
+#[tauri::command]
+fn templates_list(state: State<AppState>) -> Res<Vec<String>> {
+    with_ws(&state, |w| Ok(w.templates()))
+}
+
+#[tauri::command]
+fn template_prompts(state: State<AppState>, path: String) -> Res<Vec<Prompt>> {
+    with_ws(&state, |w| w.template_prompts(&path))
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn template_insert(
+    state: State<AppState>,
+    template: String,
+    path: String,
+    text: String,
+    at: usize,
+    answers: HashMap<String, String>,
+    clock: Clock,
+) -> Res<(String, usize)> {
+    with_ws(&state, |w| {
+        w.template_insert(&template, &path, &text, at, &answers, &clock)
+    })
+}
+
+#[tauri::command]
+fn create_from_template(
+    state: State<AppState>,
+    template: Option<String>,
+    path: String,
+    answers: HashMap<String, String>,
+    clock: Clock,
+) -> Res<Created> {
+    with_ws(&state, |w| {
+        w.create_from_template(template.as_deref(), &path, &answers, &clock)
+    })
+}
+
+#[tauri::command]
 fn toggle_task(
     state: State<AppState>,
     path: String,
@@ -615,6 +719,18 @@ pub fn run() {
             vault_open,
             tql,
             toggle_task,
+            vault_settings_get,
+            vault_settings_set,
+            periodic_info,
+            periodic_open,
+            periodic_adjacent,
+            periodic_classify,
+            calendar,
+            templates_list,
+            format_preview,
+            template_prompts,
+            template_insert,
+            create_from_template,
             vault_close,
             vault_save_cache,
             take_pending_open,

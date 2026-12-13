@@ -209,6 +209,65 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(1500)))]
+
+    /// Any format string formats and parses without panicking, and a date
+    /// that formats to text which parses back gives the same text again.
+    #[test]
+    fn periodic_formats_never_panic(
+        fmt in "([YMDdgGwWQHhmsAaEXo\\[\\]/ -]|\\PC){0,24}",
+        days in -719_000i64..2_900_000,
+        sunday in prop::bool::ANY,
+        fr in prop::bool::ANY,
+        text in "\\PC{0,24}",
+    ) {
+        use tessella_core::periodic::{format, parse, Date, Lang, Locale, Time, WeekStart};
+        let loc = Locale {
+            week_start: if sunday { WeekStart::Sunday } else { WeekStart::Monday },
+            lang: if fr { Lang::Fr } else { Lang::En },
+        };
+        let d = Date::from_days(days);
+        let out = format(&fmt, d, Time { h: 13, m: 5, s: 9 }, loc);
+        if let Some(back) = parse(&fmt, &out, loc) {
+            prop_assert_eq!(format(&fmt, back, Time { h: 13, m: 5, s: 9 }, loc), out);
+        }
+        let _ = parse(&fmt, &text, loc);
+    }
+
+    /// Templates render and insert anywhere in any note without panicking,
+    /// and the cursor stays inside the result.
+    #[test]
+    fn templates_never_panic(
+        tpl in "(\\{\\{|\\}\\}|title|date|time|now|cursor|prompt:|choice:|previous|next|[:|+-]|[0-9]|[dwmy]|---\n|\\PC){0,40}",
+        note in "(---\n|[a-z]+: [a-z]*\n|\\PC){0,30}",
+        at in 0usize..80,
+    ) {
+        use std::collections::HashMap;
+        use tessella_core::periodic::{Date, Locale, Time};
+        use tessella_core::template::{insert, prompts, render, Context};
+        let answers: HashMap<String, String> = prompts(&tpl).into_iter().map(|p| (p.label, "x".to_string())).collect();
+        let d = Date::new(2026, 12, 13).unwrap();
+        let ctx = Context {
+            title: "Note",
+            date: d,
+            today: d,
+            now: Time { h: 8, m: 5, s: 0 },
+            locale: Locale::default(),
+            date_format: "YYYY-MM-DD",
+            time_format: "HH:mm",
+            previous: Some("a".into()),
+            next: None,
+            answers: &answers,
+        };
+        let r = render(&tpl, &ctx);
+        let units = note.encode_utf16().count();
+        let (out, cursor) = insert(&note, at.min(units), &r);
+        prop_assert!(cursor <= out.encode_utf16().count());
+        prop_assert!(out.len() >= note.len().min(1) || note.is_empty());
+    }
+}
+
 /// Notes whose links point at each other in every supported style.
 fn vault_case() -> impl Strategy<Value = (Vec<(String, String)>, usize, String)> {
     let names = prop::sample::subsequence(

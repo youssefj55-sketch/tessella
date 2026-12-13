@@ -1,11 +1,18 @@
 // Settings dialog. Every change is applied and saved at once.
 
-import type { Settings } from "../api";
+import { api, type Period, type Settings, type VaultSettings } from "../api";
 import { t } from "../i18n";
 import { h } from "./dom";
 import { show } from "./modal";
+import { clock } from "./periodic";
 
-export function settingsDialog(current: Settings, apply: (s: Settings) => Promise<void>): void {
+export interface VaultSettingsPart {
+  settings: VaultSettings;
+  templates: string[];
+  apply: (v: VaultSettings) => Promise<void>;
+}
+
+export function settingsDialog(current: Settings, apply: (s: Settings) => Promise<void>, vault?: VaultSettingsPart): void {
   let s = { ...current };
   const update = async (patch: Partial<Settings>) => {
     s = { ...s, ...patch };
@@ -67,5 +74,127 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     row(t("settings.remoteMedia"), toggle(s.remoteMedia, (v) => void update({ remoteMedia: v })), t("settings.remoteMediaHelp")),
     h("p", { class: "muted small" }, t("settings.noTelemetry")),
   );
+  if (vault) body.append(vaultSection(vault, row, select, toggle));
   show(t("settings.title"), body);
+}
+
+type Row = (label: string, control: HTMLElement, help?: string) => HTMLElement;
+type Select = (value: string, options: [string, string][], on: (v: string) => void) => HTMLSelectElement;
+type Toggle = (value: boolean, on: (v: boolean) => void) => HTMLInputElement;
+
+/** Settings stored for the open vault (outside it): periodic notes and templates. */
+function vaultSection(part: VaultSettingsPart, row: Row, select: Select, toggle: Toggle): HTMLElement {
+  const v: VaultSettings = structuredClone(part.settings);
+  const save = async () => {
+    await part.apply(v);
+  };
+  const listId = `tpl-${Math.random().toString(36).slice(2)}`;
+  const datalist = h("datalist", { id: listId }, ...part.templates.map((p) => h("option", { value: p })));
+  const text = (value: string, on: (x: string) => void, placeholder = "", list?: string) => {
+    const el = h("input", { type: "text", spellcheck: "false", placeholder, list });
+    el.value = value;
+    el.addEventListener("change", () => on(el.value.trim()));
+    return el;
+  };
+  const preview = (fmt: () => string) => {
+    const out = h("output", { class: "setting-preview", "aria-live": "polite" });
+    const update = async () => {
+      try {
+        out.textContent = t("settings.formatPreview", { text: await api.formatPreview(fmt(), clock()) });
+      } catch {
+        out.textContent = "";
+      }
+    };
+    void update();
+    return { out, update };
+  };
+  const box = h("div", { class: "settings-vault" }, datalist, h("h3", {}, t("settings.periodic")));
+  box.append(
+    row(
+      t("settings.weekStart"),
+      select(v.periodic.weekStart, [["monday", t("settings.monday")], ["sunday", t("settings.sunday")]], (x) => {
+        v.periodic.weekStart = x as "monday" | "sunday";
+        void save();
+      }),
+    ),
+    row(
+      t("settings.openOnStart"),
+      toggle(v.periodic.openOnStart, (x) => {
+        v.periodic.openOnStart = x;
+        void save();
+      }),
+    ),
+  );
+  for (const p of ["day", "week", "month", "quarter", "year"] as Period[]) {
+    const set = v.periodic[p];
+    const pv = preview(() => set.format);
+    const fieldset = h(
+      "fieldset",
+      { class: "setting-group" },
+      h("legend", {}, t(`periodic.${p}Notes`)),
+      row(
+        t("settings.enabled"),
+        toggle(set.enabled, (x) => {
+          set.enabled = x;
+          void save();
+        }),
+      ),
+      row(
+        t("settings.folder"),
+        text(set.folder, (x) => {
+          set.folder = x;
+          void save();
+        }, t("settings.rootFolder")),
+      ),
+      row(
+        t("settings.format"),
+        h(
+          "span",
+          { class: "stack" },
+          text(set.format, (x) => {
+            set.format = x;
+            void pv.update();
+            void save();
+          }),
+          pv.out,
+        ),
+        t("settings.formatHelp"),
+      ),
+      row(
+        t("settings.template"),
+        text(set.template, (x) => {
+          set.template = x;
+          void save();
+        }, t("settings.noTemplate"), listId),
+      ),
+    );
+    box.append(fieldset);
+  }
+  box.append(
+    h("h3", {}, t("settings.templates")),
+    row(
+      t("settings.templateFolder"),
+      text(v.templates.folder, (x) => {
+        v.templates.folder = x;
+        void save();
+      }),
+    ),
+    row(
+      t("settings.dateFormat"),
+      text(v.templates.dateFormat, (x) => {
+        v.templates.dateFormat = x;
+        void save();
+      }, "YYYY-MM-DD"),
+      t("settings.templateHelp"),
+    ),
+    row(
+      t("settings.timeFormat"),
+      text(v.templates.timeFormat, (x) => {
+        v.templates.timeFormat = x;
+        void save();
+      }, "HH:mm"),
+    ),
+    h("p", { class: "muted small" }, t("settings.vaultStored")),
+  );
+  return box;
 }
