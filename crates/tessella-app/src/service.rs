@@ -1076,6 +1076,14 @@ impl Workspace {
             .collect()
     }
 
+    /// The graph drawn by the graph view.
+    pub fn graph(
+        &self,
+        opts: &tessella_core::graph::GraphOptions,
+    ) -> Result<tessella_core::graph::GraphData> {
+        tessella_core::graph::build(&self.index, opts)
+    }
+
     pub fn tags(&self) -> Vec<TagCount> {
         self.index.tag_counts()
     }

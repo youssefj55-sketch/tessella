@@ -123,6 +123,55 @@ pub struct VaultSettings {
     pub periodic: tessella_core::periodic::PeriodicSettings,
     pub templates: tessella_core::template::TemplateSettings,
     pub attachments: tessella_core::attach::AttachSettings,
+    pub graph: GraphPrefs,
+}
+
+/// How the graph view of a vault is set up (filters, groups, forces, display).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct GraphPrefs {
+    pub filter: String,
+    pub attachments: bool,
+    pub unresolved: bool,
+    pub orphans: bool,
+    pub tags: bool,
+    pub groups: Vec<tessella_core::graph::GroupRule>,
+    /// Repulsion between nodes.
+    pub repel: f32,
+    /// Rest length of a link.
+    pub link_distance: f32,
+    /// Pull towards the centre.
+    pub gravity: f32,
+    /// Node size multiplier.
+    pub node_size: f32,
+    /// Zoom level from which names are drawn.
+    pub label_zoom: f32,
+    pub local_depth: u32,
+    pub local_incoming: bool,
+    pub local_outgoing: bool,
+    pub local_tags: bool,
+}
+
+impl Default for GraphPrefs {
+    fn default() -> Self {
+        GraphPrefs {
+            filter: String::new(),
+            attachments: false,
+            unresolved: false,
+            orphans: true,
+            tags: false,
+            groups: Vec::new(),
+            repel: 1.0,
+            link_distance: 1.0,
+            gravity: 1.0,
+            node_size: 1.0,
+            label_zoom: 1.2,
+            local_depth: 1,
+            local_incoming: true,
+            local_outgoing: true,
+            local_tags: false,
+        }
+    }
 }
 
 impl VaultSettings {

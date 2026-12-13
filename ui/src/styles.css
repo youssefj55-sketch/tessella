@@ -24,6 +24,11 @@
   --danger: #c0262d;
   --success: #1f7a33;
   --focus: 2px solid var(--accent);
+  --graph-note: #6b685f;
+  --graph-attachment: #b07d2b;
+  --graph-unresolved: #b9b4a8;
+  --graph-tag: #2e9a6a;
+  --graph-line: rgba(36, 35, 31, 0.3);
   color-scheme: light;
 }
 
@@ -40,6 +45,11 @@
   --link: color-mix(in srgb, var(--accent) 70%, white);
   --danger: #ff6b6b;
   --success: #6fd38a;
+  --graph-note: #b4b1a9;
+  --graph-attachment: #e0b15a;
+  --graph-unresolved: #5d6068;
+  --graph-tag: #5fcf98;
+  --graph-line: rgba(230, 228, 222, 0.2);
   color-scheme: dark;
 }
 
@@ -1968,4 +1978,235 @@ button.calendar-week.has-note {
   font-family: var(--font-mono);
   font-size: 0.9em;
   resize: vertical;
+}
+
+/* Text for screen readers only (live regions, hidden labels). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Graph: the global view is a tab, the local graph a side panel. */
+.graph-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--bg);
+}
+
+.graph-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+.graph-canvas:focus-visible {
+  outline: var(--focus);
+  outline-offset: -2px;
+}
+
+.graph-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.graph-labels {
+  pointer-events: none;
+}
+
+.graph-empty {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.graph-empty[hidden] {
+  display: none;
+}
+
+.graph-side {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  max-height: calc(100% - 16px);
+  width: 270px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.graph-side > * {
+  pointer-events: auto;
+}
+
+.graph-toggle {
+  background: var(--bg-raised);
+}
+
+.graph-controls {
+  width: 100%;
+  overflow: auto;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  padding: 4px 12px 12px;
+  font-size: 13px;
+}
+
+.graph-controls[hidden] {
+  display: none;
+}
+
+.graph-controls h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin: 12px 0 6px;
+}
+
+.graph-controls .panel-input {
+  width: 100%;
+}
+
+.graph-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.graph-summary {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.graph-error {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+  white-space: pre-line;
+}
+
+.graph-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.graph-range {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  margin: 6px 0;
+}
+
+.graph-range input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.graph-range output {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.graph-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.graph-group input[type="color"] {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  flex: none;
+}
+
+.graph-group .panel-input {
+  min-width: 0;
+}
+
+.graph-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.graph-keys {
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+
+.local-graph-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 260px;
+}
+
+.local-graph-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  padding-bottom: 6px;
+}
+
+.local-graph-tools .graph-check {
+  margin: 0;
+}
+
+.graph-depth {
+  width: 3.5em;
+}
+
+.local-graph-body {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.local-graph-body .graph-canvas {
+  position: absolute;
+  inset: 0;
 }

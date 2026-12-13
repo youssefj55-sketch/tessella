@@ -311,3 +311,100 @@ faits en M1/M2. Ajouts de M4 :
 ### Reste après M5
 
 Zoom, taille et déplacement des diagrammes Mermaid (F45, « meilleur ») : M10.
+
+## M6 — Graphe global et local : terminé (ADR 0015, docs/GRAPH.md)
+
+### Fait
+
+- Cœur : `graph.rs` construit le graphe à partir de l'index (notes, pièces jointes, liens
+  non résolus, étiquettes avec leurs niveaux), filtré avec la syntaxe de la recherche,
+  avec groupes de couleur (le premier qui correspond) et graphe local par parcours en
+  largeur (profondeur, liens entrants et sortants). Les erreurs de syntaxe d'un filtre ou
+  d'un groupe sont affichées, jamais ignorées.
+- Interface :
+  - disposition par forces (Barnes–Hut) dans un Web Worker ;
+  - rendu WebGL2 instancié, avec un repli Canvas 2D ;
+  - noms sans chevauchement ;
+  - graphe global dans un onglet (Ctrl+G) et graphe local dans la barre de droite
+    (Ctrl+Maj+G) ;
+  - réglages par vault hors du vault : filtre, affichages, groupes, taille, forces,
+    profondeur.
+- Clavier et lecteur d'écran : les flèches vont de nœud lié en nœud lié, Entrée ouvre,
+  chaque déplacement est annoncé (nom, type, nombre de liens, voisins).
+- Qualité adaptative : quand les images arrivent à moins d'environ 45 par seconde
+  pendant un mouvement, le rendu s'allège automatiquement.
+  - Les liens sont dessinés en résolution réduite.
+  - Sur un très grand graphe, seul un échantillon régulier de 60 000 liens est dessiné.
+  - Pendant un zoom ou un déplacement, l'image des liens est déplacée au lieu d'être
+    redessinée.
+  - Une image exacte est dessinée dès que la vue s'arrête.
+- Défauts trouvés par les tests et corrigés :
+  - Ctrl+Maj+G ouvrait aussi la recherche de l'éditeur, et Ctrl+G sa recherche suivante.
+    Ces raccourcis de l'éditeur sont laissés aux commandes de l'application ; F3 reste
+    disponible.
+  - Le graphe gardait pour lui des raccourcis avec Ctrl (Ctrl+0, Ctrl+−).
+  - Au changement de langue, un dialogue ouvert pendant la réouverture des onglets était
+    refermé.
+  - Le panneau du graphe local de l'ancienne disposition n'était pas libéré.
+
+### Tests
+
+- Cœur : 6 tests de `graph.rs` (filtres, options, groupes, profondeur et sens du graphe
+  local, options JSON partielles). Couverture de `graph.rs` : 99,2 % ; cœur : 92,9 %.
+- Interface : 20 tests du graphe.
+  - Disposition : convergence, déterminisme, points confondus, nœud épinglé, erreur de
+    Barnes–Hut contre le calcul exact (médiane < 5 %).
+  - Moteur et worker, caméra, sélection au clavier, noms sans chevauchement.
+  - Échantillon des liens, qualité adaptative.
+  - Onglet du graphe et graphe local avec de fausses réponses du cœur.
+  - Total : 89 tests d'interface.
+- Bout en bout : **25/25** sur le binaire release.
+  - Le graphe est rendu en WebGL2 et sa disposition tourne dans un worker.
+  - Navigation au clavier annoncée et note ouverte avec Entrée.
+  - Graphe local de la note ouverte.
+  - Pas de recherche de l'éditeur ouverte par le raccourci.
+  - Captures : `docs/screenshots/graph.png`, `docs/screenshots/local-graph.png`.
+
+### Mesures
+
+Conteneur sans GPU (pas de `/dev/dri`) : WebGL passe par le rasteriseur logiciel de Mesa,
+sous Xvfb, fenêtre 1600×1000, 4 cœurs. C'est un cas défavorable ; aucune mesure sur un
+vrai GPU n'a pu être faite ici. Résultats bruts : `bench-results/graph-*.json`
+(`ui/e2e/graph-bench.mjs`).
+
+Construction du graphe dans le cœur (`tessella-bench graph`, médianes) :
+
+| Vault | Graphe global | Avec étiquettes et liens non résolus | Graphe local, profondeur 2 |
+|---|---|---|---|
+| 10 000 notes | 8,5 ms (10 000 nœuds, 59 197 liens) | 18 ms | 10,9 ms |
+| 100 000 notes | 75 ms (100 000 nœuds, 596 746 liens) | 167 ms | 109 ms (73 024 nœuds) |
+
+Dans l'application (rendu logiciel) :
+
+| Vault | Graphe affiché | Pendant la disposition | Disposition stable après | Zoom sur graphe stable | Sélection au clavier |
+|---|---|---|---|---|---|
+| 10 000 notes | 0,7 à 1,5 s | 15 i/s | 6,9 s | 32 à 35 i/s, image 12 ms (p95 17 ms) | 93 à 112 ms |
+| 100 000 notes | 3,9 s | 6,8 i/s | 122 s | 11,6 i/s, image 56 ms (p95 73 ms) | 0,5 s |
+
+Avant les optimisations, le zoom sur 10 000 nœuds tournait à 8 i/s, avec 100 ms par
+image. Le gain vient des étapes suivantes :
+
+- sans anticrénelage matériel : 17 i/s ;
+- liens en résolution réduite : 21 i/s ;
+- image des liens déplacée pendant le zoom : 32 à 35 i/s.
+
+À 100 000 nœuds, pendant la disposition, l'échantillon de liens fait passer le graphe
+de 1,6 à 6,8 i/s.
+
+### Ce qui reste
+
+- **L'objectif de 60 i/s avec 10 000 nœuds n'est pas vérifié.** Sans GPU, le zoom
+  atteint 32 à 35 i/s. Le temps de dessin (12 ms) est sous le budget de 16 ms d'une
+  image ; l'écart vient de la présentation des images par la vue web sous Xvfb. Il faut
+  une mesure sur une machine Ubuntu avec un vrai GPU.
+- À 100 000 nœuds, le graphe reste utilisable (zoom à 11 i/s en rendu logiciel), mais la
+  disposition met 2 minutes à se stabiliser, à 0,4 s par pas.
+- Pistes, non faites :
+  - disposition en Rust compilé en WebAssembly, ou en plusieurs workers ;
+  - première position des nœuds par dossier ;
+  - transfert binaire du graphe au lieu de JSON (10 Mo à 100 000 nœuds).

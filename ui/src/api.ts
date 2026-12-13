@@ -87,6 +87,69 @@ export interface VaultSettings {
   periodic: Record<Period, PeriodSettings> & { weekStart: "monday" | "sunday"; openOnStart: boolean };
   templates: { folder: string; dateFormat: string; timeFormat: string };
   attachments: { folder: string; linkStyle: "wiki" | "markdown" };
+  graph: GraphPrefs;
+}
+
+export interface GroupRule {
+  query: string;
+  color: string;
+}
+
+/** How the graph view is set up for a vault (saved with the vault settings). */
+export interface GraphPrefs {
+  filter: string;
+  attachments: boolean;
+  unresolved: boolean;
+  orphans: boolean;
+  tags: boolean;
+  groups: GroupRule[];
+  repel: number;
+  linkDistance: number;
+  gravity: number;
+  nodeSize: number;
+  labelZoom: number;
+  localDepth: number;
+  localIncoming: boolean;
+  localOutgoing: boolean;
+  localTags: boolean;
+}
+
+export const DEFAULT_GRAPH: GraphPrefs = {
+  filter: "",
+  attachments: false,
+  unresolved: false,
+  orphans: true,
+  tags: false,
+  groups: [],
+  repel: 1,
+  linkDistance: 1,
+  gravity: 1,
+  nodeSize: 1,
+  labelZoom: 1.2,
+  localDepth: 1,
+  localIncoming: true,
+  localOutgoing: true,
+  localTags: false,
+};
+
+export interface GraphOptions {
+  filter: string;
+  attachments: boolean;
+  unresolved: boolean;
+  orphans: boolean;
+  tags: boolean;
+  groups: GroupRule[];
+  local: { path: string; depth: number; incoming: boolean; outgoing: boolean } | null;
+}
+
+/** Node kinds as numbers: 0 note, 1 attachment, 2 unresolved link, 3 tag. */
+export interface GraphData {
+  ids: string[];
+  kinds: number[];
+  groups: number[];
+  hops: number[];
+  edges: number[];
+  group_errors: [number, string][];
 }
 
 /** A pasted or dropped file saved in the vault, and the text to insert. */
@@ -175,6 +238,7 @@ export const api = {
   search: (query: string, sort: Sort = "name-asc", limit = 200) => c<SearchResult>("search", { query, sort, limit }),
   tql: (query: string, origin: string) => c<TqlResult>("tql", { query, origin, utcOffsetMin: -new Date().getTimezoneOffset() }),
   viewsOf: (path: string, text: string) => c<ViewSpec[]>("views_of", { path, text }),
+  graph: (options: GraphOptions) => c<GraphData>("graph", { options }),
   /** Saves a pasted or dropped file for `note`; the bytes go as the raw body. */
   attach: (note: string, name: string, bytes: Uint8Array) =>
     c<Attached>("attach", { [RAW]: { body: bytes, headers: { "x-tessella-note": encodeURIComponent(note), "x-tessella-name": encodeURIComponent(name) } } }),

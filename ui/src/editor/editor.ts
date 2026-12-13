@@ -7,6 +7,9 @@ import { markdown, markdownKeymap, markdownLanguage } from "@codemirror/lang-mar
 import { languages } from "@codemirror/language-data";
 import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+
+/** Editor bindings left to the application's own commands. */
+const APP_KEYS = new Set(["Mod-g", "Mod-Shift-l"]);
 import { Annotation, Compartment, EditorSelection, EditorState, type Extension, type StateCommand, type Transaction } from "@codemirror/state";
 import { drawSelection, dropCursor, EditorView, highlightActiveLine, keymap, lineNumbers, rectangularSelection, crosshairCursor, highlightSpecialChars } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
@@ -203,7 +206,9 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
         ...closeBracketsKeymap,
         ...markdownKeymap,
         ...defaultKeymap,
-        ...searchKeymap,
+        // Ctrl+G and Ctrl+Shift+G open the graphs, Ctrl+Shift+L another command:
+        // F3 and Shift+F3 still find the next and previous match.
+        ...searchKeymap.filter((b) => !APP_KEYS.has(b.key ?? "")),
         ...historyKeymap,
         ...foldKeymap,
         ...completionKeymap,

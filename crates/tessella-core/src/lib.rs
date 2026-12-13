@@ -11,6 +11,7 @@ pub mod error;
 pub mod facets;
 pub mod fuzzy;
 pub mod git;
+pub mod graph;
 pub mod history;
 pub mod index;
 pub mod intern;

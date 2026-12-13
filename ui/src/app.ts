@@ -1,7 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
-import { api, type FileInfo, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Settings, type VaultSettings } from "./api";
+import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Settings, type VaultSettings } from "./api";
 import * as commands from "./commands";
 import { rank } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
@@ -17,6 +17,8 @@ import { settingsDialog } from "./ui/settings";
 import { askPrompts, CalendarPanel, clock, isoDate } from "./ui/periodic";
 import { localDate, wantsDoneDate } from "./ui/tql";
 import { ViewFile, type ViewFileHost } from "./ui/views";
+import { GRAPH_PATH, type GraphHost, GraphView, LocalGraphPanel } from "./ui/graph";
+import { KIND_TAG, KIND_UNRESOLVED } from "./graph/view";
 
 export interface Platform {
   pickFolder(title: string): Promise<string | null>;
@@ -48,7 +50,12 @@ class FileView {
   }
 }
 
-type View = NoteView | FileView | ViewFile;
+type View = NoteView | FileView | ViewFile | GraphView;
+
+/** The name shown for a view in its tab and the window title. */
+function viewTitle(v: View): string {
+  return v instanceof GraphView ? t("graph.title") : basename(v.path);
+}
 
 interface Tab {
   id: number;
@@ -135,6 +142,7 @@ export class App implements NoteHost, PanelHost {
   private lastMode: ViewMode = "live";
   private vaultSet: VaultSettings | null = null;
   private calendarPanel!: CalendarPanel;
+  private localGraph!: LocalGraphPanel;
 
   constructor(
     root: HTMLElement,
@@ -308,7 +316,12 @@ export class App implements NoteHost, PanelHost {
       for (const tab of this.tabs) {
         if (tab.view instanceof NoteView) tab.view.refreshQueries();
         else if (tab.view instanceof ViewFile && tab.view === this.activeTab?.view) void tab.view.refresh();
+        else if (tab.view instanceof GraphView) {
+          if (tab === this.activeTab) tab.view.refresh();
+          else tab.view.stale = true;
+        }
       }
+      if (this.right.active === this.localGraph && !this.right.hidden) void this.localGraph.refresh();
     }, delay);
   }
 
@@ -558,7 +571,10 @@ export class App implements NoteHost, PanelHost {
       vaultSettings: () => this.vaultSet,
       currentPath: () => this.activeTab?.view.path ?? null,
     });
-    this.right = new Sidebar("right", [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this), this.calendarPanel]);
+    // The panel of a previous layout (language change) stops its worker.
+    this.localGraph?.destroy();
+    this.localGraph = new LocalGraphPanel(this.graphHost());
+    this.right = new Sidebar("right", [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this), this.calendarPanel, this.localGraph]);
     this.tabBar = h("div", { class: "tabbar", role: "tablist", "aria-label": t("tabs.label") });
     this.header = h("div", { class: "view-header" });
     this.views = h("div", { class: "views" });
@@ -584,7 +600,7 @@ export class App implements NoteHost, PanelHost {
   private setTitle(): void {
     const v = this.activeTab?.view;
     const vault = this.info?.name ?? "";
-    this.platform.setTitle(v ? `${basename(v.path)} — ${vault} — Tessella` : vault ? `${vault} — Tessella` : "Tessella");
+    this.platform.setTitle(v ? `${viewTitle(v)} — ${vault} — Tessella` : vault ? `${vault} — Tessella` : "Tessella");
   }
 
   private updateStatus(state: string): void {
@@ -603,12 +619,12 @@ export class App implements NoteHost, PanelHost {
     clear(this.tabBar);
     for (const tab of this.tabs) {
       const selected = tab === this.activeTab;
-      const close = h("button", { type: "button", class: "tab-close", tabindex: "-1", "aria-label": t("tabs.close", { name: basename(tab.view.path) }) }, "×");
+      const close = h("button", { type: "button", class: "tab-close", tabindex: "-1", "aria-label": t("tabs.close", { name: viewTitle(tab.view) }) }, "×");
       close.addEventListener("click", (e) => {
         e.stopPropagation();
         void this.closeTab(tab);
       });
-      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), tabindex: selected ? "0" : "-1", title: tab.view.path }, h("span", { class: "tab-title" }, basename(tab.view.path)), close);
+      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), tabindex: selected ? "0" : "-1", title: tab.view instanceof GraphView ? viewTitle(tab.view) : tab.view.path }, h("span", { class: "tab-title" }, viewTitle(tab.view)), close);
       btn.addEventListener("click", () => this.activate(tab));
       btn.addEventListener("auxclick", (e) => {
         if (e.button === 1) void this.closeTab(tab);
@@ -631,6 +647,10 @@ export class App implements NoteHost, PanelHost {
     clear(this.header);
     const v = this.activeTab?.view;
     if (!v) return;
+    if (v instanceof GraphView) {
+      this.header.append(h("h2", { class: "view-title" }, t("graph.title")));
+      return;
+    }
     const crumbs = h("nav", { class: "breadcrumbs", "aria-label": t("header.path") });
     const dir = dirname(v.path);
     if (dir) crumbs.append(h("span", { class: "muted" }, `${dir.replaceAll("/", " / ")} / `));
@@ -689,11 +709,12 @@ export class App implements NoteHost, PanelHost {
     }
     const file = this.listing.files.find((f) => f.path === path);
     let view: View;
-    if (!file && !path.endsWith(".md")) {
+    if (path === GRAPH_PATH) {
+      view = new GraphView(this.graphHost());
+    } else if (!file && !path.endsWith(".md")) {
       notice(t("link.missing", { target: path }), "error");
       return;
-    }
-    if (file?.kind === "base") {
+    } else if (file?.kind === "base") {
       view = new ViewFile(path, (await api.read(path)).text, this.viewFileHost());
     } else if (file && file.kind !== "note") {
       view = new FileView(path, file, await api.fileUrl(path));
@@ -735,6 +756,7 @@ export class App implements NoteHost, PanelHost {
 
   activate(tab: Tab, focusTab = false, focusView = true): void {
     this.activeTab = tab;
+    if (tab.view instanceof GraphView && tab.view.stale) tab.view.refresh(0);
     for (const x of this.tabs) x.view.el.hidden = x !== tab;
     if (!tab.view.el.isConnected) this.views.append(tab.view.el);
     this.renderTabs();
@@ -808,6 +830,41 @@ export class App implements NoteHost, PanelHost {
     }
     await this.open(path, { newTab });
     notice(t("note.created", { name: basename(path) }));
+  }
+
+  private graphHostObj: GraphHost | null = null;
+
+  /** What the graph tab and the local graph need from the application. */
+  graphHost(): GraphHost {
+    this.graphHostObj ??= {
+      graphPrefs: () => ({ ...DEFAULT_GRAPH, ...(this.vaultSet?.graph ?? {}) }),
+      saveGraphPrefs: (p: GraphPrefs) => this.saveGraphPrefs(p),
+      currentPath: () => this.current()?.path ?? null,
+      activate: (id, kind, newTab) => {
+        if (kind === KIND_TAG) this.searchFor(`tag:${id}`);
+        else if (kind === KIND_UNRESOLVED) void this.followLink(id, null, newTab);
+        else void this.open(id, { newTab: newTab || this.activeTab?.view instanceof GraphView });
+      },
+    };
+    return this.graphHostObj;
+  }
+
+  private graphSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Keeps the graph settings now, writes them to disk soon (sliders send many changes). */
+  private saveGraphPrefs(p: GraphPrefs): void {
+    if (!this.vaultSet) return;
+    this.vaultSet = { ...this.vaultSet, graph: p };
+    if (this.graphSaveTimer) clearTimeout(this.graphSaveTimer);
+    this.graphSaveTimer = setTimeout(() => {
+      this.graphSaveTimer = null;
+      if (this.vaultSet) void api.vaultSettingsSet(this.vaultSet).catch((e: unknown) => notice(String(e), "error"));
+    }, 500);
+  }
+
+  /** Opens the graph of the vault in a tab of its own (or goes to it). */
+  async openGraph(): Promise<void> {
+    await this.open(GRAPH_PATH, { newTab: true });
   }
 
   searchFor(q: string): void {
@@ -1169,6 +1226,8 @@ export class App implements NoteHost, PanelHost {
     const before = this.settings;
     this.settings = await api.settingsSet(s);
     theme.apply(this.settings);
+    for (const tab of this.tabs) if (tab.view instanceof GraphView) tab.view.restyle();
+    this.localGraph.graph?.restyle();
     if (before.gitAutoCommitMinutes !== this.settings.gitAutoCommitMinutes) this.scheduleGit();
     for (const tab of this.tabs) {
       if (tab.view instanceof NoteView) tab.view.editor.setOptions({ lineNumbers: this.settings.lineNumbers, spellcheck: this.settings.spellcheck });
@@ -1176,6 +1235,8 @@ export class App implements NoteHost, PanelHost {
     if (before.language !== this.settings.language) {
       setLanguage(this.settings.language);
       document.documentElement.lang = currentLanguage();
+      // Close the settings first: a dialog opened while the tabs reopen must stay open.
+      closeModal();
       if (this.info) {
         const paths = this.tabs.map((x) => x.view.path);
         const active = this.activeTab?.view.path;
@@ -1190,7 +1251,6 @@ export class App implements NoteHost, PanelHost {
         if (a) this.activate(a);
         else this.renderEmpty();
       } else this.showWelcome();
-      closeModal();
     }
   }
 
@@ -1235,6 +1295,7 @@ export class App implements NoteHost, PanelHost {
     const vault = () => this.info !== null;
     const note = () => this.current() !== null;
     const tab = () => this.activeTab !== null;
+    const fileTab = () => this.activeTab !== null && !(this.activeTab.view instanceof GraphView);
     commands.register(
       { id: "app:switcher", name: () => t("cmd.app-switcher"), keys: ["Mod+O"], when: vault, run: () => this.switcher() },
       { id: "app:palette", name: () => t("cmd.app-palette"), keys: ["Mod+P", "Mod+Shift+P"], run: () => this.palette() },
@@ -1295,16 +1356,18 @@ export class App implements NoteHost, PanelHost {
       })),
       { id: "view:new", name: () => t("cmd.view-new"), when: vault, run: () => this.newView() },
       { id: "view:calendar", name: () => t("cmd.view-calendar"), when: vault, run: () => this.showRight("calendar") },
+      { id: "graph:open", name: () => t("cmd.graph-open"), keys: ["Mod+G"], when: vault, run: () => this.openGraph() },
+      { id: "graph:local", name: () => t("cmd.graph-local"), keys: ["Mod+Shift+G"], when: vault, run: () => this.showRight("localgraph") },
       { id: "template:insert", name: () => t("cmd.template-insert"), keys: ["Alt+T"], when: note, run: () => this.insertTemplate() },
       { id: "template:new-note", name: () => t("cmd.template-new-note"), keys: ["Alt+N"], when: vault, run: () => this.newFromTemplate() },
       { id: "note:new", name: () => t("cmd.note-new"), keys: ["Mod+N"], when: vault, run: () => this.newNote() },
       { id: "folder:new", name: () => t("cmd.folder-new"), when: vault, run: () => this.newFolder(dirname(this.activeTab?.view.path ?? "")) },
-      { id: "note:rename", name: () => t("cmd.note-rename"), keys: ["F2"], when: tab, run: () => this.renamePrompt(this.activeTab!.view.path) },
+      { id: "note:rename", name: () => t("cmd.note-rename"), keys: ["F2"], when: fileTab, run: () => this.renamePrompt(this.activeTab!.view.path) },
       { id: "heading:rename", name: () => t("cmd.heading-rename"), when: note, run: () => this.renameHeading() },
       { id: "block:rename", name: () => t("cmd.block-rename"), when: note, run: () => this.renameBlock() },
       { id: "property:rename-all", name: () => t("cmd.property-rename-all"), when: vault, run: () => this.renamePropertyEverywhere() },
-      { id: "note:move", name: () => t("cmd.note-move"), when: tab, run: () => this.movePrompt(this.activeTab!.view.path) },
-      { id: "note:delete", name: () => t("cmd.note-delete"), when: tab, run: () => this.deletePath(this.activeTab!.view.path, false) },
+      { id: "note:move", name: () => t("cmd.note-move"), when: fileTab, run: () => this.movePrompt(this.activeTab!.view.path) },
+      { id: "note:delete", name: () => t("cmd.note-delete"), when: fileTab, run: () => this.deletePath(this.activeTab!.view.path, false) },
       { id: "note:toggle-reading", name: () => t("cmd.note-toggle-reading"), keys: ["Mod+E"], when: note, run: () => this.setMode(this.current()!.mode === "reading" ? this.lastMode : "reading") },
       { id: "note:toggle-source", name: () => t("cmd.note-toggle-source"), keys: ["Mod+Shift+E"], when: note, run: () => this.setMode(this.current()!.mode === "source" ? "live" : "source") },
       { id: "note:save", name: () => t("cmd.note-save"), keys: ["Mod+S"], when: note, run: () => this.current()!.save() },

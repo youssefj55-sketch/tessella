@@ -143,6 +143,7 @@ const ALT = "\uE00A";
 const SHIFT = "\uE008";
 const LEFT = "\uE012";
 const RIGHT = "\uE014";
+const DOWN = "\uE015";
 /** Presses `key` while holding the modifier keys. */
 async function chord(mods, key) {
   const actions = [...mods.map((m) => ({ type: "keyDown", value: m })), { type: "keyDown", value: key }, { type: "keyUp", value: key }, ...mods.reverse().map((m) => ({ type: "keyUp", value: m }))];
@@ -168,6 +169,13 @@ async function shot(name) {
   writeFileSync(join(shots, `${name}.png`), Buffer.from(png, "base64"));
 }
 const read = (p) => readFileSync(join(vault, p), "utf8");
+/** Asks a graph canvas for its state; test scripts only share the DOM with the page. */
+async function probe(css, request) {
+  await exec("const c = document.querySelector(arguments[0]); delete c.dataset.probe; c.dataset.probeRequest = arguments[1]; c.dispatchEvent(new Event('tessella-probe')); return true;", css, request);
+  const answer = await until(`probe ${request}`, () => exec("const v = document.querySelector(arguments[0]).dataset.probe; return v ? JSON.parse(v) : false", css), 60000);
+  if (answer.request !== request) throw new Error(`probe answered ${answer.request}`);
+  return answer.out;
+}
 const results = [];
 async function test(name, fn) {
   const t0 = Date.now();
@@ -576,6 +584,60 @@ try {
     await click(".note-view:not([hidden]) .cm-block-callout .callout-title");
     await click(".note-view:not([hidden]) .cm-block-callout a");
     await until("followed", () => exec("return document.querySelector('.title-input').value === 'Idées vives'"));
+  });
+
+  await test("graph: WebGL view of the vault, keyboard moves and the local graph", async () => {
+    const G = ".graph-view .graph-canvas";
+    await keys("^g");
+    await until("graph tab", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Graph'"));
+    const kind = await until("renderer", () => exec("return document.querySelector(arguments[0])?.dataset.renderer", G));
+    if (kind !== "webgl2") throw new Error(`renderer: ${kind}`);
+    const first = await until("nodes", async () => {
+      const st = await probe(G, "stats");
+      return st.size.nodes > 5 && st;
+    });
+    if (first.size.links < 4) throw new Error(JSON.stringify(first.size));
+    // The layout runs in a worker and settles.
+    const settled = await until("settled", async () => {
+      const st = await probe(G, "stats");
+      return st.alpha < 0.01 && st;
+    }, 15000);
+    if (!settled.layout.inWorker) throw new Error("layout not in a worker");
+    // Notes get positions of their own.
+    const a = await probe(G, "position:Bienvenue.md");
+    const b = await probe(G, "position:Idées vives.md");
+    if (!a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) < 1) throw new Error(`positions: ${a} ${b}`);
+    await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
+    await shot("graph");
+    // Keyboard: focus the canvas, move to a node; every move is announced; Enter opens.
+    await exec("document.querySelector(arguments[0]).focus(); return true;", G);
+    await keys(RIGHT);
+    const said = await until("announced", () => exec("return document.querySelector(arguments[0] + ' [aria-live]').textContent", G));
+    await keys(RIGHT, DOWN, LEFT);
+    const chosen = (await probe(G, "stats")).selected;
+    if (!chosen || !said) throw new Error(`selection: ${chosen} ${said}`);
+    await keys(ENTER);
+    if (chosen.endsWith(".md")) {
+      const name = chosen.replace(/^.*\//, "").replace(/\.md$/, "");
+      await until("opened", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === arguments[0]", name));
+    } else await sleep(300);
+    // The local graph of the open note, in the right sidebar.
+    await keys("^o");
+    await keys("Bienvenue");
+    await keys(ENTER);
+    await until("note", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Bienvenue'"));
+    await chord([CTRL, SHIFT], "g");
+    const L = ".local-graph-panel .graph-canvas";
+    await until("local graph", async () => {
+      if (!(await exec("const c = document.querySelector(arguments[0]); return !!c && c.offsetWidth > 0", L))) return false;
+      return (await probe(L, "stats")).size.nodes > 1;
+    });
+    if (!(await probe(L, "position:Bienvenue.md"))) throw new Error("local graph without its note");
+    // The shortcut belongs to the graph, not to the editor's search.
+    if (await exec("return !!document.querySelector('.note-view:not([hidden]) .cm-search')")) throw new Error("the editor's search opened too");
+    await sleep(800);
+    await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
+    await shot("local-graph");
   });
 
   await test("settings switch the language and the theme", async () => {

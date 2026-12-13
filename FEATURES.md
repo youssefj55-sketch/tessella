@@ -45,9 +45,9 @@ pas ici : ce fichier décrit la cible.
 
 | # | Fonction | Cible | Comment faire mieux |
 |---|---|---|---|
-| F25 | Graphe global | meilleur | Rendu WebGL2 (instanced rendering) + simulation de forces Barnes-Hut ; objectif 60 i/s avec 10 000 nœuds, utilisable à 100 000. |
-| F26 | Graphe local (profondeur réglable) | parité | |
-| F27 | Filtres (tags, dossiers, orphelins, pièces jointes), groupes de couleur | parité | Filtres = la même syntaxe de requête que la recherche. |
+| F25 | Graphe global | meilleur | **Fait** (docs/GRAPH.md). Rendu WebGL2 (instanced rendering) + simulation de forces Barnes-Hut dans un worker, qualité adaptative, navigation au clavier annoncée. Objectif 60 i/s avec 10 000 nœuds, utilisable à 100 000 : mesuré sans GPU 32–35 i/s et 11,6 i/s en zoom ; à vérifier sur un vrai GPU (PROGRESS, M6). |
+| F26 | Graphe local (profondeur réglable) | parité | **Fait** : profondeur 1–6, liens entrants/sortants, étiquettes. |
+| F27 | Filtres (tags, dossiers, orphelins, pièces jointes), groupes de couleur | parité | **Fait**. Filtres et groupes = la même syntaxe de requête que la recherche (propriétés comprises). |
 
 ## 4. Tags et propriétés
 

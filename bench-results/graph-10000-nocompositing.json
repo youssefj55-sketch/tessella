@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-13T04:13:53.002Z",
+  "vault": {
+    "bytes": 37541846,
+    "generator": "tessella-bench 1",
+    "links": 59776,
+    "notes": 10000,
+    "rare_words": {
+      "zxqrarehundred": 100,
+      "zxqrareone": 1,
+      "zxqrareten": 10
+    },
+    "seed": 42
+  },
+  "gl": {
+    "renderer": "Apple GPU",
+    "version": "WebGL 2.0"
+  },
+  "compositing": false,
+  "window": "1600x1000",
+  "size": {
+    "nodes": 10000,
+    "links": 59197
+  },
+  "open": {
+    "ms": 721,
+    "label": "Graph of the vault: 10000 nodes, 59197 links. Arrow keys move between linked notes, Enter opens.",
+    "renderer": "webgl2"
+  },
+  "moving": {
+    "labelsP50": 1,
+    "seconds": 5.023,
+    "intervalP95": 75,
+    "frames": 80,
+    "drawP95": 56,
+    "glP50": 43.999999999999545,
+    "drawP50": 44.99999999999909,
+    "lineScale": 0.35,
+    "fps": 15.926737009755128
+  },
+  "layout": {
+    "ms": 16,
+    "alpha": 0.005080137841233072,
+    "inWorker": true,
+    "ticks": 1
+  },
+  "settledAfterMs": 6790,
+  "camera": {
+    "labelsP50": 1,
+    "seconds": 5.012,
+    "intervalP95": 32,
+    "frames": 174,
+    "drawP95": 16,
+    "glP50": 11.000000000001819,
+    "drawP50": 12,
+    "lineScale": 0.35,
+    "fps": 34.71667996807662
+  },
+  "select": {
+    "ms": 93
+  }
+}

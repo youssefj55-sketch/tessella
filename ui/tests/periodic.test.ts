@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setInvoker, type VaultSettings } from "../src/api";
+import { DEFAULT_GRAPH, setInvoker, type VaultSettings } from "../src/api";
 import { setLanguage } from "../src/i18n";
 import { closeModal } from "../src/ui/modal";
 import { addDays, addMonths, askPrompts, CalendarPanel, clock, isoWeek, minimalChange } from "../src/ui/periodic";
@@ -10,6 +10,7 @@ function vaultSettings(): VaultSettings {
     periodic: { day: p(true, "YYYY-MM-DD"), week: p(true, "gggg-[W]ww"), month: p(true, "YYYY-MM"), quarter: p(false, "YYYY-[Q]Q"), year: p(false, "YYYY"), weekStart: "monday", openOnStart: false },
     templates: { folder: "Modèles", dateFormat: "YYYY-MM-DD", timeFormat: "HH:mm" },
     attachments: { folder: "", linkStyle: "wiki" },
+    graph: { ...DEFAULT_GRAPH },
   };
 }
 

@@ -383,6 +383,55 @@ fn main() {
                 println!("{:8.1} ms {total:>7}  {q}", median(&mut times));
             }
         }
+        "graph" => {
+            // Building the graph sent to the graph view, global and local.
+            let (idx, _) = bench_index(Path::new(&args[2]));
+            let mut rows = Vec::new();
+            let center = idx
+                .note_paths()
+                .first()
+                .map(|s| s.to_string())
+                .unwrap_or_default();
+            let cases: Vec<(&str, tessella_core::graph::GraphOptions)> = vec![
+                ("global", Default::default()),
+                (
+                    "global + tags + unresolved",
+                    tessella_core::graph::GraphOptions {
+                        tags: true,
+                        unresolved: true,
+                        ..Default::default()
+                    },
+                ),
+                (
+                    "local depth 2",
+                    tessella_core::graph::GraphOptions {
+                        local: Some(tessella_core::graph::LocalOptions {
+                            path: center.clone(),
+                            depth: 2,
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                ),
+            ];
+            for (name, opts) in cases {
+                let mut times = Vec::new();
+                let mut json_times = Vec::new();
+                let (mut nodes, mut edges, mut bytes) = (0, 0, 0);
+                for _ in 0..5 {
+                    let t = Instant::now();
+                    let g = tessella_core::graph::build(&idx, &opts).expect("graph");
+                    times.push(t.elapsed().as_secs_f64() * 1000.0);
+                    let t = Instant::now();
+                    let j = serde_json::to_string(&g).unwrap();
+                    json_times.push(t.elapsed().as_secs_f64() * 1000.0);
+                    (nodes, edges, bytes) = (g.len(), g.edges.len() / 2, j.len());
+                }
+                rows.push(serde_json::json!({"case": name, "nodes": nodes, "edges": edges,
+                    "build_median_ms": median(&mut times), "json_median_ms": median(&mut json_times), "json_bytes": bytes}));
+            }
+            println!("{}", serde_json::to_string_pretty(&rows).unwrap());
+        }
         "save-cache" => {
             let (idx, mut iv) = bench_index(Path::new(&args[2]));
             let cf = PathBuf::from(arg(&args, "--cache").expect("--cache FILE"));
@@ -413,7 +462,7 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR | save-cache DIR --cache FILE | open DIR --cache FILE");
+            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR | save-cache DIR --cache FILE | open DIR --cache FILE | graph DIR");
             std::process::exit(2);
         }
     }

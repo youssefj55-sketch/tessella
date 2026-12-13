@@ -8,7 +8,7 @@
 | M3 | Paquet .deb : .desktop, MIME, icônes, AppStream, man, lintian, test conteneur Ubuntu vierge (install/lancement/mise à jour/désinstallation), dépôt APT signé (scripts) | lintian sans erreur, test conteneur vert |
 | M4 | Historique des versions, surveillance externe + fusion, Git natif, renommage avec mise à jour des liens (fichiers, titres, blocs) | tests d'intégration verts |
 | M5 | TQL (tableaux, listes, tâches) **fait** ; notes quotidiennes/périodiques, calendrier, modèles **faits** ; kanban, vues tableau/cartes/liste/calendrier et lecture des `.base` **faits** ; fichiers joints collés/déposés, callouts et Mermaid en aperçu en direct **faits** — **M5 terminé** | tests verts |
-| M6 | Graphe WebGL global/local | 60 i/s à 10 000 nœuds mesurés |
+| M6 | Graphe WebGL global/local **fait** (ADR 0015, docs/GRAPH.md) — mesuré sans GPU : 32–35 i/s en zoom à 10 000 nœuds, 11,6 i/s à 100 000 ; 60 i/s à vérifier sur un vrai GPU (voir PROGRESS) | 60 i/s à 10 000 nœuds mesurés |
 | M7 | Export site statique | site généré testé |
 | M8 | Sync E2E : serveur + Docker, client, P2P LAN, fusion sans perte | tests d'intégration verts |
 | M9 | Plugins isolés + API typée | tests verts |

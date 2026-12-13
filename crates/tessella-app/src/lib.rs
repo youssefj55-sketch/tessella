@@ -421,6 +421,24 @@ fn tql(
     with_ws(&state, |w| w.tql(&query, &origin, utc_offset_min))
 }
 
+/// The graph of the vault (or of one note) for the graph view. Built off the
+/// main thread: a 100 000-note vault takes tens of milliseconds.
+#[tauri::command]
+async fn graph(
+    state: State<'_, AppState>,
+    options: tessella_core::graph::GraphOptions,
+) -> Res<tessella_core::graph::GraphData> {
+    let ws = state.ws.clone();
+    blocking(move || {
+        let guard = ws.lock().map_err(err)?;
+        let w = guard
+            .as_ref()
+            .ok_or_else(|| "no vault is open".to_string())?;
+        w.graph(&options).map_err(err)
+    })
+    .await
+}
+
 /// Decodes `%XX` escapes (as written by `encodeURIComponent`).
 fn percent_decode(s: &str) -> Result<String, String> {
     let b = s.as_bytes();
@@ -803,6 +821,7 @@ pub fn run() {
             apply_plan,
             set_property,
             views_of,
+            graph,
             attach,
             rename_property_key,
             search,
