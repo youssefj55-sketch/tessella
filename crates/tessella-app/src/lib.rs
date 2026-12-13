@@ -10,7 +10,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
-use service::{Listing, NoteData, NoteMeta, OpenInfo, OutLink, PlanView, PropertyInfo, SaveOutcome, Sort, SwitchItem, Workspace};
+use service::{
+    Listing, NoteData, NoteMeta, OpenInfo, OutLink, PlanView, PropertyInfo, SaveOutcome, Sort,
+    SwitchItem, Workspace,
+};
 use settings::Settings;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tessella_core::history::{DiffHunk, Version};
@@ -38,9 +41,14 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-fn with_ws<T>(state: &AppState, f: impl FnOnce(&mut Workspace) -> Result<T, tessella_core::Error>) -> Res<T> {
+fn with_ws<T>(
+    state: &AppState,
+    f: impl FnOnce(&mut Workspace) -> Result<T, tessella_core::Error>,
+) -> Res<T> {
     let mut guard = state.ws.lock().map_err(err)?;
-    let ws = guard.as_mut().ok_or_else(|| "no vault is open".to_string())?;
+    let ws = guard
+        .as_mut()
+        .ok_or_else(|| "no vault is open".to_string())?;
     f(ws).map_err(err)
 }
 
@@ -51,7 +59,11 @@ pub fn locate_vault(file: &Path) -> (PathBuf, Option<String>) {
     if file.is_dir() {
         return (file.to_path_buf(), None);
     }
-    let start = if file.is_dir() { file.to_path_buf() } else { file.parent().map(Path::to_path_buf).unwrap_or_default() };
+    let start = if file.is_dir() {
+        file.to_path_buf()
+    } else {
+        file.parent().map(Path::to_path_buf).unwrap_or_default()
+    };
     let mut dir = Some(start.as_path());
     while let Some(d) = dir {
         if d.join(".tessella").is_dir() || d.join(".obsidian").is_dir() {
@@ -60,7 +72,13 @@ pub fn locate_vault(file: &Path) -> (PathBuf, Option<String>) {
         dir = d.parent();
     }
     let root = dir.map(Path::to_path_buf).unwrap_or(start);
-    let rel = if file.is_dir() { None } else { file.strip_prefix(&root).ok().map(|r| r.to_string_lossy().replace('\\', "/")) };
+    let rel = if file.is_dir() {
+        None
+    } else {
+        file.strip_prefix(&root)
+            .ok()
+            .map(|r| r.to_string_lossy().replace('\\', "/"))
+    };
     (root, rel)
 }
 
@@ -190,7 +208,12 @@ fn read(state: State<AppState>, path: String) -> Res<NoteData> {
 }
 
 #[tauri::command]
-fn save(state: State<AppState>, path: String, text: String, base: Option<String>) -> Res<SaveOutcome> {
+fn save(
+    state: State<AppState>,
+    path: String,
+    text: String,
+    base: Option<String>,
+) -> Res<SaveOutcome> {
     with_ws(&state, |w| w.save(&path, &text, base.as_deref()))
 }
 
@@ -220,12 +243,22 @@ fn plan_rename(state: State<AppState>, from: String, to: String) -> Res<PlanView
 }
 
 #[tauri::command]
-fn plan_rename_heading(state: State<AppState>, path: String, line: usize, text: String) -> Res<PlanView> {
+fn plan_rename_heading(
+    state: State<AppState>,
+    path: String,
+    line: usize,
+    text: String,
+) -> Res<PlanView> {
     with_ws(&state, |w| w.plan_rename_heading(&path, line, &text))
 }
 
 #[tauri::command]
-fn plan_rename_block(state: State<AppState>, path: String, old: String, new: String) -> Res<PlanView> {
+fn plan_rename_block(
+    state: State<AppState>,
+    path: String,
+    old: String,
+    new: String,
+) -> Res<PlanView> {
     with_ws(&state, |w| w.plan_rename_block(&path, &old, &new))
 }
 
@@ -240,7 +273,12 @@ fn apply_plan(state: State<AppState>, id: u64) -> Res<Vec<String>> {
 }
 
 #[tauri::command]
-fn set_property(state: State<AppState>, path: String, key: String, value: Option<PropValue>) -> Res<()> {
+fn set_property(
+    state: State<AppState>,
+    path: String,
+    key: String,
+    value: Option<PropValue>,
+) -> Res<()> {
     with_ws(&state, |w| w.set_property(&path, &key, value))
 }
 
@@ -250,8 +288,15 @@ fn rename_property_key(state: State<AppState>, path: String, old: String, new: S
 }
 
 #[tauri::command]
-fn search(state: State<AppState>, query: String, sort: Option<Sort>, limit: Option<usize>) -> Res<SearchResult> {
-    with_ws(&state, |w| w.search(&query, sort.unwrap_or_default(), limit.unwrap_or(200)))
+fn search(
+    state: State<AppState>,
+    query: String,
+    sort: Option<Sort>,
+    limit: Option<usize>,
+) -> Res<SearchResult> {
+    with_ws(&state, |w| {
+        w.search(&query, sort.unwrap_or_default(), limit.unwrap_or(200))
+    })
 }
 
 #[tauri::command]
@@ -300,8 +345,15 @@ fn render(state: State<AppState>, path: String, text: String) -> Res<String> {
 }
 
 #[tauri::command]
-fn resolve(state: State<AppState>, target: String, from: String, markdown: Option<bool>) -> Res<Option<String>> {
-    with_ws(&state, |w| Ok(w.resolve(&target, &from, markdown.unwrap_or(false))))
+fn resolve(
+    state: State<AppState>,
+    target: String,
+    from: String,
+    markdown: Option<bool>,
+) -> Res<Option<String>> {
+    with_ws(&state, |w| {
+        Ok(w.resolve(&target, &from, markdown.unwrap_or(false)))
+    })
 }
 
 #[tauri::command]
@@ -332,21 +384,32 @@ fn diff(old: String, new: String) -> Vec<DiffHunk> {
 /// Tessella's version and the licences of what it is built from.
 #[tauri::command]
 fn about() -> (String, &'static str) {
-    (env!("CARGO_PKG_VERSION").to_string(), include_str!("../../../THIRD_PARTY.md"))
+    (
+        env!("CARGO_PKG_VERSION").to_string(),
+        include_str!("../../../THIRD_PARTY.md"),
+    )
 }
 
 fn file_arg(args: &[String], cwd: &Path) -> Option<PathBuf> {
     let mut after_dashes = false;
-    args.iter().skip(1).filter(|a| {
-        if !after_dashes && a.as_str() == "--" {
-            after_dashes = true;
-            return false;
-        }
-        after_dashes || !a.starts_with('-')
-    }).map(|a| {
-        let p = PathBuf::from(a.strip_prefix("file://").unwrap_or(a));
-        if p.is_absolute() { p } else { cwd.join(p) }
-    }).find(|p| p.exists())
+    args.iter()
+        .skip(1)
+        .filter(|a| {
+            if !after_dashes && a.as_str() == "--" {
+                after_dashes = true;
+                return false;
+            }
+            after_dashes || !a.starts_with('-')
+        })
+        .map(|a| {
+            let p = PathBuf::from(a.strip_prefix("file://").unwrap_or(a));
+            if p.is_absolute() {
+                p
+            } else {
+                cwd.join(p)
+            }
+        })
+        .find(|p| p.exists())
 }
 
 /// What the command line asks for before any window opens.
@@ -404,18 +467,57 @@ pub fn run() {
         }
         Cli::Gui => {}
     }
-    let settings = Settings::default_file().map(|f| Settings::load(&f).sanitized()).unwrap_or_default();
+    let settings = Settings::default_file()
+        .map(|f| Settings::load(&f).sanitized())
+        .unwrap_or_default();
     let cwd = std::env::current_dir().unwrap_or_default();
-    let state = AppState { settings: Mutex::new(settings), pending_open: Mutex::new(file_arg(&args, &cwd)), ..Default::default() };
+    let state = AppState {
+        settings: Mutex::new(settings),
+        pending_open: Mutex::new(file_arg(&args, &cwd)),
+        ..Default::default()
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
-            vault_open, vault_close, vault_save_cache, take_pending_open, settings_get, settings_set, list, read, save, unique_path,
-            create_note, create_folder, delete, plan_rename, plan_rename_heading, plan_rename_block, plan_rename_property,
-            apply_plan, set_property, rename_property_key, search, switcher, backlinks, outgoing, unlinked, tags, properties,
-            meta, outline, render, resolve, file_url, versions, version_text, restore, diff, about
+            vault_open,
+            vault_close,
+            vault_save_cache,
+            take_pending_open,
+            settings_get,
+            settings_set,
+            list,
+            read,
+            save,
+            unique_path,
+            create_note,
+            create_folder,
+            delete,
+            plan_rename,
+            plan_rename_heading,
+            plan_rename_block,
+            plan_rename_property,
+            apply_plan,
+            set_property,
+            rename_property_key,
+            search,
+            switcher,
+            backlinks,
+            outgoing,
+            unlinked,
+            tags,
+            properties,
+            meta,
+            outline,
+            render,
+            resolve,
+            file_url,
+            versions,
+            version_text,
+            restore,
+            diff,
+            about
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
@@ -442,9 +544,15 @@ mod tests {
         assert_eq!(parse_cli(&a(&["tessella", "notes/a.md"])), Cli::Gui);
         assert_eq!(parse_cli(&a(&["tessella", "--help"])), Cli::Help);
         assert_eq!(parse_cli(&a(&["tessella", "x", "-V"])), Cli::Version);
-        assert_eq!(parse_cli(&a(&["tessella", "--gtk-debug=all", "a.md"])), Cli::Gui);
+        assert_eq!(
+            parse_cli(&a(&["tessella", "--gtk-debug=all", "a.md"])),
+            Cli::Gui
+        );
         assert_eq!(parse_cli(&a(&["tessella", "--", "-odd name.md"])), Cli::Gui);
-        assert_eq!(parse_cli(&a(&["tessella", "--frobnicate"])), Cli::Unknown("--frobnicate".into()));
+        assert_eq!(
+            parse_cli(&a(&["tessella", "--frobnicate"])),
+            Cli::Unknown("--frobnicate".into())
+        );
     }
 
     #[test]

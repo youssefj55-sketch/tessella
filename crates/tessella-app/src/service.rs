@@ -173,7 +173,11 @@ fn kind_name(k: FileKind) -> &'static str {
     }
 }
 
-const ENCODE: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
+const ENCODE: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
 
 struct IndexResolver<'a> {
     idx: &'a Index,
@@ -182,19 +186,34 @@ struct IndexResolver<'a> {
 
 impl Resolver for IndexResolver<'_> {
     fn resolve(&self, target: &str, from: &str, markdown: bool) -> Option<String> {
-        self.idx.resolve(target, from, if markdown { LinkKind::Markdown } else { LinkKind::Wiki })
+        self.idx.resolve(
+            target,
+            from,
+            if markdown {
+                LinkKind::Markdown
+            } else {
+                LinkKind::Wiki
+            },
+        )
     }
     fn read(&self, path: &str) -> Option<String> {
         self.idx.vault.read_text(path).ok()
     }
     fn file_url(&self, path: &str) -> String {
         match self.idx.vault.abs(path) {
-            Ok(abs) => format!("{}{}", self.asset_base, percent_encoding::utf8_percent_encode(&abs.to_string_lossy(), ENCODE)),
+            Ok(abs) => format!(
+                "{}{}",
+                self.asset_base,
+                percent_encoding::utf8_percent_encode(&abs.to_string_lossy(), ENCODE)
+            ),
             Err(_) => String::new(),
         }
     }
     fn note_url(&self, path: &str, subpath: Option<&str>) -> String {
-        let mut u = format!("tessella://open?file={}", percent_encoding::utf8_percent_encode(path, ENCODE));
+        let mut u = format!(
+            "tessella://open?file={}",
+            percent_encoding::utf8_percent_encode(path, ENCODE)
+        );
         if let Some(s) = subpath {
             u.push_str("&sub=");
             u.push_str(&percent_encoding::utf8_percent_encode(s, ENCODE).to_string());
@@ -205,23 +224,48 @@ impl Resolver for IndexResolver<'_> {
 
 impl Workspace {
     /// Open a vault. `cache_file` and `history_dir` default to the XDG locations.
-    pub fn open(root: &Path, cache_file: Option<PathBuf>, history_dir: Option<PathBuf>, asset_base: &str) -> Result<(Workspace, OpenInfo)> {
+    pub fn open(
+        root: &Path,
+        cache_file: Option<PathBuf>,
+        history_dir: Option<PathBuf>,
+        asset_base: &str,
+    ) -> Result<(Workspace, OpenInfo)> {
         let vault = Vault::open(root)?;
         let _ = vault.cleanup_temp_files();
-        let cache_file = cache_file.or_else(|| cache::default_cache_file(vault.root())).ok_or_else(|| Error::Other("no cache directory".into()))?;
-        let history_dir = history_dir.or_else(|| History::default_dir(vault.root())).ok_or_else(|| Error::Other("no data directory".into()))?;
+        let cache_file = cache_file
+            .or_else(|| cache::default_cache_file(vault.root()))
+            .ok_or_else(|| Error::Other("no cache directory".into()))?;
+        let history_dir = history_dir
+            .or_else(|| History::default_dir(vault.root()))
+            .ok_or_else(|| Error::Other("no data directory".into()))?;
         let (index, stats) = cache::open(vault, Some(&cache_file))?;
         let history = History::open(&history_dir)?;
         let root_s = index.vault.root().to_string_lossy().to_string();
         let info = OpenInfo {
-            name: index.vault.root().file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| root_s.clone()),
+            name: index
+                .vault
+                .root()
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| root_s.clone()),
             root: root_s,
             notes: index.note_count(),
             files: index.file_count(),
             from_cache: stats.from_cache,
             ms: stats.ms,
         };
-        Ok((Workspace { index, history, own: OwnWrites::default(), cache_file, asset_base: asset_base.to_string(), plans: HashMap::new(), next_plan: 1 }, info))
+        Ok((
+            Workspace {
+                index,
+                history,
+                own: OwnWrites::default(),
+                cache_file,
+                asset_base: asset_base.to_string(),
+                plans: HashMap::new(),
+                next_plan: 1,
+            },
+            info,
+        ))
     }
 
     pub fn save_cache(&self) -> Result<()> {
@@ -229,16 +273,43 @@ impl Workspace {
     }
 
     pub fn list(&self) -> Result<Listing> {
-        let files = self.index.files().map(|f| FileInfo { path: f.path.clone(), kind: kind_name(f.kind), size: f.size, mtime: f.mtime }).collect();
-        Ok(Listing { files, folders: self.index.vault.list_folders()? })
+        let files = self
+            .index
+            .files()
+            .map(|f| FileInfo {
+                path: f.path.clone(),
+                kind: kind_name(f.kind),
+                size: f.size,
+                mtime: f.mtime,
+            })
+            .collect();
+        Ok(Listing {
+            files,
+            folders: self.index.vault.list_folders()?,
+        })
     }
 
     pub fn read(&self, path: &str) -> Result<NoteData> {
         let bytes = self.index.vault.read(path)?;
-        let mtime = self.index.vault.metadata(path).map(|m| vault::mtime_ms(&m)).unwrap_or(0);
+        let mtime = self
+            .index
+            .vault
+            .metadata(path)
+            .map(|m| vault::mtime_ms(&m))
+            .unwrap_or(0);
         Ok(match String::from_utf8(bytes) {
-            Ok(text) => NoteData { path: path.into(), text, utf8: true, mtime },
-            Err(e) => NoteData { path: path.into(), text: String::from_utf8_lossy(e.as_bytes()).into_owned(), utf8: false, mtime },
+            Ok(text) => NoteData {
+                path: path.into(),
+                text,
+                utf8: true,
+                mtime,
+            },
+            Err(e) => NoteData {
+                path: path.into(),
+                text: String::from_utf8_lossy(e.as_bytes()).into_owned(),
+                utf8: false,
+                mtime,
+            },
         })
     }
 
@@ -306,8 +377,18 @@ impl Workspace {
     /// A free path `dir/stem.ext`, adding " 2", " 3"… to the stem when taken.
     /// `ext` may be given with or without its leading dot.
     pub fn unique_path(&self, dir: &str, stem: &str, ext: &str) -> String {
-        let ext = if ext.is_empty() || ext.starts_with('.') { ext.to_string() } else { format!(".{ext}") };
-        let join = |name: &str| if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") };
+        let ext = if ext.is_empty() || ext.starts_with('.') {
+            ext.to_string()
+        } else {
+            format!(".{ext}")
+        };
+        let join = |name: &str| {
+            if dir.is_empty() {
+                name.to_string()
+            } else {
+                format!("{dir}/{name}")
+            }
+        };
         let mut p = join(&format!("{stem}{ext}"));
         let mut n = 2;
         while self.index.vault.exists(&p) || self.index.file(&p).is_some() {
@@ -333,13 +414,19 @@ impl Workspace {
     pub fn delete(&mut self, path: &str) -> Result<()> {
         let abs = self.index.vault.abs(path)?;
         let prefix = format!("{path}/");
-        let notes: Vec<String> = self.index.files().filter(|f| f.kind == FileKind::Note && (f.path == path || f.path.starts_with(&prefix))).map(|f| f.path.clone()).collect();
+        let notes: Vec<String> = self
+            .index
+            .files()
+            .filter(|f| f.kind == FileKind::Note && (f.path == path || f.path.starts_with(&prefix)))
+            .map(|f| f.path.clone())
+            .collect();
         for n in &notes {
             if let Ok(b) = self.index.vault.read(n) {
                 self.history.record(n, &b, Reason::BeforeDelete)?;
             }
         }
-        trash::delete(&abs).map_err(|e| Error::Other(format!("could not move to the trash: {e}")))?;
+        trash::delete(&abs)
+            .map_err(|e| Error::Other(format!("could not move to the trash: {e}")))?;
         self.index.remove_file(path);
         self.index.remove_prefix(path);
         Ok(())
@@ -351,7 +438,15 @@ impl Workspace {
         let view = PlanView {
             id,
             moves: plan.moves.clone(),
-            files: plan.files.iter().map(|f| PlanFile { path: f.path.clone(), new_path: f.new_path.clone(), changes: f.edits.len() }).collect(),
+            files: plan
+                .files
+                .iter()
+                .map(|f| PlanFile {
+                    path: f.path.clone(),
+                    new_path: f.new_path.clone(),
+                    changes: f.edits.len(),
+                })
+                .collect(),
             links_updated: plan.links_updated,
             skipped: plan.skipped.clone(),
         };
@@ -361,7 +456,11 @@ impl Workspace {
     }
 
     pub fn plan_rename(&mut self, from: &str, to: &str) -> Result<PlanView> {
-        let plan = if self.index.file(from).is_some() { refactor::plan_rename(&self.index, from, to)? } else { refactor::plan_move_folder(&self.index, from, to)? };
+        let plan = if self.index.file(from).is_some() {
+            refactor::plan_rename(&self.index, from, to)?
+        } else {
+            refactor::plan_move_folder(&self.index, from, to)?
+        };
         Ok(self.keep_plan(plan))
     }
 
@@ -382,8 +481,16 @@ impl Workspace {
 
     /// Apply a plan shown to the user. Returns the paths that changed or moved.
     pub fn apply_plan(&mut self, id: u64) -> Result<Vec<String>> {
-        let plan = self.plans.remove(&id).ok_or_else(|| Error::Other("this preview has expired; please try again".into()))?;
-        let report = refactor::apply(&mut self.index, &plan, Some(&mut self.history), Some(&self.own))?;
+        let plan = self
+            .plans
+            .remove(&id)
+            .ok_or_else(|| Error::Other("this preview has expired; please try again".into()))?;
+        let report = refactor::apply(
+            &mut self.index,
+            &plan,
+            Some(&mut self.history),
+            Some(&self.own),
+        )?;
         let mut out = report.files_changed;
         out.extend(report.moved.into_iter().flat_map(|(a, b)| [a, b]));
         out.sort();
@@ -393,13 +500,19 @@ impl Workspace {
 
     pub fn set_property(&mut self, path: &str, key: &str, value: Option<PropValue>) -> Result<()> {
         let plan = refactor::plan_set_property(&self.index, path, key, value.as_ref())?;
-        refactor::apply(&mut self.index, &plan, Some(&mut self.history), Some(&self.own))?;
+        refactor::apply(
+            &mut self.index,
+            &plan,
+            Some(&mut self.history),
+            Some(&self.own),
+        )?;
         Ok(())
     }
 
     pub fn rename_property_key(&mut self, path: &str, old: &str, new: &str) -> Result<()> {
         let bytes = self.index.vault.read(path)?;
-        let text = String::from_utf8(bytes).map_err(|_| Error::Other(format!("{path} is not valid UTF-8 text")))?;
+        let text = String::from_utf8(bytes)
+            .map_err(|_| Error::Other(format!("{path} is not valid UTF-8 text")))?;
         let out = propedit::rename_property(&text, old, new)?;
         self.write(path, out.as_bytes(), Reason::Edit)
     }
@@ -413,24 +526,55 @@ impl Workspace {
         let mut out: Vec<SwitchItem> = Vec::new();
         if q.trim().is_empty() {
             // Most recently modified first.
-            let mut files: Vec<_> = self.index.files().filter(|f| f.kind != FileKind::Other).collect();
+            let mut files: Vec<_> = self
+                .index
+                .files()
+                .filter(|f| f.kind != FileKind::Other)
+                .collect();
             files.sort_by(|a, b| b.mtime.cmp(&a.mtime).then_with(|| a.path.cmp(&b.path)));
-            return files.into_iter().take(limit).map(|f| SwitchItem { path: f.path.clone(), label: f.path.clone(), is_alias: false, positions: Vec::new(), score: 0 }).collect();
+            return files
+                .into_iter()
+                .take(limit)
+                .map(|f| SwitchItem {
+                    path: f.path.clone(),
+                    label: f.path.clone(),
+                    is_alias: false,
+                    positions: Vec::new(),
+                    score: 0,
+                })
+                .collect();
         }
         for f in self.index.files() {
             let shown = f.path.strip_suffix(".md").unwrap_or(&f.path);
             if let Some(m) = fuzzy::score(q, shown, fuzzy::name_start(shown)) {
-                out.push(SwitchItem { path: f.path.clone(), label: shown.to_string(), is_alias: false, positions: m.positions, score: m.score });
+                out.push(SwitchItem {
+                    path: f.path.clone(),
+                    label: shown.to_string(),
+                    is_alias: false,
+                    positions: m.positions,
+                    score: m.score,
+                });
             }
         }
         for (_, path, note) in self.index.notes() {
             for a in note.aliases.iter() {
                 if let Some(m) = fuzzy::score(q, a, 0) {
-                    out.push(SwitchItem { path: path.to_string(), label: a.to_string(), is_alias: true, positions: m.positions, score: m.score - 5 });
+                    out.push(SwitchItem {
+                        path: path.to_string(),
+                        label: a.to_string(),
+                        is_alias: true,
+                        positions: m.positions,
+                        score: m.score - 5,
+                    });
                 }
             }
         }
-        out.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.label.len().cmp(&b.label.len())).then_with(|| a.path.cmp(&b.path)));
+        out.sort_by(|a, b| {
+            b.score
+                .cmp(&a.score)
+                .then_with(|| a.label.len().cmp(&b.label.len()))
+                .then_with(|| a.path.cmp(&b.path))
+        });
         out.truncate(limit);
         out
     }
@@ -443,7 +587,13 @@ impl Workspace {
         self.index
             .outgoing(path)
             .into_iter()
-            .map(|(l, r)| OutLink { target: l.target, subpath: l.subpath, resolved: r, line: l.line, embed: l.embed })
+            .map(|(l, r)| OutLink {
+                target: l.target,
+                subpath: l.subpath,
+                resolved: r,
+                line: l.line,
+                embed: l.embed,
+            })
             .collect()
     }
 
@@ -453,7 +603,15 @@ impl Workspace {
 
     /// Headings of the given text (the editor's current content).
     pub fn outline(text: &str) -> Vec<HeadingItem> {
-        parse::parse(text).headings.into_iter().map(|h| HeadingItem { level: h.level, text: h.text, line: h.line }).collect()
+        parse::parse(text)
+            .headings
+            .into_iter()
+            .map(|h| HeadingItem {
+                level: h.level,
+                text: h.text,
+                line: h.line,
+            })
+            .collect()
     }
 
     pub fn tags(&self) -> Vec<TagCount> {
@@ -461,7 +619,11 @@ impl Workspace {
     }
 
     pub fn properties(&self) -> Vec<PropertyInfo> {
-        self.index.property_names().into_iter().map(|(name, count, kind)| PropertyInfo { name, count, kind }).collect()
+        self.index
+            .property_names()
+            .into_iter()
+            .map(|(name, count, kind)| PropertyInfo { name, count, kind })
+            .collect()
     }
 
     pub fn meta(text: &str) -> NoteMeta {
@@ -470,25 +632,59 @@ impl Workspace {
             Some(f) => (f.props.clone(), f.error.clone()),
             None => (Vec::new(), None),
         };
-        let aliases = props.iter().find(|(k, _)| k.eq_ignore_ascii_case("aliases") || k.eq_ignore_ascii_case("alias")).map(|(_, v)| tessella_core::props::as_alias_list(v)).unwrap_or_default();
+        let aliases = props
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("aliases") || k.eq_ignore_ascii_case("alias"))
+            .map(|(_, v)| tessella_core::props::as_alias_list(v))
+            .unwrap_or_default();
         let mut tags: Vec<String> = doc.tags.iter().map(|t| t.name.clone()).collect();
         tags.sort();
         tags.dedup();
-        NoteMeta { props: props.into_iter().map(|(k, v)| { let kind = v.kind(); (k, v, kind) }).collect(), tags, aliases, frontmatter_error: err, words: doc.word_count }
+        NoteMeta {
+            props: props
+                .into_iter()
+                .map(|(k, v)| {
+                    let kind = v.kind();
+                    (k, v, kind)
+                })
+                .collect(),
+            tags,
+            aliases,
+            frontmatter_error: err,
+            words: doc.word_count,
+        }
     }
 
     pub fn render(&self, path: &str, text: &str) -> String {
-        let res = IndexResolver { idx: &self.index, asset_base: &self.asset_base };
-        let opts = RenderOptions { frame_prefixes: vec![self.asset_base.clone()], ..Default::default() };
+        let res = IndexResolver {
+            idx: &self.index,
+            asset_base: &self.asset_base,
+        };
+        let opts = RenderOptions {
+            frame_prefixes: vec![self.asset_base.clone()],
+            ..Default::default()
+        };
         render::render(text, path, &res, &opts)
     }
 
     pub fn resolve(&self, target: &str, from: &str, markdown: bool) -> Option<String> {
-        self.index.resolve(target, from, if markdown { LinkKind::Markdown } else { LinkKind::Wiki })
+        self.index.resolve(
+            target,
+            from,
+            if markdown {
+                LinkKind::Markdown
+            } else {
+                LinkKind::Wiki
+            },
+        )
     }
 
     pub fn file_url(&self, path: &str) -> String {
-        IndexResolver { idx: &self.index, asset_base: &self.asset_base }.file_url(path)
+        IndexResolver {
+            idx: &self.index,
+            asset_base: &self.asset_base,
+        }
+        .file_url(path)
     }
 
     pub fn versions(&self, path: &str) -> Vec<Version> {
@@ -496,7 +692,12 @@ impl Workspace {
     }
 
     fn version(&self, path: &str, hash: &str) -> Result<Version> {
-        self.history.versions(path).into_iter().find(|v| v.hash == hash).cloned().ok_or_else(|| Error::NotFound(format!("version {hash}")))
+        self.history
+            .versions(path)
+            .into_iter()
+            .find(|v| v.hash == hash)
+            .cloned()
+            .ok_or_else(|| Error::NotFound(format!("version {hash}")))
     }
 
     pub fn version_text(&self, path: &str, hash: &str) -> Result<String> {
@@ -546,7 +747,12 @@ fn conflict_stamp(ms: u64) -> String {
     let days = secs / 86400;
     let (y, m, d) = civil_from_days(days as i64);
     let rem = secs % 86400;
-    format!("{y:04}-{m:02}-{d:02} {:02}{:02}{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}{:02}{:02}",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
 }
 
 /// Days since 1970-01-01 to (year, month, day), proleptic Gregorian calendar.
@@ -576,8 +782,17 @@ mod tests {
             fs::create_dir_all(f.parent().unwrap()).unwrap();
             fs::write(f, c).unwrap();
         }
-        let (w, info) = Workspace::open(d.path(), Some(state.path().join("c.bin")), Some(state.path().join("h")), "asset://localhost/").unwrap();
-        assert_eq!(info.notes, files.iter().filter(|(p, _)| p.ends_with(".md")).count());
+        let (w, info) = Workspace::open(
+            d.path(),
+            Some(state.path().join("c.bin")),
+            Some(state.path().join("h")),
+            "asset://localhost/",
+        )
+        .unwrap();
+        assert_eq!(
+            info.notes,
+            files.iter().filter(|(p, _)| p.ends_with(".md")).count()
+        );
         (d, state, w)
     }
 
@@ -585,23 +800,54 @@ mod tests {
     fn save_merges_or_keeps_both() {
         let (d, _s, mut w) = ws(&[("n.md", "a\nb\nc\nd\ne\n")]);
         let base = "a\nb\nc\nd\ne\n";
-        assert_eq!(w.save("n.md", "A\nb\nc\nd\ne\n", Some(base)).unwrap(), SaveOutcome::Saved);
+        assert_eq!(
+            w.save("n.md", "A\nb\nc\nd\ne\n", Some(base)).unwrap(),
+            SaveOutcome::Saved
+        );
         // External edit on another line: merged.
         fs::write(d.path().join("n.md"), "A\nb\nc\nd\nE\n").unwrap();
-        let out = w.save("n.md", "A\nB\nc\nd\ne\n", Some("A\nb\nc\nd\ne\n")).unwrap();
-        assert_eq!(out, SaveOutcome::Merged { text: "A\nB\nc\nd\nE\n".into() });
-        assert_eq!(fs::read_to_string(d.path().join("n.md")).unwrap(), "A\nB\nc\nd\nE\n");
+        let out = w
+            .save("n.md", "A\nB\nc\nd\ne\n", Some("A\nb\nc\nd\ne\n"))
+            .unwrap();
+        assert_eq!(
+            out,
+            SaveOutcome::Merged {
+                text: "A\nB\nc\nd\nE\n".into()
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(d.path().join("n.md")).unwrap(),
+            "A\nB\nc\nd\nE\n"
+        );
         // Overlapping edit: ours written, theirs kept as a copy.
         fs::write(d.path().join("n.md"), "theirs\n").unwrap();
         let out = w.save("n.md", "ours\n", Some("A\nB\nc\nd\nE\n")).unwrap();
-        let SaveOutcome::ConflictCopy { copy } = out else { panic!("{out:?}") };
+        let SaveOutcome::ConflictCopy { copy } = out else {
+            panic!("{out:?}")
+        };
         assert_eq!(fs::read_to_string(d.path().join("n.md")).unwrap(), "ours\n");
-        assert_eq!(fs::read_to_string(d.path().join(&copy)).unwrap(), "theirs\n");
-        assert!(copy.starts_with("n (conflict ") && copy.ends_with(").md"), "{copy}");
-        assert_eq!(w.save("n.md", "ours\n", None).unwrap(), SaveOutcome::Unchanged);
+        assert_eq!(
+            fs::read_to_string(d.path().join(&copy)).unwrap(),
+            "theirs\n"
+        );
+        assert!(
+            copy.starts_with("n (conflict ") && copy.ends_with(").md"),
+            "{copy}"
+        );
+        assert_eq!(
+            w.save("n.md", "ours\n", None).unwrap(),
+            SaveOutcome::Unchanged
+        );
         // Every version is in history.
-        let texts: Vec<String> = w.versions("n.md").iter().map(|v| w.version_text("n.md", &v.hash).unwrap()).collect();
-        assert!(texts.contains(&"theirs\n".to_string()) && texts.contains(&"A\nb\nc\nd\nE\n".to_string()));
+        let texts: Vec<String> = w
+            .versions("n.md")
+            .iter()
+            .map(|v| w.version_text("n.md", &v.hash).unwrap())
+            .collect();
+        assert!(
+            texts.contains(&"theirs\n".to_string())
+                && texts.contains(&"A\nb\nc\nd\nE\n".to_string())
+        );
     }
 
     #[test]
@@ -615,36 +861,64 @@ mod tests {
 
     #[test]
     fn rename_flow_and_switcher() {
-        let (d, _s, mut w) = ws(&[("Meeting Notes.md", "---\naliases: [MN, Réunion]\n---\nhi"), ("b.md", "[[Meeting Notes]]"), ("img.png", "x")]);
+        let (d, _s, mut w) = ws(&[
+            ("Meeting Notes.md", "---\naliases: [MN, Réunion]\n---\nhi"),
+            ("b.md", "[[Meeting Notes]]"),
+            ("img.png", "x"),
+        ]);
         let items = w.switcher("reun", 10);
         assert_eq!(items[0].label, "Réunion");
         assert!(items[0].is_alias);
         assert_eq!(w.switcher("mtng", 10)[0].path, "Meeting Notes.md");
         assert_eq!(w.switcher("", 10).len(), 3);
-        let plan = w.plan_rename("Meeting Notes.md", "Archive/Meetings.md").unwrap();
+        let plan = w
+            .plan_rename("Meeting Notes.md", "Archive/Meetings.md")
+            .unwrap();
         assert_eq!(plan.links_updated, 1);
         let changed = w.apply_plan(plan.id).unwrap();
         assert!(changed.contains(&"b.md".to_string()));
-        assert_eq!(fs::read_to_string(d.path().join("b.md")).unwrap(), "[[Meetings]]");
+        assert_eq!(
+            fs::read_to_string(d.path().join("b.md")).unwrap(),
+            "[[Meetings]]"
+        );
         assert!(w.apply_plan(plan.id).is_err(), "a plan runs once");
         assert_eq!(w.backlinks("Archive/Meetings.md").len(), 1);
     }
 
     #[test]
     fn render_search_meta_props_delete() {
-        let (d, _s, mut w) = ws(&[("a.md", "---\nstatus: draft\ntags: [x]\n---\n# H\n![[pic.png]] [[b]] #y"), ("b.md", "b"), ("pic.png", "p"), ("f/c.md", "c")]);
+        let (d, _s, mut w) = ws(&[
+            (
+                "a.md",
+                "---\nstatus: draft\ntags: [x]\n---\n# H\n![[pic.png]] [[b]] #y",
+            ),
+            ("b.md", "b"),
+            ("pic.png", "p"),
+            ("f/c.md", "c"),
+        ]);
         let html = w.render("a.md", &w.read("a.md").unwrap().text);
-        assert!(html.contains("asset://localhost/") && html.contains("pic.png"), "{html}");
+        assert!(
+            html.contains("asset://localhost/") && html.contains("pic.png"),
+            "{html}"
+        );
         assert!(html.contains("tessella://open?file=b.md"));
         assert_eq!(w.search("tag:#y", Sort::NameAsc, 10).unwrap().total, 1);
-        assert!(w.search("tag:", Sort::NameAsc, 10).is_err() || w.search("tag:", Sort::NameAsc, 10).is_ok());
+        assert!(
+            w.search("tag:", Sort::NameAsc, 10).is_err()
+                || w.search("tag:", Sort::NameAsc, 10).is_ok()
+        );
         let m = Workspace::meta(&w.read("a.md").unwrap().text);
         assert_eq!(m.tags, vec!["x", "y"]);
         assert_eq!(m.props[0].0, "status");
-        w.set_property("a.md", "status", Some(PropValue::Text("done".into()))).unwrap();
-        assert!(fs::read_to_string(d.path().join("a.md")).unwrap().starts_with("---\nstatus: done\n"));
+        w.set_property("a.md", "status", Some(PropValue::Text("done".into())))
+            .unwrap();
+        assert!(fs::read_to_string(d.path().join("a.md"))
+            .unwrap()
+            .starts_with("---\nstatus: done\n"));
         w.rename_property_key("a.md", "status", "state").unwrap();
-        assert!(fs::read_to_string(d.path().join("a.md")).unwrap().starts_with("---\nstate: done\n"));
+        assert!(fs::read_to_string(d.path().join("a.md"))
+            .unwrap()
+            .starts_with("---\nstate: done\n"));
         assert_eq!(Workspace::outline("# A\n## B").len(), 2);
         assert_eq!(w.unique_path("f", "c", ".md"), "f/c 2.md");
         w.create_note("f/new.md", "n").unwrap();
@@ -667,7 +941,11 @@ mod tests {
     fn restore_and_stamp() {
         let (d, _s, mut w) = ws(&[("n.md", "v1")]);
         w.save("n.md", "v2", Some("v1")).unwrap();
-        let v1 = w.versions("n.md").into_iter().find(|v| w.version_text("n.md", &v.hash).unwrap() == "v1").unwrap();
+        let v1 = w
+            .versions("n.md")
+            .into_iter()
+            .find(|v| w.version_text("n.md", &v.hash).unwrap() == "v1")
+            .unwrap();
         w.restore("n.md", &v1.hash).unwrap();
         assert_eq!(fs::read_to_string(d.path().join("n.md")).unwrap(), "v1");
         assert_eq!(conflict_stamp(0), "1970-01-01 000000");

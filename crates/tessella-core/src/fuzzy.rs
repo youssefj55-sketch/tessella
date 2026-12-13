@@ -30,7 +30,11 @@ pub struct FuzzyMatch {
 fn is_boundary(prev: Option<char>, c: char) -> bool {
     match prev {
         None => true,
-        Some(p) => matches!(p, '/' | ' ' | '-' | '_' | '.' | '(' | '[') || (p.is_lowercase() && c.is_uppercase()) || (!p.is_ascii_digit() && c.is_ascii_digit()),
+        Some(p) => {
+            matches!(p, '/' | ' ' | '-' | '_' | '.' | '(' | '[')
+                || (p.is_lowercase() && c.is_uppercase())
+                || (!p.is_ascii_digit() && c.is_ascii_digit())
+        }
     }
 }
 
@@ -38,9 +42,16 @@ fn is_boundary(prev: Option<char>, c: char) -> bool {
 /// the file name begins (matches after it score higher). Spaces in the query
 /// separate words that may match anywhere, in order.
 pub fn score(query: &str, candidate: &str, name_start: usize) -> Option<FuzzyMatch> {
-    let q: Vec<char> = query.chars().filter(|c| !c.is_whitespace()).map(fold_char).collect();
+    let q: Vec<char> = query
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .map(fold_char)
+        .collect();
     if q.is_empty() {
-        return Some(FuzzyMatch { score: 0, positions: Vec::new() });
+        return Some(FuzzyMatch {
+            score: 0,
+            positions: Vec::new(),
+        });
     }
     let chars: Vec<char> = candidate.chars().collect();
     let folded: Vec<char> = chars.iter().map(|&c| fold_char(c)).collect();
@@ -102,7 +113,11 @@ pub fn score(query: &str, candidate: &str, name_start: usize) -> Option<FuzzyMat
             if folded[i] != q[j] {
                 continue;
             }
-            let consecutive = if prev > NEG { prev + 100 + 40 + bonus(i) } else { NEG };
+            let consecutive = if prev > NEG {
+                prev + 100 + 40 + bonus(i)
+            } else {
+                NEG
+            };
             let gapped = if run > NEG { run + 100 + bonus(i) } else { NEG };
             if consecutive >= gapped && consecutive > NEG {
                 best[j][i] = consecutive;
@@ -113,7 +128,10 @@ pub fn score(query: &str, candidate: &str, name_start: usize) -> Option<FuzzyMat
             }
         }
     }
-    let (end, &top) = best[m - 1].iter().enumerate().max_by_key(|(i, s)| (**s, std::cmp::Reverse(*i)))?;
+    let (end, &top) = best[m - 1]
+        .iter()
+        .enumerate()
+        .max_by_key(|(i, s)| (**s, std::cmp::Reverse(*i)))?;
     if top <= NEG {
         return None;
     }
@@ -152,7 +170,10 @@ mod tests {
         assert!(s("cba", "abc").is_none());
         let m = score("pln", "Projets/Plan.md", 8).unwrap();
         assert_eq!(m.positions, vec![8, 9, 11]);
-        assert_eq!(score("ete", "Notes Été.md", 0).unwrap().positions, vec![6, 7, 8]);
+        assert_eq!(
+            score("ete", "Notes Été.md", 0).unwrap().positions,
+            vec![6, 7, 8]
+        );
         assert_eq!(score("", "x", 0).unwrap().score, 0);
         assert_eq!(score("a b", "a/b.md", 2).unwrap().positions, vec![0, 2]);
     }

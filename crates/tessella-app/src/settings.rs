@@ -59,7 +59,10 @@ impl Settings {
 
     /// Read settings; a missing or unreadable file gives the defaults.
     pub fn load(file: &Path) -> Settings {
-        std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        std::fs::read(file)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
     }
 
     pub fn save(&self, file: &Path) -> Result<(), Error> {
@@ -78,7 +81,9 @@ impl Settings {
         if !["system", "light", "dark"].contains(&self.theme.as_str()) {
             self.theme = "system".into();
         }
-        let hex = self.accent.len() == 7 && self.accent.starts_with('#') && self.accent[1..].chars().all(|c| c.is_ascii_hexdigit());
+        let hex = self.accent.len() == 7
+            && self.accent.starts_with('#')
+            && self.accent[1..].chars().all(|c| c.is_ascii_hexdigit());
         if !hex {
             self.accent.clear();
         }
@@ -90,7 +95,13 @@ impl Settings {
 
     pub fn remember_vault(&mut self, path: &str, now: u64) {
         self.recent_vaults.retain(|v| v.path != path);
-        self.recent_vaults.insert(0, RecentVault { path: path.to_string(), opened_at: now });
+        self.recent_vaults.insert(
+            0,
+            RecentVault {
+                path: path.to_string(),
+                opened_at: now,
+            },
+        );
         self.recent_vaults.truncate(20);
     }
 }
@@ -104,16 +115,38 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let f = d.path().join("cfg/settings.json");
         assert_eq!(Settings::load(&f), Settings::default());
-        let mut s = Settings { language: "fr".into(), accent: "#12abef".into(), ..Default::default() };
+        let mut s = Settings {
+            language: "fr".into(),
+            accent: "#12abef".into(),
+            ..Default::default()
+        };
         s.remember_vault("/a", 1);
         s.remember_vault("/b", 2);
         s.remember_vault("/a", 3);
-        assert_eq!(s.recent_vaults.iter().map(|v| v.path.as_str()).collect::<Vec<_>>(), vec!["/a", "/b"]);
+        assert_eq!(
+            s.recent_vaults
+                .iter()
+                .map(|v| v.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["/a", "/b"]
+        );
         s.save(&f).unwrap();
         assert_eq!(Settings::load(&f), s);
-        std::fs::write(&f, r#"{"theme":"neon","fontSize":200,"accent":"red","unknown":1}"#).unwrap();
+        std::fs::write(
+            &f,
+            r#"{"theme":"neon","fontSize":200,"accent":"red","unknown":1}"#,
+        )
+        .unwrap();
         let l = Settings::load(&f).sanitized();
-        assert_eq!((l.theme.as_str(), l.font_size, l.accent.as_str(), l.language.as_str()), ("system", 32, "", "auto"));
+        assert_eq!(
+            (
+                l.theme.as_str(),
+                l.font_size,
+                l.accent.as_str(),
+                l.language.as_str()
+            ),
+            ("system", 32, "", "auto")
+        );
         std::fs::write(&f, "not json").unwrap();
         assert_eq!(Settings::load(&f), Settings::default());
     }
