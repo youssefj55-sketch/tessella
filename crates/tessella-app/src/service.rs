@@ -303,7 +303,10 @@ impl Workspace {
     }
 
     /// A free path like `dir/Untitled.md`, `dir/Untitled 2.md`…
+    /// A free path `dir/stem.ext`, adding " 2", " 3"… to the stem when taken.
+    /// `ext` may be given with or without its leading dot.
     pub fn unique_path(&self, dir: &str, stem: &str, ext: &str) -> String {
+        let ext = if ext.is_empty() || ext.starts_with('.') { ext.to_string() } else { format!(".{ext}") };
         let join = |name: &str| if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") };
         let mut p = join(&format!("{stem}{ext}"));
         let mut n = 2;
@@ -480,8 +483,8 @@ impl Workspace {
         render::render(text, path, &res, &opts)
     }
 
-    pub fn resolve(&self, target: &str, from: &str) -> Option<String> {
-        self.index.resolve(target, from, LinkKind::Wiki)
+    pub fn resolve(&self, target: &str, from: &str, markdown: bool) -> Option<String> {
+        self.index.resolve(target, from, if markdown { LinkKind::Markdown } else { LinkKind::Wiki })
     }
 
     pub fn file_url(&self, path: &str) -> String {
@@ -599,6 +602,15 @@ mod tests {
         // Every version is in history.
         let texts: Vec<String> = w.versions("n.md").iter().map(|v| w.version_text("n.md", &v.hash).unwrap()).collect();
         assert!(texts.contains(&"theirs\n".to_string()) && texts.contains(&"A\nb\nc\nd\nE\n".to_string()));
+    }
+
+    #[test]
+    fn unique_path_adds_a_number_and_the_dot() {
+        let (_d, _s, w) = ws(&[("Untitled.md", ""), ("Untitled 2.md", ""), ("Sub/a.md", "")]);
+        assert_eq!(w.unique_path("", "Untitled", "md"), "Untitled 3.md");
+        assert_eq!(w.unique_path("", "Untitled", ".md"), "Untitled 3.md");
+        assert_eq!(w.unique_path("Sub", "Untitled", "md"), "Sub/Untitled.md");
+        assert_eq!(w.unique_path("Sub", "a", ""), "Sub/a");
     }
 
     #[test]

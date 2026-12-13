@@ -296,8 +296,8 @@ fn render(state: State<AppState>, path: String, text: String) -> Res<String> {
 }
 
 #[tauri::command]
-fn resolve(state: State<AppState>, target: String, from: String) -> Res<Option<String>> {
-    with_ws(&state, |w| Ok(w.resolve(&target, &from)))
+fn resolve(state: State<AppState>, target: String, from: String, markdown: Option<bool>) -> Res<Option<String>> {
+    with_ws(&state, |w| Ok(w.resolve(&target, &from, markdown.unwrap_or(false))))
 }
 
 #[tauri::command]
@@ -344,6 +344,8 @@ pub fn run() {
     let cwd = std::env::current_dir().unwrap_or_default();
     let state = AppState { settings: Mutex::new(settings), pending_open: Mutex::new(file_arg(&args, &cwd)), ..Default::default() };
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             vault_open, vault_close, vault_save_cache, take_pending_open, settings_get, settings_set, list, read, save, unique_path,
