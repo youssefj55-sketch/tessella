@@ -1,6 +1,7 @@
 //! Tessella core engine.
 #![forbid(unsafe_code)]
 
+pub mod bases;
 pub mod bitset;
 pub mod cache;
 pub mod codec;
@@ -25,6 +26,7 @@ pub mod template;
 pub mod textindex;
 pub mod tql;
 pub mod vault;
+pub mod views;
 pub mod watch;
 
 pub use error::Error;

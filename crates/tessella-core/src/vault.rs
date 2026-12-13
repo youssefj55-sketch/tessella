@@ -34,7 +34,7 @@ impl FileKind {
         match ext.as_str() {
             "md" | "markdown" => FileKind::Note,
             "canvas" => FileKind::Canvas,
-            "base" => FileKind::Base,
+            "base" | "tql" => FileKind::Base,
             "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "bmp" | "avif" => FileKind::Image,
             "pdf" => FileKind::Pdf,
             "mp3" | "wav" | "ogg" | "m4a" | "flac" | "webm" | "3gp" => FileKind::Audio,

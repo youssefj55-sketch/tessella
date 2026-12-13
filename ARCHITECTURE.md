@@ -17,6 +17,8 @@
 │   ├─ index    : backlinks, tags, propriétés, tâches, index plein texte, cache persistant     │
 │   ├─ query    : langage de recherche (opérateurs type Obsidian)                              │
 │   ├─ tql      : requêtes TABLE / LIST / TASK sur l'index (blocs de requête, ADR 0012)        │
+│   ├─ views    : options des vues (tableau, cartes, kanban, calendrier) (ADR 0014)            │
+│   ├─ bases    : lecture des `.base` traduits en TQL, sans réécriture (ADR 0014)              │
 │   ├─ periodic : notes du jour/semaine/mois/trimestre/année, formats de date FR/EN (ADR 0013) │
 │   ├─ template : modèles à variables, invites et curseur, sans code exécuté (ADR 0013)        │
 │   ├─ history  : historique des versions (blobs zstd dédupliqués)                             │

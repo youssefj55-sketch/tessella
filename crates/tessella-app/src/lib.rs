@@ -421,6 +421,18 @@ fn tql(
     with_ws(&state, |w| w.tql(&query, &origin, utc_offset_min))
 }
 
+/// The views of a `.tql` or `.base` file, from its text (unsaved edits included).
+#[tauri::command]
+fn views_of(path: String, text: String) -> Vec<tessella_core::views::View> {
+    let name = path.rsplit('/').next().unwrap_or(&path);
+    let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+    if path.to_lowercase().ends_with(".base") {
+        tessella_core::bases::read_base(&text, stem)
+    } else {
+        tessella_core::views::parse_views(&text, stem)
+    }
+}
+
 #[tauri::command]
 fn vault_settings_get(state: State<AppState>) -> Res<VaultSettings> {
     with_ws(&state, |w| Ok(w.vault_settings.clone()))
@@ -749,6 +761,7 @@ pub fn run() {
             plan_rename_property,
             apply_plan,
             set_property,
+            views_of,
             rename_property_key,
             search,
             switcher,

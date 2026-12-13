@@ -1,7 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
-import { api, type FileInfo, type Listing, type OpenInfo, type Period, type PlanView, type SaveOutcome, type Settings, type VaultSettings } from "./api";
+import { api, type FileInfo, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Settings, type VaultSettings } from "./api";
 import * as commands from "./commands";
 import { rank } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
@@ -15,6 +15,8 @@ import { GitPanel, reportSync } from "./ui/git";
 import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel } from "./ui/panels";
 import { settingsDialog } from "./ui/settings";
 import { askPrompts, CalendarPanel, clock, isoDate } from "./ui/periodic";
+import { localDate, wantsDoneDate } from "./ui/tql";
+import { ViewFile, type ViewFileHost } from "./ui/views";
 
 export interface Platform {
   pickFolder(title: string): Promise<string | null>;
@@ -46,7 +48,7 @@ class FileView {
   }
 }
 
-type View = NoteView | FileView;
+type View = NoteView | FileView | ViewFile;
 
 interface Tab {
   id: number;
@@ -239,6 +241,57 @@ export class App implements NoteHost, PanelHost {
     this.refreshAllQueries();
   }
 
+  async setPropertyIn(path: string, key: string, value: PropValue | null): Promise<void> {
+    for (const tab of this.tabs) if (tab.view instanceof NoteView && tab.view.path === path) await tab.view.save();
+    await api.setProperty(path, key, value);
+    await this.onExternalChange([path]);
+    this.refreshAllQueries();
+  }
+
+  async imageFor(target: string, from: string): Promise<string | null> {
+    const clean = target.replace(/^!?\[\[/, "").replace(/\]\]$/, "").split("|")[0]!.trim();
+    if (!clean || /^[a-z][a-z0-9+.-]*:/i.test(clean)) return null;
+    const p = (await api.resolve(clean, from)) ?? (await api.resolve(clean, from, true));
+    const file = p ? this.listing.files.find((f) => f.path === p) : undefined;
+    return p && file?.kind === "image" ? api.fileUrl(p) : null;
+  }
+
+  weekStartsSunday(): boolean {
+    return this.vaultSet?.periodic.weekStart === "sunday";
+  }
+
+  private viewFileHost(): ViewFileHost {
+    return {
+      origin: () => "",
+      openPath: (p, line, newTab) => this.openPath(p, line, newTab),
+      toggleTask: async (row) => this.toggleTaskIn(row.path, row.line, row.text, wantsDoneDate(row.text) ? localDate() : null),
+      setProperty: (p, k, v) => this.setPropertyIn(p, k, v),
+      imageUrl: (target, from) => this.imageFor(target, from),
+      weekStartsSunday: () => this.weekStartsSunday(),
+      saveText: async (p, text, base) => {
+        const out = await api.save(p, text, base);
+        if (out.status === "conflict-copy") notice(t("view.changedOnDisk", { copy: out.copy }), "error", 8000);
+      },
+      createTql: async (from, text) => {
+        const dir = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
+        const stem = basename(from).replace(/\.base$/i, "");
+        const p = await api.uniquePath(dir, stem, "tql");
+        await api.createNote(p, text);
+        await this.reloadListing();
+        await this.open(p, { newTab: true });
+      },
+    };
+  }
+
+  /** Creates a `.tql` view file with a first query and opens it. */
+  private async newView(): Promise<void> {
+    const dir = this.current()?.path.includes("/") ? this.current()!.path.slice(0, this.current()!.path.lastIndexOf("/")) : "";
+    const p = await api.uniquePath(dir, t("view.newName"), "tql");
+    await api.createNote(p, t("view.starter"));
+    await this.reloadListing();
+    await this.open(p);
+  }
+
   private queryTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Re-runs the query blocks of every open note, soon. */
@@ -246,7 +299,10 @@ export class App implements NoteHost, PanelHost {
     if (this.queryTimer) clearTimeout(this.queryTimer);
     this.queryTimer = setTimeout(() => {
       this.queryTimer = null;
-      for (const tab of this.tabs) if (tab.view instanceof NoteView) tab.view.refreshQueries();
+      for (const tab of this.tabs) {
+        if (tab.view instanceof NoteView) tab.view.refreshQueries();
+        else if (tab.view instanceof ViewFile && tab.view === this.activeTab?.view) void tab.view.refresh();
+      }
     }, delay);
   }
 
@@ -419,6 +475,7 @@ export class App implements NoteHost, PanelHost {
     if (!this.info) return;
     const changed = new Set(paths);
     for (const tab of this.tabs) {
+      if (tab.view instanceof ViewFile && changed.has(tab.view.path)) await tab.view.reload().catch(() => undefined);
       if (tab.view instanceof NoteView && changed.has(tab.view.path)) {
         try {
           await tab.view.reload();
@@ -630,7 +687,9 @@ export class App implements NoteHost, PanelHost {
       notice(t("link.missing", { target: path }), "error");
       return;
     }
-    if (file && file.kind !== "note") {
+    if (file?.kind === "base") {
+      view = new ViewFile(path, (await api.read(path)).text, this.viewFileHost());
+    } else if (file && file.kind !== "note") {
       view = new FileView(path, file, await api.fileUrl(path));
     } else {
       if (!file) {
@@ -1228,6 +1287,7 @@ export class App implements NoteHost, PanelHost {
         when: () => vault() && !!this.vaultSet?.periodic[p].enabled,
         run: () => this.openPeriodic(p, isoDate(new Date())),
       })),
+      { id: "view:new", name: () => t("cmd.view-new"), when: vault, run: () => this.newView() },
       { id: "view:calendar", name: () => t("cmd.view-calendar"), when: vault, run: () => this.showRight("calendar") },
       { id: "template:insert", name: () => t("cmd.template-insert"), keys: ["Alt+T"], when: note, run: () => this.insertTemplate() },
       { id: "template:new-note", name: () => t("cmd.template-new-note"), keys: ["Alt+N"], when: vault, run: () => this.newFromTemplate() },

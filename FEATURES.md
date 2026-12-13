@@ -57,7 +57,7 @@ pas ici : ce fichier décrit la cible.
 | F31 | Vue des tags (avec compteurs) | parité | |
 | F32 | Propriétés (frontmatter YAML) typées : texte, liste, nombre, case à cocher, date, date-heure | parité | Les valeurs inconnues sont préservées telles quelles ; l'éditeur de propriétés ne réécrit que la clé modifiée (le reste du frontmatter garde sa mise en forme octet par octet). |
 | F33 | Vue des propriétés du vault | parité | |
-| F34 | Bases : vues tableau/cartes filtrées et triées sur les propriétés, éditables | meilleur | Moteur de requête unique (TQL) partagé avec la recherche, les blocs de requête et le graphe ; vues tableau, cartes, liste, kanban et calendrier natives. Fichiers `.base` d'Obsidian : lecture des filtres simples (voir §12). |
+| F34 | Bases : vues tableau/cartes filtrées et triées sur les propriétés, éditables | meilleur | **Fait** (docs/VIEWS.md). Moteur de requête unique (TQL) partagé avec la recherche, les blocs de requête et le graphe ; vues tableau, cartes, liste, kanban et calendrier natives. Fichiers `.base` d'Obsidian : lecture des filtres simples (voir §12). |
 
 ## 5. Éditeur
 
@@ -156,5 +156,5 @@ pas ici : ce fichier décrit la cible.
 | Frontmatter YAML | oui | oui, édition clé par clé sans reformater le reste |
 | Wikilinks, embeds, blocs `^id`, callouts, `==surlignage==`, `%%commentaires%%` | oui | oui |
 | JSON Canvas 1.0 (`.canvas`) | oui | oui, clés inconnues préservées |
-| `.base` (Bases) | filtres et vues simples | non (Tessella enregistre ses vues en `.tql`) |
-| Dossier `.obsidian/` | lecture seule de quelques réglages | jamais |
+| `.base` (Bases) | filtres, formules traduisibles, colonnes, groupes, tris ; vues tableau, cartes, liste | non (Tessella enregistre ses vues en `.tql`) |
+| Dossier `.obsidian/` | non (sert seulement à reconnaître la racine du vault, ADR 0013) | jamais |

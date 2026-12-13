@@ -6,6 +6,7 @@
 import { api, type SearchResult, type TqlResult, type TqlRow, type TqlValue } from "../api";
 import { t } from "../i18n";
 import { basename, h, highlightedBytes } from "./dom";
+import { runView, type ViewHost } from "./views";
 
 export interface QueryHost {
   /** The note holding the block. */
@@ -54,7 +55,7 @@ export function valueNode(v: TqlValue, host: QueryHost): Node {
   }
 }
 
-function valueText(v: TqlValue | null): string {
+export function valueText(v: TqlValue | null): string {
   if (!v) return "";
   switch (v.t) {
     case "Null":
@@ -159,12 +160,20 @@ export function renderSearch(res: SearchResult, host: QueryHost): HTMLElement {
 }
 
 /** Runs a block and draws its result into `el`, replacing what was there. */
-export async function renderQueryBlock(el: HTMLElement, lang: string, src: string, host: QueryHost): Promise<void> {
+export async function renderQueryBlock(el: HTMLElement, lang: string, src: string, host: ViewHost): Promise<void> {
   el.setAttribute("aria-busy", "true");
   let content: HTMLElement;
   try {
     if (lang === "query") content = renderSearch(await api.search(src.trim(), "name-asc", 50), host);
-    else content = renderTql(await api.tql(src, host.origin()), host);
+    else {
+      // `// view: …` options turn the block into a table, cards, kanban or calendar view.
+      const view = lang === "tql" && /^\s*\/\//.test(src) ? (await api.viewsOf("bloc.tql", src))[0] : undefined;
+      if (view?.kind || view?.error) {
+        await runView(el, view, host);
+        return;
+      }
+      content = renderTql(await api.tql(src, host.origin()), host);
+    }
   } catch (e) {
     content = h("div", { class: "tql-error", role: "alert" }, h("strong", {}, t("tql.error")), " ", e instanceof Error ? e.message : String(e));
   }

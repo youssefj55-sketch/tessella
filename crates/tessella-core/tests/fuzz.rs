@@ -266,6 +266,38 @@ proptest! {
         prop_assert!(cursor <= out.encode_utf16().count());
         prop_assert!(out.len() >= note.len().min(1) || note.is_empty());
     }
+
+    /// Any `.base` text, valid YAML or not, reads without panicking, and
+    /// every view it gives either carries an error or a query that parses.
+    #[test]
+    fn bases_never_panic(
+        src in "(filters:\n|  and:\n|  or:\n|  not:\n|    - |views:\n|  - type: (table|cards|list|map)\n|    name: [a-z]+\n|    order:\n|    groupBy:\n|      property: [a-z.]+\n|formulas:\n|  [a-z]+: |properties:\n|file\\.(name|tags|inFolder|hasTag|links|mtime)|note\\.|formula\\.|[()\\[\\]\"'.,!<>=&|+*/%-]|today\\(\\)|date\\(|[0-9]+|[a-z]+|\n|\\PC){0,50}",
+    ) {
+        for v in tessella_core::bases::read_base(&src, "B") {
+            if v.error.is_none() {
+                prop_assert!(tessella_core::tql::parse_tql(&v.query).is_ok(), "{}", v.query);
+            }
+        }
+    }
+
+    /// Filter and formula expressions made of Bases tokens, inside a valid
+    /// file, translate to a query that parses or to a reported error.
+    #[test]
+    fn bases_expressions_translate_or_report(
+        expr in "(file\\.(name|basename|path|folder|ext|size|mtime|tags|links)|file\\.(hasTag|inFolder|hasLink|hasProperty)\\(\"[a-z]+\"\\)|note\\.[a-z]+|formula\\.f|[a-z]+|\"[a-z0-9 ]*\"|[0-9]+|today\\(\\)|now\\(\\)|date\\(|if\\(|\\.(contains|startsWith|isEmpty)\\(|[(),\\[\\]]| (==|!=|<=|>=|<|>|&&|\\|\\||\\+|-|\\*|/) |!){1,14}",
+        formula in "(note\\.[a-z]+|[0-9]+|\"[a-z]*\"|formula\\.f| \\+ | \\* |[()]){1,6}",
+    ) {
+        let src = format!(
+            "formulas:\n  f: '{}'\nfilters:\n  and:\n    - '{}'\nviews:\n  - type: table\n    name: T\n    order:\n      - file.name\n      - formula.f\n",
+            formula.replace('\'', "''"),
+            expr.replace('\'', "''"),
+        );
+        let views = tessella_core::bases::read_base(&src, "B");
+        prop_assert_eq!(views.len(), 1);
+        if views[0].error.is_none() {
+            prop_assert!(tessella_core::tql::parse_tql(&views[0].query).is_ok(), "{} => {}", expr, views[0].query);
+        }
+    }
 }
 
 /// Notes whose links point at each other in every supported style.

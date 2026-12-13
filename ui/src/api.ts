@@ -38,7 +38,9 @@ export type TqlValue =
   | { t: "Link"; v: [string, string] };
 export interface TqlRow { path: string; line: number | null; status: string | null; text: string | null; cells: TqlValue[] }
 export interface TqlGroup { key: TqlValue | null; rows: TqlRow[] }
-export interface TqlResult { kind: "table" | "list" | "task"; headers: string[]; id_column: boolean; groups: TqlGroup[]; total: number; truncated: boolean }
+export interface TqlResult { kind: "table" | "list" | "task"; headers: string[]; id_column: boolean; props: (string | null)[]; group_prop: string | null; groups: TqlGroup[]; total: number; truncated: boolean }
+export type ViewKind = "table" | "cards" | "list" | "kanban" | "calendar";
+export interface ViewSpec { name: string; kind: ViewKind | null; query: string; columns: string[]; date: string | null; cover: string | null; warnings: string[]; error: string | null }
 export type Sort = "name-asc" | "name-desc" | "modified-desc" | "modified-asc";
 export interface BacklinkHit { source: string; line: number; context: string; subpath: string | null; embed: boolean }
 export interface MentionHit { source: string; line: number; context: string; start: number; end: number }
@@ -158,6 +160,7 @@ export const api = {
   renamePropertyKey: (path: string, old: string, newName: string) => c<null>("rename_property_key", { path, old, new: newName }),
   search: (query: string, sort: Sort = "name-asc", limit = 200) => c<SearchResult>("search", { query, sort, limit }),
   tql: (query: string, origin: string) => c<TqlResult>("tql", { query, origin, utcOffsetMin: -new Date().getTimezoneOffset() }),
+  viewsOf: (path: string, text: string) => c<ViewSpec[]>("views_of", { path, text }),
   vaultSettingsGet: () => c<VaultSettings>("vault_settings_get"),
   vaultSettingsSet: (settings: VaultSettings) => c<VaultSettings>("vault_settings_set", { settings }),
   periodicInfo: (period: Period, date: string, clock: Clock) => c<PeriodicNote>("periodic_info", { period, date, clock }),

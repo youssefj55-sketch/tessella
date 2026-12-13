@@ -1562,12 +1562,14 @@ button:disabled:hover {
   opacity: 1;
 }
 
-.tql-result a {
+.tql-result a,
+.view a {
   color: var(--link);
   text-decoration: none;
 }
 
-.tql-result a:hover {
+.tql-result a:hover,
+.view a:hover {
   text-decoration: underline;
 }
 
@@ -1690,4 +1692,238 @@ button.calendar-week.has-note {
 .setting-preview {
   font-size: 0.85em;
   color: var(--text-muted);
+}
+
+/* ---------- Views: cards, kanban, calendar, view files ---------- */
+
+.view-warnings {
+  margin: 0 0 8px;
+  padding: 6px 10px 6px 24px;
+  border-left: 3px solid var(--mark);
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.view-editable {
+  cursor: text;
+}
+
+.view-editable:hover {
+  background: var(--bg-hover);
+}
+
+.view-editable:focus-visible {
+  outline: var(--focus);
+  outline-offset: -2px;
+}
+
+.view-cell-input {
+  width: 100%;
+  min-width: 6em;
+  font: inherit;
+}
+
+.view-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 4px 0 0;
+  font-size: 0.9em;
+}
+
+.view-fields dt {
+  color: var(--text-muted);
+}
+
+.view-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.view-fields ul.tql-list-value {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.view-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.view-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  padding: 8px 10px;
+  overflow: hidden;
+}
+
+.view-card h5 {
+  margin: 0;
+  font-size: 1em;
+}
+
+.view-card-cover {
+  display: block;
+  width: calc(100% + 20px);
+  margin: -8px -10px 8px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.view-kanban {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  align-items: flex-start;
+  padding-bottom: 6px;
+}
+
+.view-kanban-column {
+  flex: 0 0 230px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-side);
+  padding: 6px;
+}
+
+.view-kanban-column h4 {
+  margin: 2px 4px 6px;
+  font-size: 0.95em;
+}
+
+.view-kanban-column.drop-target {
+  outline: var(--focus);
+}
+
+.view-kanban-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 40px;
+}
+
+.view-kanban-cards .view-card {
+  background: var(--bg);
+  cursor: grab;
+}
+
+.view-card.dragging {
+  opacity: 0.5;
+}
+
+.view-card-title {
+  font-weight: 600;
+}
+
+.view-calendar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-calendar-head h4 {
+  margin: 0;
+  min-width: 11em;
+  text-align: center;
+}
+
+.view-calendar-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.view-calendar-grid th {
+  font-weight: 500;
+  color: var(--text-muted);
+  font-size: 0.85em;
+  padding: 4px;
+}
+
+.view-calendar-grid td {
+  border: 1px solid var(--border);
+  vertical-align: top;
+  height: 74px;
+  padding: 3px 4px;
+  font-size: 0.85em;
+}
+
+.view-calendar-grid td.other-month {
+  color: var(--text-muted);
+}
+
+.view-calendar-grid td.today .view-calendar-day {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 10px;
+  padding: 0 5px;
+}
+
+.view-calendar-grid ul {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.view-calendar-grid li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-file {
+  height: 100%;
+  overflow: auto;
+  padding: 12px 20px 24px;
+}
+
+.view-file-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.view-tabs button[aria-selected="true"] {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.view-file-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.view-source-text {
+  width: 100%;
+  min-height: 8em;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  resize: vertical;
 }

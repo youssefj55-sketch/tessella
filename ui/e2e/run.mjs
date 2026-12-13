@@ -19,7 +19,7 @@ mkdirSync(shots, { recursive: true });
 
 const base = mkdtempSync(join(tmpdir(), "tessella-e2e-"));
 const vault = join(base, "vault");
-for (const d of ["vault/Modèles", "vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
+for (const d of ["vault/Suivi", "vault/Modèles", "vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
 const write = (p, s) => writeFileSync(join(vault, p), s);
 write(
   "Bienvenue.md",
@@ -58,6 +58,10 @@ write(
 );
 write("Modèles/Jour.md", "# {{date:YYYY-MM-DD}}\n\nHumeur : {{choice:Humeur|bien|moyen}}\n\n{{cursor}}\n");
 write("Modèles/Réunion.md", "---\ntype: réunion\n---\n## {{title}} — {{prompt:Sujet}}\n{{cursor}}");
+write("Suivi/Alpha.md", "---\nstatut: idée\néchéance: 2026-12-20\n---\nA\n");
+write("Suivi/Beta.md", "---\nstatut: en cours\n---\nB\n");
+write("Suivi.tql", "// view: kanban\n// name: Tableau\n// columns: idée, en cours, fini\nTABLE échéance FROM \"Suivi\" GROUP BY statut\n---\n// name: Liste\nTABLE statut, échéance FROM \"Suivi\" SORT file.name\n");
+write("Lectures.base", "filters:\n  and:\n    - file.inFolder(\"Suivi\")\nproperties:\n  statut:\n    displayName: État\nviews:\n  - type: cards\n    name: Cartes\n    order:\n      - file.name\n      - statut\n  - type: table\n    name: Récentes\n    filters: 'file.ctime > now()'\n");
 write("Latin1.md", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
 const latin1 = readFileSync(join(vault, "Latin1.md"));
 
@@ -134,6 +138,7 @@ async function keys(...seq) {
 const ALT = "\uE00A";
 const SHIFT = "\uE008";
 const LEFT = "\uE012";
+const RIGHT = "\uE014";
 /** Presses `key` while holding the modifier keys. */
 async function chord(mods, key) {
   const actions = [...mods.map((m) => ({ type: "keyDown", value: m })), { type: "keyDown", value: key }, { type: "keyUp", value: key }, ...mods.reverse().map((m) => ({ type: "keyUp", value: m }))];
@@ -473,6 +478,39 @@ try {
     // Alt+D again opens the existing daily note without asking anything.
     await chord([ALT], "d");
     await until("daily again", () => exec(`return document.querySelector('.title-input')?.value === '${today}'`));
+  });
+
+  await test("views: kanban moves, table edits and Bases files", async () => {
+    await click(".tree [data-path='Suivi.tql']");
+    await until("kanban", () => exec("return document.querySelectorAll('.view-kanban-column').length === 3"));
+    // Alt+→ on a card moves it to the next column by changing its property.
+    await exec("document.querySelector(\".view-card[data-path='Suivi/Alpha.md'] .view-card-title\").focus(); return true;");
+    await chord([ALT], RIGHT);
+    await until("property changed", () => read("Suivi/Alpha.md") === "---\nstatut: en cours\néchéance: 2026-12-20\n---\nA\n");
+    await until("board refreshed", () => exec("return document.querySelectorAll(\".view-kanban-column[data-column='en cours'] .view-card\").length === 2"));
+    // The board takes the pane's whole width, not that of its first column.
+    const fits = await exec("const b = document.querySelector('.view-file .view-kanban'); return b.clientWidth >= document.querySelector('.view-file-body').clientWidth - 1;");
+    if (!fits) throw new Error("the kanban board is narrower than its columns");
+    await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
+    await shot("views-kanban");
+    // Second view: a table whose property cells can be edited in place.
+    await click(".view-tabs button:nth-child(2)");
+    await until("table", () => exec("return document.querySelectorAll('.view-file tbody tr').length === 2"));
+    await exec("const td = document.querySelectorAll('.view-file tbody tr')[1].querySelectorAll('td')[2]; td.focus(); return true;");
+    await keys(ENTER);
+    await until("cell input", () => exec("return document.activeElement?.classList.contains('view-cell-input')"));
+    await keys("2026-12-31", ENTER);
+    await until("new property", () => read("Suivi/Beta.md") === "---\nstatut: en cours\néchéance: 2026-12-31\n---\nB\n");
+    // A Bases file: cards, a view it cannot translate, and saving it as a .tql view.
+    await click(".tree [data-path='Lectures.base']");
+    await until("cards", () => exec("return document.querySelectorAll('.view-file .view-card').length === 2"));
+    if (!(await exec("return document.querySelector('.view-file .view-card dt')?.textContent === 'État'"))) throw new Error("displayName not used");
+    await click(".view-tabs button:nth-child(2)");
+    await until("error shown", () => exec("return document.querySelector('.view-file [role=alert]')?.textContent.includes('file.ctime')"));
+    await click(".view-file-tools button");
+    await until("converted", () => existsSync(join(vault, "Lectures.tql")));
+    if (!read("Lectures.tql").includes("// view: cards")) throw new Error(read("Lectures.tql"));
+    await until("opened", () => exec("return document.querySelectorAll('.view-file .view-card').length === 2"));
   });
 
   await test("settings switch the language and the theme", async () => {

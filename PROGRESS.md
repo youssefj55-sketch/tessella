@@ -233,27 +233,53 @@ faits en M1/M2. Ajouts de M4 :
   période précédente/suivante, semaine, mois, trimestre, année.
 - Réglages rangés hors du vault (`$XDG_CONFIG_HOME/tessella/vaults/<id>.json`).
 
+### Fait : vues tableau, cartes, liste, kanban, calendrier et fichiers `.base` (ADR 0014, docs/VIEWS.md)
+
+- Une requête TQL précédée de lignes `// vue: kanban`, `// colonnes: …`, `// date: …`,
+  `// image: …` devient une vue : tableau dont les cellules de propriétés se modifient
+  sur place (Entrée ou double clic, Échap annule), cartes avec image de couverture tirée
+  du vault (jamais d'Internet), liste, kanban regroupé par une propriété, calendrier du
+  mois sur une propriété date.
+- Kanban : déplacer une carte (glisser-déposer, ou Alt+←/→ au clavier avec annonce)
+  change la propriété dans la note, sans toucher aux autres octets ; ordre des colonnes
+  fixé par `// colonnes:`, colonnes vides gardées.
+- Fichiers `.tql` : plusieurs vues séparées par `---`, onglets au clavier, source
+  modifiable dans l'onglet (Ctrl+S). Commande « Nouvelle vue ».
+- Fichiers `.base` d'Obsidian (format public décrit dans sa documentation) : lus et
+  affichés en lecture seule, jamais réécrits. Filtres `and`/`or`/`not`, formules,
+  noms d'affichage, colonnes, tri, regroupement, limite, vues tableau, cartes et liste.
+  Ce qui ne se traduit pas est signalé dans la vue, sans échec silencieux. Bouton
+  « Enregistrer comme vue Tessella » qui crée un `.tql` à côté.
+
 ### Tests et mesures
 
+- Vues : 3 tests unitaires du cœur (lecture des options, traduction des `.base` et
+  exécution sur un vault réel), 2 fuzz (`.base` quelconques et expressions aléatoires,
+  40 000 cas : le fuzz a trouvé deux traductions invalides, `!` devant une comparaison
+  et `hasLink` dans une égalité, corrigées), 7 tests d'interface, 1 test de bout en bout
+  (déplacement au clavier vérifié dans le fichier, cellule modifiée, `.base` affiché avec
+  son nom de colonne, erreur claire pour une formule non traduite, enregistrement en
+  `.tql`). Le test de bout en bout a aussi révélé un kanban écrasé à la largeur d'une
+  colonne : corrigé et vérifié. Couverture : bases.rs 91,4 %, views.rs 99,0 %, cœur 92,7 %.
 - Notes périodiques et modèles : 7 tests unitaires du cœur, 2 fuzz (formats et
   modèles quelconques, 40 000 cas sans panique, aller-retour format → lecture vérifié),
   1 test de l'application, 8 tests d'interface, 1 test de bout en bout (réglages, invite
   du modèle, note du jour, calendrier, note de la semaine, insertion d'un modèle).
   Couverture : periodic.rs 89,6 %, template.rs 96,1 %, cœur 92,7 %.
-- Cœur : 104 tests unitaires (8 pour TQL), 11 fuzz dont 2 pour TQL qui génèrent des
+- Cœur : 107 tests unitaires (8 pour TQL), 13 fuzz dont 2 pour TQL qui génèrent des
   requêtes aléatoires (aucune panique sur 20 000 cas). Le fuzz a trouvé un découpage au
   milieu d'un caractère UTF-8 dans la lecture rapide des champs de tâche : corrigé.
   Couverture des lignes du cœur : **92,8 %** (tql.rs 89,4 %).
-- Application : 11 tests ; interface : 55 tests (11 pour les blocs de requête, 8 pour le calendrier et les modèles).
-- Bout en bout : **21/21** sur le binaire release (20/20 avant les notes périodiques), dont un bloc tableau et un bloc de
+- Application : 11 tests ; interface : 62 tests (11 pour les blocs de requête, 8 pour le calendrier et les modèles, 7 pour les vues).
+- Bout en bout : **22/22** sur le binaire release (21/21 avant les vues, 20/20 avant les notes périodiques), dont un bloc tableau et un bloc de
   tâches réels, une tâche cochée dans une autre note, et la navigation par lien.
 - Sur 100 000 notes et 349 000 tâches (médianes, `tessella-bench tql`) : 43 à 78 ms pour
   les requêtes sur les propriétés, liens et groupes, 12 ms avec `FROM #tag … LIMIT 50`,
   56 ms pour `TASK WHERE !completed`, 112 ms pour `TASK WHERE due <= …` (lecture des dates
   de chaque tâche, 280 ms avant optimisation).
-- Captures : `docs/screenshots/query-blocks.png`, `docs/screenshots/calendar.png`.
+- Captures : `docs/screenshots/query-blocks.png`, `docs/screenshots/calendar.png`,
+  `docs/screenshots/views-kanban.png`.
 
 ### Reste à faire dans M5
 
-Kanban et vues base de données (tableau, cartes, liste) sur les propriétés, lecture des `.base`
-simples ; collage et dépôt de fichiers joints ; callouts dans l'aperçu en direct.
+Collage et dépôt de fichiers joints ; callouts dans l'aperçu en direct.

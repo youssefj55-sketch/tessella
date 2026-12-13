@@ -57,7 +57,7 @@ describe("renderTql", () => {
     const res: TqlResult = {
       kind: "table",
       headers: ["", "statut", "liens"],
-      id_column: true,
+      id_column: true, props: [], group_prop: null,
       groups: [{ key: null, rows: [{ path: "P/Maison.md", line: null, status: null, text: null, cells: [{ t: "Text", v: "<b>en cours</b>" }, { t: "List", v: [link("Budget.md", "Budget"), { t: "Number", v: "2" }] }] }] }],
       total: 1,
       truncated: false,
@@ -79,7 +79,7 @@ describe("renderTql", () => {
     const res: TqlResult = {
       kind: "task",
       headers: [],
-      id_column: true,
+      id_column: true, props: [], group_prop: null,
       groups: [
         { key: { t: "Text", v: "Budget" }, rows: [{ path: "Budget.md", line: 1, status: " ", text: "payer", cells: [] }] },
         { key: { t: "Null" }, rows: [{ path: "a.md", line: 4, status: "x", text: "fait", cells: [] }] },
@@ -101,9 +101,9 @@ describe("renderTql", () => {
 
   it("says when nothing matched or the list was cut", () => {
     const h = host();
-    const empty = renderTql({ kind: "list", headers: [], id_column: true, groups: [{ key: null, rows: [] }], total: 0, truncated: false }, h);
+    const empty = renderTql({ kind: "list", headers: [], id_column: true, props: [], group_prop: null, groups: [{ key: null, rows: [] }], total: 0, truncated: false }, h);
     expect(empty.querySelector(".tql-empty")!.textContent).toBe("No results.");
-    const cut = renderTql({ kind: "list", headers: [], id_column: true, groups: [{ key: null, rows: [{ path: "a.md", line: null, status: null, text: null, cells: [{ t: "Date", v: "2026-12-13" }] }] }], total: 9000, truncated: true }, h);
+    const cut = renderTql({ kind: "list", headers: [], id_column: true, props: [], group_prop: null, groups: [{ key: null, rows: [{ path: "a.md", line: null, status: null, text: null, cells: [{ t: "Date", v: "2026-12-13" }] }] }], total: 9000, truncated: true }, h);
     expect(cut.querySelector("li")!.textContent).toBe("a: 2026-12-13");
     expect(cut.querySelector(".tql-foot")!.textContent).toBe("Showing 1 of 9000 results.");
   });
@@ -117,7 +117,7 @@ describe("renderQueryBlock", () => {
       calls.push({ cmd, args });
       if (cmd === "tql") {
         if (String(args.query).startsWith("BAD")) throw new Error("a query starts with TABLE, LIST or TASK (at 0)");
-        return { kind: "list", headers: [], id_column: true, groups: [{ key: null, rows: [{ path: "x.md", line: null, status: null, text: null, cells: [] }] }], total: 1, truncated: false };
+        return { kind: "list", headers: [], id_column: true, props: [], group_prop: null, groups: [{ key: null, rows: [{ path: "x.md", line: null, status: null, text: null, cells: [] }] }], total: 1, truncated: false };
       }
       if (cmd === "search") return { total: 1, hits: [{ path: "s.md", matches: [{ line: 2, text: "un mot ici", spans: [[3, 6]] }] }] };
       throw new Error(cmd);
@@ -157,7 +157,7 @@ describe("NoteView with query blocks", () => {
       calls.push(cmd);
       if (cmd === "render") return `<div class="tql-block" data-lang="tql" data-line="2"><pre class="tql-src">TASK\n</pre></div>`;
       if (cmd === "tql")
-        return { kind: "task", headers: [], id_column: true, groups: [{ key: null, rows: [{ path: "Tableau.md", line: 0, status: " ", text: "payer 📅 2026-12-10", cells: [] }, { path: "Autre.md", line: 3, status: " ", text: "autre", cells: [] }] }], total: 2, truncated: false };
+        return { kind: "task", headers: [], id_column: true, props: [], group_prop: null, groups: [{ key: null, rows: [{ path: "Tableau.md", line: 0, status: " ", text: "payer 📅 2026-12-10", cells: [] }, { path: "Autre.md", line: 3, status: " ", text: "autre", cells: [] }] }], total: 2, truncated: false };
       if (cmd === "save") {
         disk.set(args.path as string, args.text as string);
         return { status: "saved" };
@@ -176,6 +176,9 @@ describe("NoteView with query blocks", () => {
       openHref: () => undefined,
       openPath: () => undefined,
       toggleTaskIn: toggleIn,
+      setPropertyIn: async () => undefined,
+      imageFor: async () => null,
+      weekStartsSunday: () => false,
       openLink: () => undefined,
       openUrl: () => undefined,
       resolveFile: async () => null,

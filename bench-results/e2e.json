@@ -1,65 +1,65 @@
 {
-  "date": "2026-12-13T01:58:20.161Z",
+  "date": "2026-12-13T02:18:34.533Z",
   "results": [
     {
       "name": "opens the vault from a file argument",
       "ok": true,
-      "ms": 46
+      "ms": 48
     },
     {
       "name": "live preview draws links, tasks, math and properties",
       "ok": true,
-      "ms": 103
+      "ms": 67
     },
     {
       "name": "typing is saved to disk",
       "ok": true,
-      "ms": 1061
+      "ms": 918
     },
     {
       "name": "ticking a task in live preview edits the file",
       "ok": true,
-      "ms": 623
+      "ms": 633
     },
     {
       "name": "quick switcher opens a note by fuzzy name (Ctrl+O)",
       "ok": true,
-      "ms": 225
+      "ms": 175
     },
     {
       "name": "clicking a wikilink follows it and back returns (Alt+←)",
       "ok": true,
-      "ms": 106
+      "ms": 108
     },
     {
       "name": "backlinks and unlinked mentions are listed",
       "ok": true,
-      "ms": 678
+      "ms": 672
     },
     {
       "name": "search finds text and shows the time",
       "ok": true,
-      "ms": 549
+      "ms": 440
     },
     {
       "name": "renaming from the title updates links in other notes",
       "ok": true,
-      "ms": 183
+      "ms": 181
     },
     {
       "name": "changes made by another program appear in the open note",
       "ok": true,
-      "ms": 278
+      "ms": 276
     },
     {
       "name": "an edit made while another program changed the file is merged",
       "ok": true,
-      "ms": 708
+      "ms": 723
     },
     {
       "name": "reading view renders math, callouts and code (Ctrl+E)",
       "ok": true,
-      "ms": 192
+      "ms": 187
     },
     {
       "name": "a file that is not UTF-8 opens read-only and is never rewritten",
@@ -69,42 +69,47 @@
     {
       "name": "new note (Ctrl+N) and delete to the trash",
       "ok": true,
-      "ms": 1365
+      "ms": 1326
     },
     {
       "name": "history keeps versions outside the vault",
       "ok": true,
-      "ms": 282
+      "ms": 304
     },
     {
       "name": "renaming a heading or a block id updates the links to it",
       "ok": true,
-      "ms": 607
+      "ms": 608
     },
     {
       "name": "git: create a repository, commit, and synchronise with another clone",
       "ok": true,
-      "ms": 885
+      "ms": 958
     },
     {
       "name": "query blocks show live results and tick tasks in other notes",
       "ok": true,
-      "ms": 466
+      "ms": 566
     },
     {
       "name": "daily notes, calendar and templates",
       "ok": true,
-      "ms": 2322
+      "ms": 2395
+    },
+    {
+      "name": "views: kanban moves, table edits and Bases files",
+      "ok": true,
+      "ms": 734
     },
     {
       "name": "settings switch the language and the theme",
       "ok": true,
-      "ms": 586
+      "ms": 581
     },
     {
       "name": "every control can be reached with the keyboard and has a name",
       "ok": true,
-      "ms": 4
+      "ms": 5
     }
   ]
 }

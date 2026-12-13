@@ -13,7 +13,7 @@
 //! * `FROM` sources: `#tag`, `"folder"`, `[[Note]]` (notes linking to it),
 //!   `outgoing([[Note]])`, `search("query")` (the search language), combined
 //!   with `AND`, `OR`, `NOT`/`-` and parentheses.
-//! * `WHERE`, `SORT expr [ASC|DESC], …`, `GROUP BY expr`, `LIMIT n`, in any order.
+//! * `WHERE`, `SORT expr [ASC|DESC], …`, `GROUP BY expr [ASC|DESC]`, `LIMIT n`, in any order.
 //! * Expressions: properties by name (`prop("with spaces")` for any name,
 //!   `a.b` into a map), `file.*` fields, `this.*` for the note holding the
 //!   query, literals (`"text"`, `12`, `true`, `null`, `2026-12-31`, `7d`,
@@ -651,6 +651,7 @@ pub struct Tql {
     filter: Vec<Expr>,
     sort: Vec<(Expr, bool)>,
     group: Option<Expr>,
+    group_desc: bool,
     limit: Option<usize>,
 }
 
@@ -948,6 +949,7 @@ pub fn parse_tql(src: &str) -> Result<Tql, Error> {
         filter: Vec::new(),
         sort: Vec::new(),
         group: None,
+        group_desc: false,
         limit: None,
     };
     if kind == Kind::Table && p.kw("without") {
@@ -1006,6 +1008,11 @@ pub fn parse_tql(src: &str) -> Result<Tql, Error> {
                 return Err(err(p.pos(), "GROUP BY expected"));
             }
             q.group = Some(p.expr()?);
+            if p.eat_kw("desc") {
+                q.group_desc = true;
+            } else {
+                p.eat_kw("asc");
+            }
         } else if p.eat_kw("limit") {
             match p.toks.get(p.i).cloned() {
                 Some((Tok::Num(n), _)) if n >= 0.0 => {
@@ -1061,6 +1068,11 @@ pub struct TqlResult {
     /// Column names; the first is the note column unless `WITHOUT ID`.
     pub headers: Vec<String>,
     pub id_column: bool,
+    /// For each header, the frontmatter property the column shows as is, so
+    /// a view can edit it; `None` for computed columns and the note column.
+    pub props: Vec<Option<String>>,
+    /// The property the rows are grouped by, when `GROUP BY` names one.
+    pub group_prop: Option<String>,
     pub groups: Vec<Group>,
     /// Rows matched before `LIMIT`.
     pub total: usize,
@@ -1749,6 +1761,7 @@ pub fn run(idx: &Index, q: &Tql, env: &Env) -> Result<TqlResult, Error> {
             (Some(Value::Null) | None, Some(Value::Null) | None) => Ordering::Equal,
             (Some(Value::Null) | None, _) => Ordering::Greater,
             (_, Some(Value::Null) | None) => Ordering::Less,
+            (Some(x), Some(y)) if q.group_desc => compare(y, x),
             (Some(x), Some(y)) => compare(x, y),
         });
         let mut groups: Vec<Group> = Vec::new();
@@ -1783,14 +1796,35 @@ pub fn run(idx: &Index, q: &Tql, env: &Env) -> Result<TqlResult, Error> {
         }
         headers.extend(q.columns.iter().map(|(_, n)| n.clone()));
     }
+    let mut props: Vec<Option<String>> = Vec::new();
+    if q.kind == Kind::Table {
+        if id_column {
+            props.push(None);
+        }
+        props.extend(q.columns.iter().map(|(e, _)| prop_key(e, q.kind)));
+    }
     Ok(TqlResult {
         kind: q.kind,
         headers,
         id_column,
+        props,
+        group_prop: q.group.as_ref().and_then(|g| prop_key(g, q.kind)),
         groups,
         total,
         truncated,
     })
+}
+
+/// The property an expression reads as is: `statut` or `prop("Mon statut")`.
+fn prop_key(e: &Expr, kind: Kind) -> Option<String> {
+    match e {
+        Expr::Prop(n) => Some(n.clone()),
+        Expr::Name(parts) if parts.len() == 1 && kind != Kind::Task => {
+            let lower = parts[0].to_lowercase();
+            (lower != "file" && lower != "this").then(|| parts[0].clone())
+        }
+        _ => None,
+    }
 }
 
 /// Parses and runs a query.
@@ -2028,6 +2062,38 @@ mod tests {
         // Group keys with a missing value come last.
         let r = execute(&idx, "LIST FROM #projet GROUP BY échéance", &env()).unwrap();
         assert_eq!(r.groups.last().unwrap().key, Some(Value::Null));
+        assert_eq!(r.group_prop.as_deref(), Some("échéance"));
+        // DESC reverses the groups; missing values still come last.
+        let asc = execute(&idx, "TABLE statut, prop(\"statut\"), file.name, statut + \"!\" FROM #projet GROUP BY statut ASC", &env()).unwrap();
+        let desc = execute(
+            &idx,
+            "TABLE statut FROM #projet GROUP BY statut DESC",
+            &env(),
+        )
+        .unwrap();
+        let keys = |r: &TqlResult| {
+            r.groups
+                .iter()
+                .filter(|g| g.key != Some(Value::Null))
+                .map(|g| g.key.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut rev = keys(&asc);
+        assert!(rev.len() >= 2);
+        rev.reverse();
+        assert_eq!(keys(&desc), rev);
+        assert_eq!(
+            asc.props,
+            vec![
+                None,
+                Some("statut".into()),
+                Some("statut".into()),
+                None,
+                None
+            ]
+        );
+        let task = execute(&idx, "TASK GROUP BY status", &env()).unwrap();
+        assert!(task.props.is_empty() && task.group_prop.is_none());
     }
 
     #[test]

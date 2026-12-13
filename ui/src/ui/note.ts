@@ -2,14 +2,15 @@
 // saving. Saving sends the text the editor started from ("base"), so the Rust
 // side can merge if another program changed the file meanwhile.
 
-import { api, type SaveOutcome } from "../api";
+import { api, type PropValue, type SaveOutcome } from "../api";
 import { createEditor, remoteChange, type Editor, type Mode } from "../editor/editor";
 import type { CompletionSource } from "../editor/complete";
 import type { PreviewHost } from "../editor/livepreview";
 import { t } from "../i18n";
 import { basename, h } from "./dom";
 import { enhanceReading, runQueries } from "./reading";
-import { localDate, toggleTaskLine, wantsDoneDate, type QueryHost } from "./tql";
+import { localDate, toggleTaskLine, wantsDoneDate } from "./tql";
+import type { ViewHost } from "./views";
 import { queryHost, refreshQueries } from "../editor/querypreview";
 import { minimalChange } from "./periodic";
 
@@ -25,6 +26,11 @@ export interface NoteHost extends PreviewHost, CompletionSource {
   openPath(path: string, line: number | null, newTab: boolean): void;
   /** Ticks or unticks a task in another note (saving it first if open). */
   toggleTaskIn(path: string, line: number, text: string, doneDate: string | null): Promise<void>;
+  /** Changes a property of a note from a view (saving the note first if open). */
+  setPropertyIn(path: string, key: string, value: PropValue | null): Promise<void>;
+  /** Address of a picture of the vault, or null. */
+  imageFor(target: string, from: string): Promise<string | null>;
+  weekStartsSunday(): boolean;
 }
 
 export class NoteView {
@@ -39,7 +45,7 @@ export class NoteView {
   dirty = false;
   mode: ViewMode;
   readonly utf8: boolean;
-  readonly queries: QueryHost;
+  readonly queries: ViewHost;
 
   constructor(
     public path: string,
@@ -66,6 +72,9 @@ export class NoteView {
           this.refreshQueries();
         } else await host.toggleTaskIn(row.path, row.line, row.text, date);
       },
+      setProperty: (p, key, value) => host.setPropertyIn(p, key, value),
+      imageUrl: (target, from) => host.imageFor(target, from),
+      weekStartsSunday: () => host.weekStartsSunday(),
     };
     const s = host.editorSettings();
     this.editor = createEditor(
