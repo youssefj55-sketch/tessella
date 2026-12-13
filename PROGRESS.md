@@ -159,7 +159,7 @@ compilation croisée) :
   « Tessella » sur un vault, vault inchangé à l'octet près, mise à jour 0.1.0 → 0.1.1,
   purge sans fichier restant :
   - amd64 : **réussi sur Ubuntu 24.04.5 LTS et 26.04.1 LTS** ;
-  - arm64 (sous émulation qemu) : **réussi sur Ubuntu 24.04.5 LTS** ; 26.04 : @ARM2604@.
+  - arm64 (sous émulation qemu) : **réussi sur Ubuntu 24.04.5 LTS** ; **réussi sur Ubuntu 26.04.1 LTS** (installation, lancement sur un vault, mise à jour 0.1.0 → 0.1.1, désinstallation sans fichier restant ; sous qemu).
 - Dépôt APT signé (`packaging/apt-repo.sh`, `test-apt-repo.sh`) : dépôt construit avec
   `apt-ftparchive`, signé avec une clé jetable créée pour le test, installé puis mis à jour
   par `apt` dans un conteneur ; une clé absente est bien refusée. La vraie clé et
