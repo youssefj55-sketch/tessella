@@ -140,9 +140,12 @@ proptest! {
         let text = format!("{text}<script>x</script><img src=a onerror=b>{extra}");
         let html = render::render(&text, "a.md", &AnyResolver(text.clone()), &render::RenderOptions::default());
         prop_assert!(!html.contains("<script"), "{}", html);
-        // `onerror` may appear as escaped text, never inside a tag.
+        // `onerror` may appear as escaped text or inside a quoted attribute
+        // value (where `<`, `>` and `"` are escaped), never as an attribute.
+        let quoted = regex::Regex::new(r#""[^"]*""#).unwrap();
+        let bare = quoted.replace_all(&html, "\"\"");
         let in_tag = regex::Regex::new(r"<[^>]*\sonerror").unwrap();
-        prop_assert!(!in_tag.is_match(&html), "{}", html);
+        prop_assert!(!in_tag.is_match(&bare), "{}", html);
     }
 
     #[test]
@@ -277,4 +280,16 @@ proptest! {
             }
         }
     }
+}
+
+/// Found by the fuzzer: a heading made of a code span holding markup. The
+/// heading text goes into an attribute, escaped, and stays harmless.
+#[test]
+fn heading_attribute_is_escaped() {
+    let text = "$$\n#    `<script>x</script><img src=a onerror=b>\" onclick=\"c`";
+    let html = render::render(text, "a.md", &AnyResolver(text.to_string()), &render::RenderOptions::default());
+    assert!(!html.contains("<script"), "{html}");
+    // The quote is escaped inside the attribute; in the code text it is plain text.
+    assert!(html.contains("&quot; onclick=&quot;c\"><code>"), "{html}");
+    assert!(html.contains("data-heading=\"&lt;script&gt;"), "{html}");
 }

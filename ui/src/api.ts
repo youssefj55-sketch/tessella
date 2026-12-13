@@ -38,6 +38,14 @@ export type Reason = "edit" | "external" | "before-delete" | "rename" | "before-
 export interface Version { path: string; hash: string; size: number; time: number; reason: Reason; from?: string }
 export type DiffLine = { kind: "context" | "delete" | "insert"; text: string };
 export interface DiffHunk { old_start: number; old_len: number; new_start: number; new_len: number; lines: DiffLine[] }
+export type GitChangeKind = "modified" | "added" | "deleted" | "renamed" | "untracked" | "conflicted";
+export interface GitChange { path: string; kind: GitChangeKind; from: string | null }
+export interface RepoInfo { branch: string | null; upstream: string | null; ahead: number; behind: number; empty: boolean; changes: GitChange[] }
+export interface GitState { available: boolean; repo: RepoInfo | null }
+export interface Commit { hash: string; time: number; author: string; subject: string }
+export type SyncOutcome =
+  | { status: "no-remote" }
+  | { status: "done"; pulled: number; pushed: number; merged: string[]; copies: string[] };
 export interface RecentVault { path: string; openedAt: number }
 export interface Settings {
   language: "auto" | "fr" | "en";
@@ -50,6 +58,8 @@ export interface Settings {
   lineNumbers: boolean;
   remoteMedia: boolean;
   autosaveMs: number;
+  gitAutoCommitMinutes: number;
+  gitAutoSync: boolean;
   recentVaults: RecentVault[];
 }
 
@@ -107,6 +117,12 @@ export const api = {
   restore: (path: string, hash: string) => c<null>("restore", { path, hash }),
   diff: (old: string, newText: string) => c<DiffHunk[]>("diff", { old, new: newText }),
   about: () => c<[string, string]>("about"),
+  gitState: () => c<GitState>("git_state"),
+  gitInit: () => c<null>("git_init"),
+  gitCommit: (message: string) => c<string | null>("git_commit", { message }),
+  gitSync: () => c<SyncOutcome>("git_sync"),
+  gitLog: (path: string | null, limit = 100) => c<Commit[]>("git_log", { path, limit }),
+  gitShow: (rev: string, path: string) => c<string>("git_show", { rev, path }),
 };
 
 export type Api = typeof api;

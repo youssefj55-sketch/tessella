@@ -24,6 +24,10 @@ pub struct Settings {
     pub remote_media: bool,
     /// Milliseconds of inactivity before an edited note is saved.
     pub autosave_ms: u32,
+    /// Minutes between automatic Git commits of the vault; 0 = off.
+    pub git_auto_commit_minutes: u32,
+    /// After an automatic commit, also pull and push.
+    pub git_auto_sync: bool,
     pub recent_vaults: Vec<RecentVault>,
 }
 
@@ -47,6 +51,8 @@ impl Default for Settings {
             line_numbers: false,
             remote_media: true,
             autosave_ms: 600,
+            git_auto_commit_minutes: 0,
+            git_auto_sync: false,
             recent_vaults: Vec::new(),
         }
     }
@@ -89,6 +95,9 @@ impl Settings {
         }
         self.font_size = self.font_size.clamp(10, 32);
         self.autosave_ms = self.autosave_ms.clamp(100, 10_000);
+        if self.git_auto_commit_minutes > 0 {
+            self.git_auto_commit_minutes = self.git_auto_commit_minutes.clamp(1, 1440);
+        }
         self.recent_vaults.truncate(20);
         self
     }

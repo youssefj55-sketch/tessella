@@ -1,7 +1,7 @@
 // Side panels: search, tags, links (backlinks, outgoing, unlinked mentions),
 // outline, properties and version history.
 
-import { api, propText, type DiffHunk, type MentionHit, type PropKind, type PropValue, type Sort, type Version } from "../api";
+import { api, propText, type Commit, type DiffHunk, type MentionHit, type PropKind, type PropValue, type Sort, type Version } from "../api";
 import { t, formatTime } from "../i18n";
 import { basename, clear, h, highlightedBytes } from "./dom";
 import { confirm, notice, prompt } from "./modal";
@@ -12,6 +12,8 @@ export interface PanelHost {
   current(): NoteView | null;
   /** Link text for a note as it should be written from `from`. */
   linkText(path: string): string;
+  /** Renames the heading on a line of the current note and the links to it. */
+  renameHeading?(line: number): Promise<void>;
 }
 
 export interface Panel {
@@ -249,6 +251,20 @@ export class OutlinePanel implements Panel {
         note.scrollToLine(head.line);
         note.focus();
       });
+      if (this.host.renameHeading) {
+        const rename = () => void this.host.renameHeading?.(head.line);
+        b.title = t("outline.renameHint");
+        b.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          rename();
+        });
+        b.addEventListener("keydown", (e) => {
+          if (e.key === "F2") {
+            e.preventDefault();
+            rename();
+          }
+        });
+      }
       list.append(h("li", { style: `--level:${head.level - min}` }, b));
     }
     nav.append(list);
@@ -394,19 +410,50 @@ export class HistoryPanel implements Panel {
       this.el.append(h("p", { class: "muted" }, t("panel.noNote")));
       return;
     }
-    const versions = (await api.versions(note.path)).slice().reverse();
+    const [versions, commits] = await Promise.all([
+      api.versions(note.path).then((v) => v.slice().reverse()),
+      // Fails when the vault is not in a Git repository: no Git section then.
+      api.gitLog(note.path, 50).catch(() => null),
+    ]);
     if (mine !== this.seq) return;
-    if (versions.length === 0) {
-      this.el.append(h("p", { class: "muted" }, t("history.none")));
-      return;
-    }
     const detail = h("div", { class: "history-detail" });
-    const list = h("ul", { class: "plain-list" });
-    for (const v of versions) {
-      const b = lineButton(`${formatTime(v.time)} · ${t(`reason.${v.reason}`)}`, () => void this.showVersion(note, v, detail));
-      list.append(h("li", {}, b));
+    if (versions.length === 0) this.el.append(h("p", { class: "muted" }, t("history.none")));
+    else {
+      const list = h("ul", { class: "plain-list" });
+      for (const v of versions) {
+        const b = lineButton(`${formatTime(v.time)} · ${t(`reason.${v.reason}`)}`, () => void this.showVersion(note, v, detail));
+        list.append(h("li", {}, b));
+      }
+      this.el.append(h("p", { class: "muted small" }, t("history.where")), list);
     }
-    this.el.append(h("p", { class: "muted small" }, t("history.where")), list, detail);
+    if (commits) {
+      const list = h("ul", { class: "plain-list" });
+      for (const c of commits) {
+        const b = lineButton(`${formatTime(c.time * 1000)} · ${c.subject}`, () => void this.showCommit(note, c, detail));
+        b.title = `${c.hash.slice(0, 10)} · ${c.author}`;
+        list.append(h("li", {}, b));
+      }
+      this.el.append(section(t("git.history"), commits.length, commits.length ? list : h("p", { class: "muted small" }, t("git.historyNone"))));
+    }
+    this.el.append(detail);
+  }
+
+  private async showCommit(note: NoteView, c: Commit, detail: HTMLElement): Promise<void> {
+    const old = await api.gitShow(c.hash, note.path);
+    const hunks = await api.diff(old, note.text());
+    clear(detail);
+    const restore = h("button", { type: "button", class: "primary" }, t("history.restore"));
+    restore.addEventListener("click", async () => {
+      if (!(await confirm(t("history.restore"), t("git.restoreBody", { subject: c.subject }), t("history.restore")))) return;
+      await note.save();
+      // The current text is the base, so the save writes the old text and
+      // records the replaced one in the history.
+      await api.save(note.path, old, note.text());
+      await note.reload();
+      notice(t("history.restored"));
+      await this.refresh();
+    });
+    detail.append(h("h3", {}, t("history.diffTitle", { time: formatTime(c.time * 1000) })), renderDiff(hunks), restore);
   }
 
   private async showVersion(note: NoteView, v: Version, detail: HTMLElement): Promise<void> {

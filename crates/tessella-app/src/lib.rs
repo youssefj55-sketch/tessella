@@ -16,6 +16,7 @@ use service::{
 };
 use settings::Settings;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tessella_core::git::{self, Commit, RepoInfo, SyncOutcome};
 use tessella_core::history::{DiffHunk, Version};
 use tessella_core::index::{BacklinkHit, MentionHit, TagCount};
 use tessella_core::props::PropValue;
@@ -195,6 +196,112 @@ fn settings_set(state: State<AppState>, settings: Settings) -> Res<Settings> {
     }
     *s = new.clone();
     Ok(new)
+}
+
+/// The open vault's folder, taken without holding the lock during Git work.
+fn vault_root(state: &AppState) -> Res<PathBuf> {
+    with_ws(state, |w| Ok(w.root().to_path_buf()))
+}
+
+/// Runs slow Git work off the main thread.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Res<T> + Send + 'static) -> Res<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(err)?
+}
+
+fn repo_of(root: &Path) -> Res<git::Repo> {
+    git::Repo::open(root).ok_or_else(|| "this vault is not in a Git repository".to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GitState {
+    /// A `git` program was found.
+    available: bool,
+    /// None when the vault is not inside a repository.
+    repo: Option<RepoInfo>,
+}
+
+#[tauri::command]
+async fn git_state(state: State<'_, AppState>) -> Res<GitState> {
+    let root = vault_root(&state)?;
+    blocking(move || {
+        if !git::available() {
+            return Ok(GitState {
+                available: false,
+                repo: None,
+            });
+        }
+        let repo = match git::Repo::open(&root) {
+            Some(r) => Some(r.info().map_err(err)?),
+            None => None,
+        };
+        Ok(GitState {
+            available: true,
+            repo,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn git_init(state: State<'_, AppState>) -> Res<()> {
+    let root = vault_root(&state)?;
+    blocking(move || git::Repo::init(&root).map(|_| ()).map_err(err)).await
+}
+
+#[tauri::command]
+async fn git_commit(state: State<'_, AppState>, message: String) -> Res<Option<String>> {
+    let root = vault_root(&state)?;
+    let message = if message.trim().is_empty() {
+        format!("Tessella: {}", stamp())
+    } else {
+        message
+    };
+    blocking(move || repo_of(&root)?.commit_all(&message).map_err(err)).await
+}
+
+#[tauri::command]
+async fn git_sync(state: State<'_, AppState>) -> Res<SyncOutcome> {
+    let root = vault_root(&state)?;
+    blocking(move || {
+        let repo = repo_of(&root)?;
+        repo.commit_all(&format!("Tessella: {}", stamp()))
+            .map_err(err)?;
+        repo.sync(&stamp()).map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn git_log(
+    state: State<'_, AppState>,
+    path: Option<String>,
+    limit: Option<usize>,
+) -> Res<Vec<Commit>> {
+    let root = vault_root(&state)?;
+    blocking(move || {
+        repo_of(&root)?
+            .log(path.as_deref(), limit.unwrap_or(100).min(1000))
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn git_show(state: State<'_, AppState>, rev: String, path: String) -> Res<String> {
+    let root = vault_root(&state)?;
+    blocking(move || {
+        let repo = repo_of(&root)?;
+        let then = repo.path_at(&rev, &path).map_err(err)?;
+        let bytes = repo.show(&rev, &then).map_err(err)?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    })
+    .await
+}
+
+/// UTC date and time for commit messages and conflict copies.
+fn stamp() -> String {
+    service::conflict_stamp(tessella_core::history::now_ms())
 }
 
 #[tauri::command]
@@ -517,7 +624,13 @@ pub fn run() {
             version_text,
             restore,
             diff,
-            about
+            about,
+            git_state,
+            git_init,
+            git_commit,
+            git_sync,
+            git_log,
+            git_show
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {

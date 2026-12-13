@@ -5,7 +5,7 @@
 //
 // Screenshots are written to docs/screenshots/.
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -49,6 +49,8 @@ fn main() { println!("bonjour"); }
 );
 write("Idées.md", "# Idées\n\nUne idée liée à [[Bienvenue]]. Tessella est rapide.\n");
 write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n\nMentionne Bienvenue sans lien.\n");
+write("Projets/Plan.md", "# Plan\n\n## Étape un\n\nDétails.\n\nPoint clé ^cle\n");
+write("Renvois.md", "Voir [[Plan#Étape un]] et [[Plan#^cle]].\n");
 write("Latin1.md", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
 const latin1 = readFileSync(join(vault, "Latin1.md"));
 
@@ -59,7 +61,16 @@ const env = {
   XDG_DATA_HOME: join(base, "data"),
   WEBKIT_DISABLE_COMPOSITING_MODE: "1",
   LANG: "C.UTF-8",
+  // Git: an identity for commits, and none of the host's configuration.
+  GIT_CONFIG_GLOBAL: join(base, "gitconfig"),
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "E2E",
+  GIT_AUTHOR_EMAIL: "e2e@example.invalid",
+  GIT_COMMITTER_NAME: "E2E",
+  GIT_COMMITTER_EMAIL: "e2e@example.invalid",
 };
+writeFileSync(join(base, "gitconfig"), "[init]\n\tdefaultBranch = main\n");
+const git = (dir, ...args) => execFileSync("git", ["-C", dir, ...args], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const driver = spawn("tauri-driver", ["--native-driver", "/usr/bin/WebKitWebDriver"], { env, stdio: ["ignore", "inherit", "inherit"] });
 const W = "http://127.0.0.1:4444";
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecc";
@@ -238,8 +249,7 @@ try {
     await exec("const i = document.querySelector('.title-input'); i.value = 'Idées vives'; i.dispatchEvent(new Event('change')); return true;");
     await until("renamed on disk", () => existsSync(join(vault, "Idées vives.md")) && !existsSync(join(vault, "Idées.md")));
     await until("link rewritten", () => read("Bienvenue.md").includes("[[Idées vives]]"));
-    const tab = await exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent");
-    if (tab !== "Idées vives") throw new Error(tab);
+    await until("tab title", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Idées vives'"));
   });
 
   await test("changes made by another program appear in the open note", async () => {
@@ -309,6 +319,73 @@ try {
     if (existsSync(join(vault, ".tessella"))) throw new Error("wrote into the vault");
     const inVault = readdirSync(vault);
     if (inVault.some((f) => /tessella|\.tmp/i.test(f))) throw new Error(`stray files: ${inVault}`);
+  });
+
+  await test("renaming a heading or a block id updates the links to it", async () => {
+    await keys("^o");
+    await until("switcher", () => exec("return document.querySelector('.modal-input') !== null"));
+    await keys("plan");
+    await until("result", () => exec("return document.querySelector('[role=option]')?.textContent.includes('Plan')"));
+    await keys(ENTER);
+    await until("Plan open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Plan'"));
+    await clickOnce("#tab-outline");
+    await until("outline", () => exec("return [...document.querySelectorAll('.outline button')].some(b => b.textContent === 'Étape un')"));
+    await exec("[...document.querySelectorAll('.outline button')].find(b => b.textContent === 'Étape un').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); return true;");
+    await until("prompt", () => exec("return document.querySelector('.modal input')?.value === 'Étape un'"));
+    await keys("^a", "Première étape", ENTER);
+    await until("heading renamed", () => read("Projets/Plan.md").includes("## Première étape"));
+    await until("heading link", () => read("Renvois.md").includes("[[Plan#Première étape]]"));
+    // Block id: the cursor goes to the last line, then the command.
+    await clickOnce(".cm-content");
+    await keys("^\uE010", "\uE013");
+    await keys("^p", "rename block");
+    await until("palette", () => exec("return document.querySelector('[role=option]')?.textContent.includes('block id')"));
+    await keys(ENTER);
+    await until("block prompt", () => exec("return document.querySelector('.modal input')?.value === 'cle'"));
+    await keys("^a", "point-cle", ENTER);
+    await until("block renamed", () => read("Projets/Plan.md").includes("Point clé ^point-cle"));
+    await until("block link", () => read("Renvois.md").includes("[[Plan#^point-cle]]"));
+    await until("editor shows it", () => exec("return document.querySelector('.cm-content').textContent.includes('^point-cle')"));
+  });
+
+  await test("git: create a repository, commit, and synchronise with another clone", async () => {
+    await clickOnce("#tab-git");
+    await until("init button", () => exec("return [...document.querySelectorAll('.git-panel button')].some(b => b.textContent === 'Create a Git repository')"));
+    await exec("[...document.querySelectorAll('.git-panel button')].find(b => b.textContent === 'Create a Git repository').click(); return true;");
+    await until("confirm", () => exec("return document.querySelector('.modal-buttons .primary') !== null"));
+    await clickOnce(".modal-buttons .primary");
+    await until("changes listed", () => exec("return document.querySelectorAll('.git-panel .result-line').length >= 3"));
+    await exec("const m = document.querySelector('.git-panel textarea'); m.value = 'Premier commit'; m.dispatchEvent(new Event('input')); return true;");
+    await clickOnce(".git-actions .primary");
+    await until("committed", () => git(vault, "log", "--format=%s").trim() === "Premier commit");
+    if (git(vault, "status", "--porcelain").trim() !== "") throw new Error("uncommitted files left");
+    // Another computer: a bare remote and a second clone.
+    const remote = join(base, "remote.git");
+    const other = join(base, "other");
+    execFileSync("git", ["init", "--quiet", "--bare", remote], { env, stdio: "ignore" });
+    git(vault, "remote", "add", "origin", remote);
+    git(vault, "push", "--quiet", "-u", "origin", "main");
+    execFileSync("git", ["clone", "--quiet", remote, other], { env, stdio: "ignore" });
+    writeFileSync(join(other, "Bienvenue.md"), readFileSync(join(other, "Bienvenue.md"), "utf8") + "\nAjout depuis l'autre ordinateur\n");
+    git(other, "commit", "--quiet", "-am", "autre");
+    git(other, "push", "--quiet");
+    write("Projets/Roadmap.md", read("Projets/Roadmap.md") + "\nAjout local\n");
+    await click(".tree [data-path='Bienvenue.md']");
+    await until("Bienvenue open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Bienvenue'"));
+    await clickOnce("#tab-git");
+    await until("sync enabled", () => exec("const b = [...document.querySelectorAll('.git-actions button')][1]; return b && !b.disabled"));
+    await exec("[...document.querySelectorAll('.git-actions button')][1].click(); return true;");
+    await until("pulled", () => read("Bienvenue.md").includes("Ajout depuis l'autre ordinateur"), 15000);
+    // The open note shows what arrived.
+    await until("editor updated", () => exec("return document.querySelector('.cm-content').textContent.includes('Ajout depuis')"));
+    // The push follows the merge; the other clone gets the local change.
+    await until("pushed", () => {
+      git(other, "pull", "--quiet");
+      return readFileSync(join(other, "Projets/Roadmap.md"), "utf8").includes("Ajout local");
+    }, 15000);
+    await until("clean", () => exec("return document.querySelector('.git-panel')?.textContent.includes('No changes since the last commit.')"));
+    await shot("git-panel");
+    await clickOnce("#tab-files");
   });
 
   await test("settings switch the language and the theme", async () => {

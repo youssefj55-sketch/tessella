@@ -18,6 +18,7 @@
 │   ├─ query    : langage de recherche (opérateurs type Obsidian) + TQL (tableaux, tâches)    │
 │   ├─ history  : historique des versions (blobs zstd dédupliqués)                             │
 │   ├─ watch    : surveillance inotify, détection des modifications externes, fusion 3 voies │
+│   ├─ git      : `git` du système, non interactif ; synchro avec fusion sans perte (ADR 0011)│
 │   └─ render   : HTML (lecture, export, publication)                                           │
 │  crates/tessella-sync   : protocole chiffré E2E, client, serveur (binaire + Docker), P2P LAN │
 │  crates/tessella-export : site statique                                                       │

@@ -1,7 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
-import { api, type FileInfo, type Listing, type OpenInfo, type SaveOutcome, type Settings } from "./api";
+import { api, type FileInfo, type Listing, type OpenInfo, type PlanView, type SaveOutcome, type Settings } from "./api";
 import * as commands from "./commands";
 import { rank } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
@@ -11,6 +11,7 @@ import { Explorer } from "./ui/explorer";
 import { openMenu } from "./ui/menu";
 import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
+import { GitPanel, reportSync } from "./ui/git";
 import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel } from "./ui/panels";
 import { settingsDialog } from "./ui/settings";
 
@@ -126,6 +127,8 @@ export class App implements NoteHost, PanelHost {
   private left!: Sidebar;
   private right!: Sidebar;
   private listingTimer: ReturnType<typeof setTimeout> | null = null;
+  private git!: GitPanel;
+  private gitTimer: ReturnType<typeof setInterval> | null = null;
   private lastMode: ViewMode = "live";
 
   constructor(
@@ -317,10 +320,13 @@ export class App implements NoteHost, PanelHost {
     else if (saved.length) for (const p of saved) await this.open(p, { newTab: true, focus: false });
     if (!this.activeTab) this.renderEmpty();
     this.setTitle();
+    this.scheduleGit();
   }
 
   async closeVault(): Promise<void> {
     if (!this.info) return;
+    if (this.gitTimer) clearInterval(this.gitTimer);
+    this.gitTimer = null;
     await this.saveAll();
     this.saveWorkspace();
     for (const tab of this.tabs) tab.view.destroy();
@@ -392,6 +398,35 @@ export class App implements NoteHost, PanelHost {
       }
     }
     this.scheduleListing();
+    if (this.left.active === this.git) this.left.refresh();
+  }
+
+  // ---------- Git ----------
+
+  /** Starts or stops the automatic commit timer to match the settings. */
+  private scheduleGit(): void {
+    if (this.gitTimer) clearInterval(this.gitTimer);
+    this.gitTimer = null;
+    const minutes = this.settings.gitAutoCommitMinutes;
+    if (!this.info || minutes <= 0) return;
+    this.gitTimer = setInterval(() => void this.autoCommit(), minutes * 60_000);
+  }
+
+  async autoCommit(): Promise<void> {
+    if (!this.info) return;
+    try {
+      const state = await api.gitState();
+      if (!state.repo) return;
+      await this.saveAll();
+      if (state.repo.changes.length) await api.gitCommit("");
+      if (this.settings.gitAutoSync && state.repo.upstream) {
+        const out = await api.gitSync();
+        if (out.status === "done" && out.copies.length) reportSync(out);
+      }
+      if (this.left.active === this.git) this.left.refresh();
+    } catch (e) {
+      notice(t("git.failed", { error: String(e) }), "error", 10000);
+    }
   }
 
   // ---------- Layout ----------
@@ -418,7 +453,8 @@ export class App implements NoteHost, PanelHost {
     const filesPanel: Panel = { id: "files", el: this.explorer.el, title: () => t("explorer.title"), refresh: () => undefined };
     this.search = new SearchPanel(this);
     const tagsPanel = new TagsPanel((q) => this.searchFor(q));
-    this.left = new Sidebar("left", [filesPanel, this.search, tagsPanel], {
+    this.git = new GitPanel(this, () => this.saveAll());
+    this.left = new Sidebar("left", [filesPanel, this.search, tagsPanel, this.git], {
       files: h("div", { class: "panel-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse),
     });
     this.right = new Sidebar("right", [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this)]);
@@ -750,9 +786,14 @@ export class App implements NoteHost, PanelHost {
 
   async renameTo(from: string, to: string): Promise<void> {
     if (from === to) return;
+    await this.runPlan(() => api.planRename(from, to));
+  }
+
+  /** Saves open notes, plans a refactoring, shows what cannot be updated, applies it. */
+  private async runPlan(make: () => Promise<PlanView>): Promise<void> {
     await this.saveAll();
     try {
-      const plan = await api.planRename(from, to);
+      const plan = await make();
       if (plan.skipped.length) {
         const list = h("ul", {}, ...plan.skipped.map((s) => h("li", {}, `${s.path}:${s.line + 1} — ${s.reason}`)));
         const ok = await confirm(t("rename.title"), h("div", {}, h("p", {}, t("rename.skipped", { n: plan.skipped.length })), list), t("rename.go"));
@@ -772,11 +813,74 @@ export class App implements NoteHost, PanelHost {
       this.renderHeader();
       this.setTitle();
       this.explorer.setActive(this.activeTab?.view.path ?? null);
+      this.right.refresh();
       if (plan.links_updated > 0) notice(t("rename.done", { n: plan.links_updated, files: plan.files.length }));
     } catch (e) {
       notice(String(e), "error", 8000);
       this.renderHeader();
     }
+  }
+
+  /** The 0-based line of the cursor in the current note. */
+  private cursorLine(view: NoteView): number {
+    const st = view.editor.view.state;
+    return st.doc.lineAt(st.selection.main.head).number - 1;
+  }
+
+  /** Renames the heading on `line` (the cursor's line by default) and every link to it. */
+  async renameHeading(line?: number): Promise<void> {
+    const view = this.current();
+    if (!view) return;
+    const at = line ?? this.cursorLine(view);
+    const heads = await api.outline(view.text());
+    const head = heads.find((x) => x.line === at);
+    if (!head) {
+      notice(t("heading.none"), "error");
+      return;
+    }
+    const typed = (await prompt(t("heading.rename"), head.text))?.trim();
+    if (!typed || typed === head.text) return;
+    await this.runPlan(() => api.planRenameHeading(view.path, at, typed));
+  }
+
+  /** Renames the block id (^id) on the cursor's line and every link to it. */
+  async renameBlock(): Promise<void> {
+    const view = this.current();
+    if (!view) return;
+    const text = view.editor.view.state.doc.line(this.cursorLine(view) + 1).text;
+    const m = /\s\^([A-Za-z0-9-]+)\s*$/.exec(text);
+    if (!m) {
+      notice(t("block.none"), "error");
+      return;
+    }
+    const old = m[1]!;
+    const typed = (await prompt(t("block.rename"), old))?.trim().replace(/^\^/, "");
+    if (!typed || typed === old) return;
+    if (!/^[A-Za-z0-9-]+$/.test(typed)) {
+      notice(t("block.invalid"), "error");
+      return;
+    }
+    await this.runPlan(() => api.planRenameBlock(view.path, old, typed));
+  }
+
+  /** Renames a property in every note that has it. */
+  async renamePropertyEverywhere(name?: string): Promise<void> {
+    const props = await api.properties();
+    const chosen =
+      name ??
+      (await new Promise<string | null>((resolve) => {
+        void pick<(typeof props)[number]>({
+          label: t("property.renameAll"),
+          placeholder: t("property.pick"),
+          items: (q) => rank(q, props, (p) => p.name).slice(0, 50).map((x) => x.item),
+          render: (p) => document.createTextNode(`${p.name} (${p.count})`),
+          choose: (p) => resolve(p ? p.name : null),
+        });
+      }));
+    if (!chosen) return;
+    const typed = (await prompt(t("property.renameAll"), chosen))?.trim();
+    if (!typed || typed === chosen) return;
+    await this.runPlan(() => api.planRenameProperty(chosen, typed));
   }
 
   async deletePath(path: string, folder: boolean): Promise<void> {
@@ -847,6 +951,7 @@ export class App implements NoteHost, PanelHost {
     const before = this.settings;
     this.settings = await api.settingsSet(s);
     theme.apply(this.settings);
+    if (before.gitAutoCommitMinutes !== this.settings.gitAutoCommitMinutes) this.scheduleGit();
     for (const tab of this.tabs) {
       if (tab.view instanceof NoteView) tab.view.editor.setOptions({ lineNumbers: this.settings.lineNumbers, spellcheck: this.settings.spellcheck });
     }
@@ -929,9 +1034,30 @@ export class App implements NoteHost, PanelHost {
           this.showWelcome();
         },
       },
+      {
+        id: "git:commit",
+        name: () => t("cmd.git-commit"),
+        when: vault,
+        run: async () => {
+          this.left.show("git");
+          await this.git.commit();
+        },
+      },
+      {
+        id: "git:sync",
+        name: () => t("cmd.git-sync"),
+        when: vault,
+        run: async () => {
+          this.left.show("git");
+          await this.git.sync();
+        },
+      },
       { id: "note:new", name: () => t("cmd.note-new"), keys: ["Mod+N"], when: vault, run: () => this.newNote() },
       { id: "folder:new", name: () => t("cmd.folder-new"), when: vault, run: () => this.newFolder(dirname(this.activeTab?.view.path ?? "")) },
       { id: "note:rename", name: () => t("cmd.note-rename"), keys: ["F2"], when: tab, run: () => this.renamePrompt(this.activeTab!.view.path) },
+      { id: "heading:rename", name: () => t("cmd.heading-rename"), when: note, run: () => this.renameHeading() },
+      { id: "block:rename", name: () => t("cmd.block-rename"), when: note, run: () => this.renameBlock() },
+      { id: "property:rename-all", name: () => t("cmd.property-rename-all"), when: vault, run: () => this.renamePropertyEverywhere() },
       { id: "note:move", name: () => t("cmd.note-move"), when: tab, run: () => this.movePrompt(this.activeTab!.view.path) },
       { id: "note:delete", name: () => t("cmd.note-delete"), when: tab, run: () => this.deletePath(this.activeTab!.view.path, false) },
       { id: "note:toggle-reading", name: () => t("cmd.note-toggle-reading"), keys: ["Mod+E"], when: note, run: () => this.setMode(this.current()!.mode === "reading" ? this.lastMode : "reading") },

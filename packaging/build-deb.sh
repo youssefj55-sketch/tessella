@@ -86,7 +86,7 @@ Architecture: $arch
 Maintainer: $maintainer
 Installed-Size: $installed
 Depends: $shlibs
-Recommends: gstreamer1.0-plugins-good
+Recommends: gstreamer1.0-plugins-good, git
 Section: editors
 Priority: optional
 Description: private Markdown notes with links, search and history

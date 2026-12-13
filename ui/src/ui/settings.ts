@@ -52,6 +52,17 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     row(t("settings.lineNumbers"), toggle(s.lineNumbers, (v) => void update({ lineNumbers: v }))),
     row(t("settings.spellcheck"), toggle(s.spellcheck, (v) => void update({ spellcheck: v }))),
     row(t("settings.autosave"), autosave, t("settings.autosaveHelp")),
+    h("h3", {}, t("settings.git")),
+    row(
+      t("settings.gitAuto"),
+      select(
+        String(s.gitAutoCommitMinutes),
+        [["0", t("settings.gitAutoOff")], ...[...new Set([5, 15, 30, 60, s.gitAutoCommitMinutes])].filter((n) => n > 0).sort((a, b) => a - b).map((n): [string, string] => [String(n), t("settings.gitAutoEvery", { n })])],
+        (v) => void update({ gitAutoCommitMinutes: Number(v) }),
+      ),
+      t("settings.gitAutoHelp"),
+    ),
+    row(t("settings.gitAutoSync"), toggle(s.gitAutoSync, (v) => void update({ gitAutoSync: v }))),
     h("h3", {}, t("settings.privacy")),
     row(t("settings.remoteMedia"), toggle(s.remoteMedia, (v) => void update({ remoteMedia: v })), t("settings.remoteMediaHelp")),
     h("p", { class: "muted small" }, t("settings.noTelemetry")),

@@ -741,7 +741,7 @@ impl Workspace {
     }
 }
 
-fn conflict_stamp(ms: u64) -> String {
+pub fn conflict_stamp(ms: u64) -> String {
     // UTC date and time, file-name safe: 2026-12-12 221530
     let secs = ms / 1000;
     let days = secs / 86400;

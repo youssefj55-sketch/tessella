@@ -132,10 +132,75 @@ thème sombre en français.
   sont en mode lecture) : M5.
 - Couleur d'accent du système lue depuis GNOME : M10.
 - Canvas : M10.
-- Git natif dans l'interface : M4.
 - Mesures de l'application entière (démarrage à froid, RAM au repos, latence de frappe)
   et comparaison avec Obsidian : M11, dans BENCHMARK_REPORT.md.
 
+## M3 — Paquet .deb et intégration Ubuntu : terminé
+
+`packaging/build-deb.sh` produit `tessella_<version>_<arch>.deb` (amd64 natif, arm64 en
+compilation croisée) :
+
+- binaire strippé dans `/usr/bin`, fichier `.desktop` (FR/EN, `MimeType=text/markdown`,
+  ouverture des `.md` depuis Fichiers), métadonnées AppStream, icônes 16 à 512 px et SVG,
+  page de manuel `tessella(1)`, copyright DEP-5, changelog, `THIRD_PARTY.md` ;
+- dépendances calculées par `dpkg-shlibdeps` (WebKitGTK 4.1, GTK 3…), `git` et
+  `gstreamer1.0-plugins-good` recommandés ;
+- ligne de commande : `--help`, `--version`, `tessella <dossier|fichier.md>`, options GTK
+  ignorées, code 2 pour une option inconnue.
+
+### Vérifications
+
+- lintian `--fail-on error,warning` : aucune erreur ni avertissement (amd64 et arm64),
+  une seule surcharge documentée (faux positif « libyaml embarquée » : yaml-rust2 reprend
+  ses messages d'erreur). `desktop-file-validate` sans remarque ; `appstreamcli validate` :
+  un seul avertissement, pas d'URL de site, car aucune adresse publique n'existe encore.
+- Test en conteneur vierge (`packaging/test-deb-container.sh`) : installation, page de
+  manuel, type MIME et icônes enregistrés, lancement sous écran virtuel avec une fenêtre
+  « Tessella » sur un vault, vault inchangé à l'octet près, mise à jour 0.1.0 → 0.1.1,
+  purge sans fichier restant :
+  - amd64 : **réussi sur Ubuntu 24.04.5 LTS et 26.04.1 LTS** ;
+  - arm64 (sous émulation qemu) : **réussi sur Ubuntu 24.04.5 LTS** ; 26.04 : @ARM2604@.
+- Dépôt APT signé (`packaging/apt-repo.sh`, `test-apt-repo.sh`) : dépôt construit avec
+  `apt-ftparchive`, signé avec une clé jetable créée pour le test, installé puis mis à jour
+  par `apt` dans un conteneur ; une clé absente est bien refusée. La vraie clé et
+  l'hébergement du dépôt restent à choisir par le propriétaire : rien n'a été signé avec
+  une vraie clé ni publié.
+- CI écrite (`.github/workflows/ci.yml`) : format, clippy, couverture ≥ 85 %, contrôle de
+  performance, licences, interface, bout en bout, paquet, tests en conteneur amd64 et
+  arm64. Aucun dépôt GitHub n'est relié : elle a été exécutée localement, étape par étape.
+
+## M4 — Historique, fusion, Git natif, renommages : terminé
+
+L'historique hors du vault, la surveillance externe et la fusion à trois voies étaient
+faits en M1/M2. Ajouts de M4 :
+
+- **Git natif** (ADR 0011) : panneau Git (branche suivie, en avance/en retard, liste des
+  modifications cliquables, message, Commit, Synchroniser, commits récents), création de
+  dépôt sur demande, commits Git d'une note dans son panneau Historique avec diff et
+  restauration, commandes de palette, commit automatique optionnel (5 à 60 min) suivi ou
+  non d'une synchronisation. Synchronisation sans perte : fusion ligne par ligne, sinon
+  copie de conflit de la version distante, commitée. Vault en sous-dossier d'un dépôt :
+  seul le vault est commité.
+- **Renommer un titre** (F2 ou clic droit dans le plan, ou palette), **un identifiant de
+  bloc** `^id` et **une propriété dans toutes les notes**, avec mise à jour de tous les
+  liens et rapport des liens non modifiables.
+
+### Tests
+
+- Cœur : 88 tests unitaires (dont 6 pour Git sur de vrais dépôts : deux clones et un dépôt
+  nu, même note modifiée des deux côtés, suppression contre modification, vault en
+  sous-dossier) + 2 préservation d'octets + 7 fuzz. Couverture des lignes : **93,4 %**.
+- Le fuzz a trouvé un faux positif dans son propre contrôle (texte échappé dans un
+  attribut entre guillemets) : contrôle corrigé, cas ajouté en test de régression.
+- Interface : 36 tests unitaires (5 nouveaux pour le panneau Git).
+- Bout en bout : **19/19** sur le binaire release (deux exécutions de suite), dont
+  renommage d'un titre et d'un bloc avec liens réécrits, et Git : création du dépôt depuis
+  l'interface, commit, puis synchronisation réelle avec un autre clone (réception de sa
+  modification dans la note ouverte, envoi de la modification locale).
+- Capture : `docs/screenshots/git-panel.png`.
+
 ## Prochain jalon
 
-M3 : paquet .deb et intégration Ubuntu.
+M5 : requêtes TQL (tableaux, listes, tâches), tâches, notes quotidiennes, calendrier,
+modèles, kanban, vues base de données sur les propriétés ; collage et dépôt de fichiers
+joints ; callouts dans l'aperçu en direct.
