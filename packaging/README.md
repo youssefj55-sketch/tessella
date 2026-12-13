@@ -45,7 +45,9 @@ DEB_ARCH=arm64 packaging/build-deb.sh
 
 On Ubuntu 24.04, `libpango1.0-dev:arm64` conflicts with the amd64 one over a
 GObject introspection file that the build does not use; install it with
-`dpkg -i --force-overwrite`.
+`dpkg -i --force-overwrite`. `libwebkit2gtk-4.1-dev` cannot be installed for
+both architectures at once, so a cross-build replaces the amd64 one until it
+is reinstalled. Building on an arm64 machine (as the CI does) avoids this.
 
 ## Test in clean containers
 
