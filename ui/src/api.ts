@@ -30,6 +30,15 @@ export interface PropertyInfo { name: string; count: number; kind: PropKind }
 export interface MatchSpan { line: number; text: string; spans: [number, number][] }
 export interface SearchHit { path: string; matches: MatchSpan[] }
 export interface SearchResult { total: number; hits: SearchHit[] }
+export type TqlValue =
+  | { t: "Null" }
+  | { t: "Bool"; v: boolean }
+  | { t: "Number" | "Text" | "Date" | "Duration"; v: string }
+  | { t: "List"; v: TqlValue[] }
+  | { t: "Link"; v: [string, string] };
+export interface TqlRow { path: string; line: number | null; status: string | null; text: string | null; cells: TqlValue[] }
+export interface TqlGroup { key: TqlValue | null; rows: TqlRow[] }
+export interface TqlResult { kind: "table" | "list" | "task"; headers: string[]; id_column: boolean; groups: TqlGroup[]; total: number; truncated: boolean }
 export type Sort = "name-asc" | "name-desc" | "modified-desc" | "modified-asc";
 export interface BacklinkHit { source: string; line: number; context: string; subpath: string | null; embed: boolean }
 export interface MentionHit { source: string; line: number; context: string; start: number; end: number }
@@ -101,6 +110,8 @@ export const api = {
   setProperty: (path: string, key: string, value: PropValue | null) => c<null>("set_property", { path, key, value }),
   renamePropertyKey: (path: string, old: string, newName: string) => c<null>("rename_property_key", { path, old, new: newName }),
   search: (query: string, sort: Sort = "name-asc", limit = 200) => c<SearchResult>("search", { query, sort, limit }),
+  tql: (query: string, origin: string) => c<TqlResult>("tql", { query, origin, utcOffsetMin: -new Date().getTimezoneOffset() }),
+  toggleTask: (path: string, line: number, text: string, doneDate: string | null) => c<string>("toggle_task", { path, line, text, doneDate }),
   switcher: (query: string, limit = 50) => c<SwitchItem[]>("switcher", { query, limit }),
   backlinks: (path: string) => c<BacklinkHit[]>("backlinks", { path }),
   outgoing: (path: string) => c<OutLink[]>("outgoing", { path }),

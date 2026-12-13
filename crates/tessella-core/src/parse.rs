@@ -622,49 +622,123 @@ fn attach_block_id(blocks: &mut [Block], pos: usize, id: String) {
     }
 }
 
-fn date_after(raw: &str, marker: &str) -> Option<String> {
-    let i = raw.find(marker)?;
-    let rest = raw[i + marker.len()..].trim_start();
-    let d: String = rest.chars().take(10).collect();
-    if d.len() == 10
-        && d.as_bytes()[4] == b'-'
-        && d.as_bytes()[7] == b'-'
-        && d.chars().filter(|c| c.is_ascii_digit()).count() == 8
-    {
-        Some(d)
-    } else {
-        None
-    }
+/// A `YYYY-MM-DD` date starting at byte `at` (after optional spaces).
+fn date_at(raw: &str, at: usize) -> Option<String> {
+    let rest = raw[at..].trim_start().as_bytes();
+    let d = rest.get(..10)?;
+    let ok = d.iter().enumerate().all(|(i, b)| match i {
+        4 | 7 => *b == b'-',
+        _ => b.is_ascii_digit(),
+    });
+    ok.then(|| String::from_utf8_lossy(d).into_owned())
+}
+
+/// Reads a task's dates, priority, recurrence and tags from its text (the
+/// part after the checkbox).
+pub fn task_from_text(status: char, raw: &str, line: usize) -> Task {
+    make_task(status, raw, line, 0..0)
+}
+
+/// Like [`task_from_text`] but leaves `tags` empty, which is much cheaper;
+/// see [`task_tags`].
+pub fn task_meta(status: char, raw: &str, line: usize) -> Task {
+    task_without_tags(status, raw, line, 0..0)
+}
+
+/// Tags written in a task's text.
+pub fn task_tags(raw: &str) -> Vec<String> {
+    tag_re()
+        .captures_iter(raw)
+        .filter_map(|c| {
+            let n = c.get(1).unwrap().as_str().trim_end_matches('/');
+            valid_tag(n).then(|| n.to_string())
+        })
+        .collect()
 }
 
 fn make_task(status: char, raw: &str, line: usize, range: Range<usize>) -> Task {
-    let due = date_after(raw, "📅")
-        .or_else(|| date_after(raw, "[due::"))
-        .or_else(|| date_after(raw, "due::"));
-    let scheduled = date_after(raw, "⏳")
-        .or_else(|| date_after(raw, "[scheduled::"))
-        .or_else(|| date_after(raw, "scheduled::"));
-    let start = date_after(raw, "🛫")
-        .or_else(|| date_after(raw, "[start::"))
-        .or_else(|| date_after(raw, "start::"));
-    let done_date = date_after(raw, "✅")
-        .or_else(|| date_after(raw, "[completion::"))
-        .or_else(|| date_after(raw, "completion::"));
-    let priority = if raw.contains("🔺") {
-        Some(5)
-    } else if raw.contains("⏫") {
-        Some(4)
-    } else if raw.contains("🔼") {
-        Some(3)
-    } else if raw.contains("🔽") {
-        Some(1)
-    } else if raw.contains("⏬") {
-        Some(0)
-    } else {
-        None
+    let mut t = task_without_tags(status, raw, line, range);
+    t.tags = task_tags(raw);
+    t
+}
+
+fn task_without_tags(status: char, raw: &str, line: usize, range: Range<usize>) -> Task {
+    // One pass records where each marker first appears; the searches below
+    // then read only from those positions. Markers are emoji or `key::`
+    // inline fields, so plain ASCII text without `::` carries none.
+    #[derive(Default, Clone, Copy)]
+    struct Spots {
+        emoji: Option<usize>,
+        bracket: Option<usize>,
+        plain: Option<usize>,
+    }
+    let (mut due, mut scheduled, mut start, mut done) = (
+        Spots::default(),
+        Spots::default(),
+        Spots::default(),
+        Spots::default(),
+    );
+    let mut prio = [false; 5];
+    let mut recur: Option<usize> = None;
+    if !raw.is_ascii() {
+        for (i, c) in raw.char_indices() {
+            let after = i + c.len_utf8();
+            match c {
+                '📅' => {
+                    due.emoji.get_or_insert(after);
+                }
+                '⏳' => {
+                    scheduled.emoji.get_or_insert(after);
+                }
+                '🛫' => {
+                    start.emoji.get_or_insert(after);
+                }
+                '✅' => {
+                    done.emoji.get_or_insert(after);
+                }
+                '🔺' => prio[4] = true,
+                '⏫' => prio[3] = true,
+                '🔼' => prio[2] = true,
+                '🔽' => prio[1] = true,
+                '⏬' => prio[0] = true,
+                '🔁' => {
+                    recur.get_or_insert(after);
+                }
+                _ => {}
+            }
+        }
+    }
+    let bytes = raw.as_bytes();
+    let mut from = 0;
+    while let Some(k) = raw[from..].find("::").map(|k| k + from) {
+        from = k + 2;
+        let key_start = bytes[..k]
+            .iter()
+            .rposition(|b| !b.is_ascii_alphabetic())
+            .map_or(0, |j| j + 1);
+        let spots = match &raw[key_start..k] {
+            "due" => &mut due,
+            "scheduled" => &mut scheduled,
+            "start" => &mut start,
+            "completion" => &mut done,
+            _ => continue,
+        };
+        if key_start > 0 && bytes[key_start - 1] == b'[' {
+            spots.bracket.get_or_insert(from);
+        }
+        spots.plain.get_or_insert(from);
+    }
+    let pick = |s: Spots| {
+        [s.emoji, s.bracket, s.plain]
+            .into_iter()
+            .flatten()
+            .find_map(|at| date_at(raw, at))
     };
-    let recurrence = raw.find("🔁").map(|i| {
-        let rest = &raw[i + "🔁".len()..];
+    // Highest marker wins: 🔺 5, ⏫ 4, 🔼 3, 🔽 1, ⏬ 0.
+    const LEVELS: [u8; 5] = [0, 1, 3, 4, 5];
+    let priority = (0..5).rev().find(|&p| prio[p]).map(|p| LEVELS[p]);
+    let recurrence = recur.map(|i| {
+        let rest = &raw[i..];
         let end = rest
             .find(|c: char| {
                 matches!(
@@ -675,25 +749,18 @@ fn make_task(status: char, raw: &str, line: usize, range: Range<usize>) -> Task 
             .unwrap_or(rest.len());
         rest[..end].trim().to_string()
     });
-    let tags = tag_re()
-        .captures_iter(raw)
-        .filter_map(|c| {
-            let n = c.get(1).unwrap().as_str().trim_end_matches('/');
-            valid_tag(n).then(|| n.to_string())
-        })
-        .collect();
     Task {
         status,
         text: raw.trim().to_string(),
         line,
         range,
-        due,
-        scheduled,
-        start,
-        done_date,
+        due: pick(due),
+        scheduled: pick(scheduled),
+        start: pick(start),
+        done_date: pick(done),
         priority,
         recurrence,
-        tags,
+        tags: Vec::new(),
     }
 }
 
@@ -830,6 +897,29 @@ mod tests {
         assert_eq!(d.tasks[2].status, '/');
         assert_eq!(d.tasks[2].recurrence.as_deref(), Some("every week"));
         assert_eq!(d.tasks[3].text, "quoted");
+    }
+
+    #[test]
+    fn task_inline_fields_and_markers() {
+        let t = task_meta(
+            ' ',
+            "é overdue:: 2020-01-01 [due:: 2026-05-02] start::2026-04-01 🔽 🔺",
+            3,
+        );
+        assert_eq!(t.due.as_deref(), Some("2026-05-02"));
+        assert_eq!(t.start.as_deref(), Some("2026-04-01"));
+        assert_eq!(t.priority, Some(5));
+        assert!(t.tags.is_empty());
+        // An emoji date wins over a field; a broken emoji date falls back.
+        let t = task_meta(
+            ' ',
+            "a [due:: 2026-05-02] 📅 2026-06-01 ⏳ 2026-1 scheduled:: 2026-07-07",
+            0,
+        );
+        assert_eq!(t.due.as_deref(), Some("2026-06-01"));
+        assert_eq!(t.scheduled.as_deref(), Some("2026-07-07"));
+        assert_eq!(task_meta(' ', "plain text", 0).due, None);
+        assert_eq!(task_tags("x #a/b #1 #c"), vec!["a/b", "c"]);
     }
 
     #[test]

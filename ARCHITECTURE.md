@@ -5,8 +5,8 @@
 ```
 ┌──────────────────────────────── tessella (binaire Tauri 2) ───────────────────────────────┐
 │  ui/ (TypeScript strict, Vite)                                                              │
-│   ├─ éditeur CodeMirror 6 (source / aperçu en direct) + rendu lecture (HTML du cœur)       │
-│   ├─ panneaux : fichiers, recherche, backlinks, plan, tags, propriétés, calendrier, graphe  │
+│   ├─ éditeur CodeMirror 6 (source / aperçu en direct) + rendu lecture (HTML du cœur)         │
+│   ├─ panneaux : fichiers, recherche, backlinks, plan, tags, propriétés, calendrier, graphe   │
 │   └─ hôte de plugins : Web Workers isolés + permissions                                      │
 │            │  IPC Tauri (commandes typées, JSON)                                            │
 │  app/src-tauri (Rust) — couche mince : commandes, fenêtres, portail XDG, notifications      │
@@ -15,10 +15,11 @@
 │   ├─ parse    : Markdown → Document (titres, blocs, liens, embeds, tags, tâches, frontmatter)│
 │   ├─ vault    : parcours, résolution des liens, écritures atomiques, renommage + liens       │
 │   ├─ index    : backlinks, tags, propriétés, tâches, index plein texte, cache persistant     │
-│   ├─ query    : langage de recherche (opérateurs type Obsidian) + TQL (tableaux, tâches)    │
+│   ├─ query    : langage de recherche (opérateurs type Obsidian)                              │
+│   ├─ tql      : requêtes TABLE / LIST / TASK sur l'index (blocs de requête, ADR 0012)        │
 │   ├─ history  : historique des versions (blobs zstd dédupliqués)                             │
-│   ├─ watch    : surveillance inotify, détection des modifications externes, fusion 3 voies │
-│   ├─ git      : `git` du système, non interactif ; synchro avec fusion sans perte (ADR 0011)│
+│   ├─ watch    : surveillance inotify, détection des modifications externes, fusion 3 voies   │
+│   ├─ git      : `git` du système, non interactif ; synchro avec fusion sans perte (ADR 0011) │
 │   └─ render   : HTML (lecture, export, publication)                                           │
 │  crates/tessella-sync   : protocole chiffré E2E, client, serveur (binaire + Docker), P2P LAN │
 │  crates/tessella-export : site statique                                                       │

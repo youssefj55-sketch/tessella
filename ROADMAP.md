@@ -7,10 +7,10 @@
 | M2 | Application Tauri 2 + UI : éditeur CM6 (source, aperçu en direct, lecture), explorateur, onglets, sélecteur rapide, palette, recherche, backlinks, plan, tags, propriétés | e2e verts sous Xvfb |
 | M3 | Paquet .deb : .desktop, MIME, icônes, AppStream, man, lintian, test conteneur Ubuntu vierge (install/lancement/mise à jour/désinstallation), dépôt APT signé (scripts) | lintian sans erreur, test conteneur vert |
 | M4 | Historique des versions, surveillance externe + fusion, Git natif, renommage avec mise à jour des liens (fichiers, titres, blocs) | tests d'intégration verts |
-| M5 | TQL (tableaux, listes, tâches), tâches, notes quotidiennes, calendrier, modèles, kanban | tests verts |
+| M5 | TQL (tableaux, listes, tâches) **fait** ; notes quotidiennes/périodiques, calendrier, modèles, kanban, vues Bases (tableau, cartes, liste) et lecture des `.base` simples, fichiers joints collés/déposés, callouts en aperçu en direct | tests verts |
 | M6 | Graphe WebGL global/local | 60 i/s à 10 000 nœuds mesurés |
 | M7 | Export site statique | site généré testé |
 | M8 | Sync E2E : serveur + Docker, client, P2P LAN, fusion sans perte | tests d'intégration verts |
 | M9 | Plugins isolés + API typée | tests verts |
-| M10 | Canvas, Vim, i18n FR/EN, accessibilité, thème/accent système, URI, fenêtres multiples, export PDF, diapositives | tests verts |
+| M10 | Canvas, Vim, i18n FR/EN, accessibilité, thème/accent système, URI, panneaux divisés et fenêtres multiples, export PDF, diapositives, favoris, espaces de travail, raccourcis personnalisés, extraits CSS, rechercher/remplacer dans tout le vault | tests verts |
 | M11 | BENCHMARK_REPORT.md, README complet, captures | critères de fin |

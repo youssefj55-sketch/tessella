@@ -12,6 +12,7 @@ import { drawSelection, dropCursor, EditorView, highlightActiveLine, keymap, lin
 import { tags as t } from "@lezer/highlight";
 import { linkCompletion, tagCompletion, type CompletionSource } from "./complete";
 import { frontmatterPreview, frontmatterRange, linkClicks, livePreview, previewHost, type PreviewHost } from "./livepreview";
+import { queryPreview } from "./querypreview";
 import { hashtag, tessellaMarkdown } from "./syntax";
 
 export type Mode = "live" | "source";
@@ -130,7 +131,7 @@ export const insertLink: StateCommand = ({ state, dispatch }) => {
 };
 
 function modeExtensions(mode: Mode): Extension {
-  return mode === "live" ? [livePreview(true), frontmatterPreview] : livePreview(false);
+  return mode === "live" ? [livePreview(true), frontmatterPreview, queryPreview] : livePreview(false);
 }
 
 /** Proportional text in the editor (CodeMirror defaults to monospace). */
@@ -150,7 +151,7 @@ export interface Editor {
   destroy(): void;
 }
 
-export function createEditor(parent: HTMLElement, text: string, opts: EditorOptions, host: PreviewHost, src: CompletionSource, onChange: (tr: Transaction) => void): Editor {
+export function createEditor(parent: HTMLElement, text: string, opts: EditorOptions, host: PreviewHost, src: CompletionSource, onChange: (tr: Transaction) => void, extra: Extension = []): Editor {
   const modeC = new Compartment();
   const numbersC = new Compartment();
   const attrsC = new Compartment();
@@ -165,6 +166,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
     selection: { anchor: bodyStart(text) },
     extensions: [
       previewHost.of(host),
+      extra,
       baseTheme,
       modeC.of(modeExtensions(opts.mode)),
       numbersC.of(opts.lineNumbers ? [lineNumbers(), foldGutter()] : []),

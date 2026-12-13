@@ -284,6 +284,38 @@ fn bench_search(idx: &Index, runs: usize) -> serde_json::Value {
     serde_json::Value::Array(rows)
 }
 
+const TQL_QUERIES: &[&str] = &[
+    "LIST FROM #t7 LIMIT 50",
+    "TABLE status, score FROM #t3 WHERE score > 50 SORT score DESC LIMIT 50",
+    "TABLE length(file.tags) AS n, file.inlinks WHERE status = \"doing\" SORT file.inlinks DESC LIMIT 20",
+    "LIST GROUP BY status",
+    "TASK WHERE !completed AND due <= 2027-01-07 SORT due LIMIT 100",
+];
+
+fn bench_tql(idx: &Index, runs: usize) -> serde_json::Value {
+    let env = tessella_core::tql::Env {
+        origin: String::new(),
+        now_ms: 1_797_000_000_000,
+        utc_offset_min: 0,
+        max_rows: 5000,
+    };
+    let mut rows = Vec::new();
+    for q in TQL_QUERIES {
+        let parsed = tessella_core::tql::parse_tql(q).expect("tql");
+        let mut times = Vec::new();
+        let mut count = 0;
+        for _ in 0..runs {
+            let t = Instant::now();
+            let r = tessella_core::tql::run(idx, &parsed, &env).expect("run");
+            times.push(t.elapsed().as_secs_f64() * 1000.0);
+            count = r.total;
+        }
+        let max = times.iter().cloned().fold(0.0, f64::max);
+        rows.push(serde_json::json!({"query": q, "results": count, "median_ms": median(&mut times), "max_ms": max}));
+    }
+    serde_json::Value::Array(rows)
+}
+
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
         .position(|a| a == name)
@@ -319,11 +351,37 @@ fn main() {
                 .unwrap_or(10);
             let (idx, iv) = bench_index(Path::new(&args[2]));
             let sv = bench_search(&idx, runs);
+            let tv = bench_tql(&idx, runs);
             println!(
                 "{}",
-                serde_json::to_string_pretty(&serde_json::json!({"index": iv, "search": sv}))
-                    .unwrap()
+                serde_json::to_string_pretty(
+                    &serde_json::json!({"index": iv, "search": sv, "tql": tv})
+                )
+                .unwrap()
             );
+        }
+        "tql" => {
+            // tessella-bench tql DIR "QUERY" [QUERY…]: times ad-hoc queries.
+            let (idx, _) = bench_index(Path::new(&args[2]));
+            let env = tessella_core::tql::Env {
+                origin: String::new(),
+                now_ms: 1_797_000_000_000,
+                utc_offset_min: 0,
+                max_rows: 5000,
+            };
+            for q in &args[3..] {
+                let parsed = tessella_core::tql::parse_tql(q).expect("tql");
+                let mut times = Vec::new();
+                let mut total = 0;
+                for _ in 0..5 {
+                    let t = Instant::now();
+                    total = tessella_core::tql::run(&idx, &parsed, &env)
+                        .expect("run")
+                        .total;
+                    times.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                println!("{:8.1} ms {total:>7}  {q}", median(&mut times));
+            }
         }
         "save-cache" => {
             let (idx, mut iv) = bench_index(Path::new(&args[2]));

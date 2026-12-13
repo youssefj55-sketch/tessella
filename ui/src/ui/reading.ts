@@ -4,11 +4,23 @@
 
 import { LanguageDescription } from "@codemirror/language";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
+import { renderQueryBlock, type QueryHost } from "./tql";
 
 let mermaidId = 0;
 
-export async function enhanceReading(root: HTMLElement): Promise<void> {
+/** Runs (or re-runs) the query blocks of a reading view. */
+export function runQueries(root: HTMLElement, host: QueryHost): Promise<void>[] {
   const jobs: Promise<void>[] = [];
+  for (const el of root.querySelectorAll<HTMLElement>(".tql-block[data-lang]")) {
+    const src = el.dataset.src ?? el.querySelector(".tql-src")?.textContent ?? "";
+    el.dataset.src = src;
+    jobs.push(renderQueryBlock(el, el.dataset.lang ?? "tql", src.replace(/\n$/, ""), host));
+  }
+  return jobs;
+}
+
+export async function enhanceReading(root: HTMLElement, queries?: QueryHost): Promise<void> {
+  const jobs: Promise<void>[] = queries ? runQueries(root, queries) : [];
   const math = root.querySelectorAll<HTMLElement>(".math");
   if (math.length) {
     jobs.push(

@@ -21,6 +21,7 @@ pub mod query;
 pub mod refactor;
 pub mod render;
 pub mod textindex;
+pub mod tql;
 pub mod vault;
 pub mod watch;
 

@@ -13,6 +13,7 @@ use tessella_core::props::{PropKind, PropValue};
 use tessella_core::query::{self, SearchResult, SortOrder};
 use tessella_core::refactor::{self, Plan};
 use tessella_core::render::{self, RenderOptions, Resolver};
+use tessella_core::tql::{self, TqlResult};
 use tessella_core::vault::{self, FileKind, Vault};
 use tessella_core::watch::{FsChange, OwnWrites};
 use tessella_core::{cache, fuzzy, propedit, Error};
@@ -522,6 +523,74 @@ impl Workspace {
         Ok(query::search(&self.index, &parsed, sort.into(), limit))
     }
 
+    /// Runs a TQL query written in `origin`.
+    pub fn tql(&self, src: &str, origin: &str, utc_offset_min: i32) -> Result<TqlResult> {
+        let env = tql::Env {
+            origin: origin.to_string(),
+            now_ms: history::now_ms() as i64,
+            utc_offset_min: utc_offset_min.clamp(-16 * 60, 16 * 60),
+            max_rows: 5000,
+        };
+        tql::execute(&self.index, src, &env)
+    }
+
+    /// Ticks or unticks the task on `line` (0-based) of a note, after checking
+    /// that its text is still `text`, so a stale view never changes the wrong
+    /// line. With `done_date`, completing adds `✅ date` and reopening removes
+    /// it. Returns the new status.
+    pub fn toggle_task(
+        &mut self,
+        path: &str,
+        line: usize,
+        text: &str,
+        done_date: Option<&str>,
+    ) -> Result<char> {
+        let bytes = self.index.vault.read(path)?;
+        let src = String::from_utf8(bytes).map_err(|_| Error::Other("not a text file".into()))?;
+        let mut start = 0;
+        for _ in 0..line {
+            match src[start..].find('\n') {
+                Some(i) => start += i + 1,
+                None => return Err(Error::Conflict("the task has moved".into())),
+            }
+        }
+        let end = src[start..].find('\n').map_or(src.len(), |i| start + i);
+        let body = src[start..end]
+            .strip_suffix('\r')
+            .unwrap_or(&src[start..end]);
+        let (status, open, rest) =
+            task_parts(body).ok_or_else(|| Error::Conflict("the task has moved".into()))?;
+        if rest.trim() != text.trim() {
+            return Err(Error::Conflict("the task has changed".into()));
+        }
+        let done = status == ' ';
+        let new_status = if done { 'x' } else { ' ' };
+        let mut new_rest = rest.to_string();
+        if let Some(date) = done_date.filter(|d| d.len() == 10) {
+            if done && !rest.contains('✅') {
+                new_rest = format!("{} ✅ {date}", rest.trim_end());
+            } else if !done {
+                new_rest = strip_done_date(rest);
+            }
+        }
+        let mut line_text = String::with_capacity(body.len() + 16);
+        line_text.push_str(&body[..open]);
+        line_text.push(new_status);
+        line_text.push(']');
+        let after = &body[open + status.len_utf8() + 1..];
+        let gap = &after[..after.len() - after.trim_start().len()];
+        line_text.push_str(gap);
+        line_text.push_str(&new_rest);
+        let cr = if src[start..end].ends_with('\r') {
+            "\r"
+        } else {
+            ""
+        };
+        let out = format!("{}{}{}{}", &src[..start], line_text, cr, &src[end..]);
+        self.write(path, out.as_bytes(), Reason::Edit)?;
+        Ok(new_status)
+    }
+
     pub fn switcher(&self, q: &str, limit: usize) -> Vec<SwitchItem> {
         let mut out: Vec<SwitchItem> = Vec::new();
         if q.trim().is_empty() {
@@ -769,6 +838,53 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
+/// Splits a task line into (status, byte offset of the status, text after
+/// the checkbox), allowing indentation, quotes and any list marker.
+fn task_parts(line: &str) -> Option<(char, usize, &str)> {
+    let mut rest = line.trim_start();
+    while let Some(r) = rest.strip_prefix('>') {
+        rest = r.trim_start();
+    }
+    let marker = if rest.starts_with(['-', '*', '+']) {
+        1
+    } else {
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 || !rest[digits..].starts_with(['.', ')']) {
+            return None;
+        }
+        digits + 1
+    };
+    let after = &rest[marker..];
+    let spaced = after.trim_start();
+    if spaced.len() == after.len() || !spaced.starts_with('[') {
+        return None;
+    }
+    let mut chars = spaced[1..].chars();
+    let status = chars.next()?;
+    if chars.next() != Some(']') {
+        return None;
+    }
+    let open = line.len() - spaced.len() + 1;
+    let text = &spaced[1 + status.len_utf8() + 1..];
+    if !(text.is_empty() || text.starts_with(char::is_whitespace)) {
+        return None;
+    }
+    Some((status, open, text.trim_start()))
+}
+
+fn strip_done_date(text: &str) -> String {
+    let Some(i) = text.find('✅') else {
+        return text.to_string();
+    };
+    let after = text[i + '✅'.len_utf8()..].trim_start();
+    let date_len = after
+        .bytes()
+        .take_while(|b| b.is_ascii_digit() || *b == b'-')
+        .count();
+    let tail = &after[date_len..];
+    format!("{}{}", text[..i].trim_end(), tail)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -794,6 +910,62 @@ mod tests {
             files.iter().filter(|(p, _)| p.ends_with(".md")).count()
         );
         (d, state, w)
+    }
+
+    #[test]
+    fn toggle_task_checks_the_line_and_keeps_every_other_byte() {
+        let text = "# T\r\n- [ ] un 📅 2026-12-14\r\n> 1. [x]  deux ✅ 2026-12-01\r\n  * [/] trois\r\n- [ ]\r\nfin";
+        let (d, _s, mut w) = ws(&[("t.md", text)]);
+        let read = || fs::read_to_string(d.path().join("t.md")).unwrap();
+        assert_eq!(
+            w.toggle_task("t.md", 1, "un 📅 2026-12-14", Some("2026-12-13"))
+                .unwrap(),
+            'x'
+        );
+        assert_eq!(
+            read(),
+            text.replace(
+                "- [ ] un 📅 2026-12-14",
+                "- [x] un 📅 2026-12-14 ✅ 2026-12-13"
+            )
+        );
+        assert_eq!(
+            w.toggle_task("t.md", 2, "deux ✅ 2026-12-01", Some("2026-12-13"))
+                .unwrap(),
+            ' '
+        );
+        assert!(read().contains("> 1. [ ]  deux\r\n"));
+        assert_eq!(w.toggle_task("t.md", 3, "trois", None).unwrap(), ' ');
+        assert!(read().contains("  * [ ] trois\r\n"));
+        assert_eq!(w.toggle_task("t.md", 4, "", None).unwrap(), 'x');
+        assert!(read().ends_with("- [x]\r\nfin"));
+        // A stale view changes nothing.
+        let before = read();
+        assert!(matches!(
+            w.toggle_task("t.md", 1, "autre", None),
+            Err(Error::Conflict(_))
+        ));
+        assert!(matches!(
+            w.toggle_task("t.md", 0, "T", None),
+            Err(Error::Conflict(_))
+        ));
+        assert!(matches!(
+            w.toggle_task("t.md", 40, "", None),
+            Err(Error::Conflict(_))
+        ));
+        assert_eq!(read(), before);
+        assert!(task_parts("-[ ] x").is_none());
+        assert!(task_parts("- [ ]x").is_none());
+        assert!(task_parts("1 [ ] x").is_none());
+    }
+
+    #[test]
+    fn tql_runs_from_the_workspace() {
+        let (_d, _s, w) = ws(&[("a.md", "---\nn: 2\n---\n"), ("b.md", "---\nn: 1\n---\n")]);
+        let r = w.tql("LIST n SORT n", "a.md", 0).unwrap();
+        let rows: Vec<_> = r.groups[0].rows.iter().map(|r| r.path.as_str()).collect();
+        assert_eq!(rows, vec!["b.md", "a.md"]);
+        assert!(w.tql("LIST WHERE (", "a.md", 0).is_err());
     }
 
     #[test]

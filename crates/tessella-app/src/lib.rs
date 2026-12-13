@@ -21,6 +21,7 @@ use tessella_core::history::{DiffHunk, Version};
 use tessella_core::index::{BacklinkHit, MentionHit, TagCount};
 use tessella_core::props::PropValue;
 use tessella_core::query::SearchResult;
+use tessella_core::tql::TqlResult;
 use tessella_core::watch::VaultWatcher;
 
 /// URL prefix of Tauri's asset protocol on Linux (see `convertFileSrc`).
@@ -407,6 +408,29 @@ fn search(
 }
 
 #[tauri::command]
+fn tql(
+    state: State<AppState>,
+    query: String,
+    origin: String,
+    utc_offset_min: i32,
+) -> Res<TqlResult> {
+    with_ws(&state, |w| w.tql(&query, &origin, utc_offset_min))
+}
+
+#[tauri::command]
+fn toggle_task(
+    state: State<AppState>,
+    path: String,
+    line: usize,
+    text: String,
+    done_date: Option<String>,
+) -> Res<char> {
+    with_ws(&state, |w| {
+        w.toggle_task(&path, line, &text, done_date.as_deref())
+    })
+}
+
+#[tauri::command]
 fn switcher(state: State<AppState>, query: String, limit: Option<usize>) -> Res<Vec<SwitchItem>> {
     with_ws(&state, |w| Ok(w.switcher(&query, limit.unwrap_or(50))))
 }
@@ -589,6 +613,8 @@ pub fn run() {
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             vault_open,
+            tql,
+            toggle_task,
             vault_close,
             vault_save_cache,
             take_pending_open,

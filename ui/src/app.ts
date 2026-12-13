@@ -221,6 +221,32 @@ export class App implements NoteHost, PanelHost {
     }
   }
 
+  openPath(path: string, line: number | null, newTab: boolean): void {
+    void this.open(path, { line: line ?? undefined, newTab });
+  }
+
+  async toggleTaskIn(path: string, line: number, text: string, doneDate: string | null): Promise<void> {
+    for (const tab of this.tabs) if (tab.view instanceof NoteView && tab.view.path === path) await tab.view.save();
+    try {
+      await api.toggleTask(path, line, text, doneDate);
+    } catch (e) {
+      notice(t("tql.taskChanged", { error: e instanceof Error ? e.message : String(e) }), "error", 6000);
+    }
+    await this.onExternalChange([path]);
+    this.refreshAllQueries();
+  }
+
+  private queryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Re-runs the query blocks of every open note, soon. */
+  private refreshAllQueries(delay = 0): void {
+    if (this.queryTimer) clearTimeout(this.queryTimer);
+    this.queryTimer = setTimeout(() => {
+      this.queryTimer = null;
+      for (const tab of this.tabs) if (tab.view instanceof NoteView) tab.view.refreshQueries();
+    }, delay);
+  }
+
   current(): NoteView | null {
     const v = this.activeTab?.view;
     return v instanceof NoteView ? v : null;
@@ -240,6 +266,7 @@ export class App implements NoteHost, PanelHost {
       this.updateStatus(t("status.saved"));
       this.right.refresh();
     }
+    if (out.status !== "unchanged") this.refreshAllQueries(400);
   }
 
   failed(view: NoteView, e: unknown): void {
@@ -398,6 +425,7 @@ export class App implements NoteHost, PanelHost {
       }
     }
     this.scheduleListing();
+    this.refreshAllQueries(200);
     if (this.left.active === this.git) this.left.refresh();
   }
 

@@ -475,7 +475,16 @@ impl Ctx<'_> {
                         }
                         i += 1;
                     }
-                    if lang == "mermaid" {
+                    if matches!(lang.as_str(), "tql" | "query" | "dataview") {
+                        // Run by the interface, which replaces the source.
+                        let _ = writeln!(
+                            out,
+                            "<div class=\"tql-block\" data-lang=\"{}\"{}><pre class=\"tql-src\">{}</pre></div>",
+                            lang,
+                            line_attr(r),
+                            escape(&code)
+                        );
+                    } else if lang == "mermaid" {
                         let _ = writeln!(
                             out,
                             "<pre class=\"mermaid\"{}>{}</pre>",
@@ -844,6 +853,7 @@ fn sanitizer(opts: &RenderOptions) -> ammonia::Builder<'static> {
         "id",
         "title",
         "data-line",
+        "data-lang",
         "data-href",
         "data-tag",
         "data-callout",
@@ -1012,6 +1022,11 @@ mod tests {
             "{h}"
         );
         assert!(h.contains(r#"<code class="language-rust">let a = 1 &lt; 2;"#));
+        let q = r("```tql\nLIST WHERE a < \"<b>\"\n```\n");
+        assert!(
+            q.contains(r#"<div class="tql-block" data-lang="tql" data-line="0"><pre class="tql-src">LIST WHERE a &lt; "&lt;b&gt;""#),
+            "{q}"
+        );
         assert!(h.contains("visible") && !h.contains("hidden"));
     }
 

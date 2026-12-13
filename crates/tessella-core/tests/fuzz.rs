@@ -162,6 +162,32 @@ proptest! {
     }
 
     #[test]
+    fn tql_never_panics(
+        head in prop::sample::select(vec!["TABLE ", "LIST ", "TASK ", "TABLE WITHOUT ID ", ""]),
+        body in "[a-zA-Zé0-9 .,:#\\[\\]()\"'/<>=!+*-]{0,60}",
+    ) {
+        let idx = tql_vault();
+        let env = tessella_core::tql::Env { origin: "a.md".into(), now_ms: 1_800_000_000_000, utc_offset_min: 60, max_rows: 100 };
+        let _ = tessella_core::tql::execute(idx, &format!("{head}{body}"), &env);
+    }
+
+    #[test]
+    fn tql_token_soup_never_panics(
+        toks in prop::collection::vec(prop::sample::select(vec![
+            "TABLE", "LIST", "TASK", "FROM", "WHERE", "SORT", "GROUP", "BY", "LIMIT", "AS", "DESC",
+            "#x", "\"f\"", "[[a]]", "outgoing([[b]])", "search(\"t\")", "AND", "OR", "NOT", "-",
+            "n", "d", "m.k", "l", "file.name", "file.inlinks", "file.day", "this.n", "due", "text",
+            "completed", "today()", "now()", "date(d)", "max(l)", "sum(l)", "length(l)", "join(l)",
+            "round(n, 2)", "default(z, 1)", "1", "0", "2026-01-01", "7d", "\"x\"", "null", "true",
+            "+", "*", "/", "=", "!=", "<", ">=", "contains", ",", "(", ")",
+        ]), 0..16),
+    ) {
+        let idx = tql_vault();
+        let env = tessella_core::tql::Env { origin: "a.md".into(), now_ms: 1_800_000_000_000, utc_offset_min: -300, max_rows: 100 };
+        let _ = tessella_core::tql::execute(idx, &toks.join(" "), &env);
+    }
+
+    #[test]
     fn property_edits_touch_only_their_entry(
         before in "[a-z]{1,3}: [a-z0-9]{0,4}\n",
         after in "[a-z]{1,3}: [a-z0-9]{0,4}\n",
@@ -287,9 +313,28 @@ proptest! {
 #[test]
 fn heading_attribute_is_escaped() {
     let text = "$$\n#    `<script>x</script><img src=a onerror=b>\" onclick=\"c`";
-    let html = render::render(text, "a.md", &AnyResolver(text.to_string()), &render::RenderOptions::default());
+    let html = render::render(
+        text,
+        "a.md",
+        &AnyResolver(text.to_string()),
+        &render::RenderOptions::default(),
+    );
     assert!(!html.contains("<script"), "{html}");
     // The quote is escaped inside the attribute; in the code text it is plain text.
     assert!(html.contains("&quot; onclick=&quot;c\"><code>"), "{html}");
     assert!(html.contains("data-heading=\"&lt;script&gt;"), "{html}");
+}
+
+fn tql_vault() -> &'static Index {
+    use std::sync::OnceLock;
+    static IDX: OnceLock<(tempfile::TempDir, Index)> = OnceLock::new();
+    &IDX.get_or_init(|| {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("a.md"), "---\nn: 3\nd: 2026-01-02\nm:\n  k: v\nl: [1, x]\n---\n- [ ] t 📅 2026-01-01 #x\n[[b]]\n").unwrap();
+        fs::create_dir(d.path().join("f")).unwrap();
+        fs::write(d.path().join("f/b.md"), "#x/y [[a]]\n- [x] done ✅ 2026-01-03\n").unwrap();
+        let idx = Index::build(Vault::open(d.path()).unwrap()).unwrap();
+        (d, idx)
+    })
+    .1
 }

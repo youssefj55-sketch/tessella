@@ -8,7 +8,9 @@ import type { CompletionSource } from "../editor/complete";
 import type { PreviewHost } from "../editor/livepreview";
 import { t } from "../i18n";
 import { basename, h } from "./dom";
-import { enhanceReading } from "./reading";
+import { enhanceReading, runQueries } from "./reading";
+import { localDate, toggleTaskLine, wantsDoneDate, type QueryHost } from "./tql";
+import { queryHost, refreshQueries } from "../editor/querypreview";
 
 export type ViewMode = Mode | "reading";
 
@@ -18,6 +20,10 @@ export interface NoteHost extends PreviewHost, CompletionSource {
   saved(view: NoteView, outcome: SaveOutcome): void;
   failed(view: NoteView, error: unknown): void;
   openHref(href: string, newTab: boolean): void;
+  /** Opens a note at a 0-based line. */
+  openPath(path: string, line: number | null, newTab: boolean): void;
+  /** Ticks or unticks a task in another note (saving it first if open). */
+  toggleTaskIn(path: string, line: number, text: string, doneDate: string | null): Promise<void>;
 }
 
 export class NoteView {
@@ -32,6 +38,7 @@ export class NoteView {
   dirty = false;
   mode: ViewMode;
   readonly utf8: boolean;
+  readonly queries: QueryHost;
 
   constructor(
     public path: string,
@@ -47,6 +54,18 @@ export class NoteView {
     this.reading = h("article", { class: "reading markdown", tabindex: "0", "aria-label": t("note.reading", { name: basename(path) }) });
     this.el = h("div", { class: "note-view" }, this.editorHost, this.reading);
     if (!utf8) this.el.prepend(h("div", { class: "banner", role: "note" }, t("note.notUtf8")));
+    this.queries = {
+      origin: () => this.path,
+      openPath: (p, line, newTab) => host.openPath(p, line, newTab),
+      toggleTask: async (row) => {
+        const date = wantsDoneDate(row.text) ? localDate() : null;
+        if (row.path === this.path) {
+          this.toggleTaskLine(row.line, row.text, date);
+          await this.save();
+          this.refreshQueries();
+        } else await host.toggleTaskIn(row.path, row.line, row.text, date);
+      },
+    };
     const s = host.editorSettings();
     this.editor = createEditor(
       this.editorHost,
@@ -60,6 +79,7 @@ export class NoteView {
         this.schedule();
         host.changed(this);
       },
+      queryHost.of(this.queries),
     );
     this.reading.addEventListener("click", (e) => this.onReadingClick(e));
     this.reading.addEventListener("auxclick", (e) => this.onReadingClick(e));
@@ -93,7 +113,7 @@ export class NoteView {
     const html = await api.render(this.path, this.text());
     if (seq !== this.renderSeq) return;
     this.reading.innerHTML = html;
-    await enhanceReading(this.reading);
+    await enhanceReading(this.reading, this.queries);
   }
 
   scrollToLine(line: number): void {
@@ -191,7 +211,10 @@ export class NoteView {
       e.preventDefault();
       const li = box.closest<HTMLElement>("[data-line]");
       const line = Number(li?.dataset.line ?? box.dataset.line ?? NaN);
-      if (!Number.isNaN(line)) this.toggleTaskLine(line);
+      if (!Number.isNaN(line)) {
+        this.toggleTaskLine(line, null, null);
+        void this.renderReading();
+      }
       return;
     }
     const a = target.closest<HTMLAnchorElement>("a[href]");
@@ -205,15 +228,20 @@ export class NoteView {
     this.host.openHref(a.getAttribute("href") ?? "", e.ctrlKey || e.metaKey || e.button === 1);
   }
 
-  private toggleTaskLine(line: number): void {
+  /** Toggles the task on a 0-based line of this note; with `expect`, only if its text still matches. */
+  private toggleTaskLine(line: number, expect: string | null, doneDate: string | null): void {
     const doc = this.editor.view.state.doc;
     if (line + 1 > doc.lines) return;
     const l = doc.line(line + 1);
-    const m = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)(.)\]/.exec(l.text);
-    if (!m) return;
-    const at = l.from + m[1]!.length;
-    this.editor.view.dispatch({ changes: { from: at, to: at + 1, insert: m[2] === " " ? "x" : " " } });
-    void this.renderReading();
+    const next = toggleTaskLine(l.text, expect, doneDate);
+    if (next === null || next === l.text) return;
+    this.editor.view.dispatch({ changes: { from: l.from, to: l.to, insert: next } });
+  }
+
+  /** Re-runs the query blocks (the vault changed). */
+  refreshQueries(): void {
+    if (this.mode === "reading") void Promise.all(runQueries(this.reading, this.queries));
+    else this.editor.view.dispatch({ effects: refreshQueries.of(null) });
   }
 
   destroy(): void {

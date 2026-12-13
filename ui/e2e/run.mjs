@@ -51,6 +51,11 @@ write("Idées.md", "# Idées\n\nUne idée liée à [[Bienvenue]]. Tessella est r
 write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n\nMentionne Bienvenue sans lien.\n");
 write("Projets/Plan.md", "# Plan\n\n## Étape un\n\nDétails.\n\nPoint clé ^cle\n");
 write("Renvois.md", "Voir [[Plan#Étape un]] et [[Plan#^cle]].\n");
+write("Courses.md", "# Courses\n\n- [ ] pain\n- [ ] lait 📅 2026-12-20\n");
+write(
+  "Tableau.md",
+  "# Tableau\n\nIntro.\n\n```tql\nTABLE statut AS \"État\", length(file.tags) AS \"Tags\" FROM #demo\n```\n\n```tql\nTASK FROM \"Courses\" SORT text DESC\n```\n\nFin.\n",
+);
 write("Latin1.md", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
 const latin1 = readFileSync(join(vault, "Latin1.md"));
 
@@ -386,6 +391,29 @@ try {
     await until("clean", () => exec("return document.querySelector('.git-panel')?.textContent.includes('No changes since the last commit.')"));
     await shot("git-panel");
     await clickOnce("#tab-files");
+  });
+
+  await test("query blocks show live results and tick tasks in other notes", async () => {
+    await click(".tree [data-path='Tableau.md']");
+    await until("Tableau", () => exec("return document.querySelector('.title-input').value === 'Tableau'"));
+    const table = () => exec("const t = document.querySelector('.note-view:not([hidden]) .cm-query table'); return t && [...t.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent).join('|')).join(';')");
+    const rows = await until("table", table);
+    if (rows !== "Note|État|Tags;Bienvenue|en cours|2") throw new Error(`table: ${rows}`);
+    const tasks = () => exec("return [...document.querySelectorAll('.note-view:not([hidden]) .cm-query .tql-task')].map((li) => (li.querySelector('input').checked ? 'x ' : '  ') + li.querySelector('.tql-task-text').textContent).join(';')");
+    const before = await until("tasks", tasks);
+    if (before !== "  pain;  lait 📅 2026-12-20") throw new Error(`tasks: ${before}`);
+    await shot("query-blocks");
+    await clickOnce(".note-view:not([hidden]) .cm-query .tql-task:nth-child(2) input");
+    await until("Courses.md ticked", () => /^- \[x\] lait 📅 2026-12-20 ✅ \d{4}-\d{2}-\d{2}$/m.test(read("Courses.md")));
+    if (!read("Courses.md").includes("- [ ] pain\n")) throw new Error(read("Courses.md"));
+    await until("widget refreshed", async () => (await tasks()).startsWith("  pain;x lait"));
+    // Reading view runs the same blocks.
+    await keys("^e");
+    await until("reading table", () => exec("const r = document.querySelector('.note-view:not([hidden]) .reading'); return r && !r.hidden && r.querySelectorAll('.tql-result').length === 2 && r.querySelector('td a')?.textContent === 'Bienvenue'"));
+    await keys("^e");
+    // Clicking a result opens the note.
+    await clickOnce(".note-view:not([hidden]) .cm-query td a");
+    await until("Bienvenue opened", () => exec("return document.querySelector('.title-input').value === 'Bienvenue'"));
   });
 
   await test("settings switch the language and the theme", async () => {

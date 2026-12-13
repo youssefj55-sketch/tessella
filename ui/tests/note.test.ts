@@ -38,6 +38,8 @@ function host(): NoteHost & { saves: SaveOutcome[] } {
       throw e;
     },
     openHref: () => undefined,
+    openPath: () => undefined,
+    toggleTaskIn: async () => undefined,
     openLink: () => undefined,
     openUrl: () => undefined,
     resolveFile: async () => null,

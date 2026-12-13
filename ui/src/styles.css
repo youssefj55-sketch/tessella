@@ -1428,3 +1428,149 @@ button:disabled:hover {
 .git-log li {
   padding: 2px 0;
 }
+
+/* ---------- Query blocks (TQL and search) ---------- */
+
+.tql-block {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin: 8px 0 14px;
+  background: var(--bg-side);
+  font-family: var(--font-text);
+  white-space: normal;
+}
+
+.tql-block[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+.tql-block .tql-src {
+  margin: 0;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.tql-result ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.tql-result .tql-scroll {
+  overflow-x: auto;
+}
+
+.tql-result table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95em;
+}
+
+.tql-result th,
+.tql-result td {
+  border-bottom: 1px solid var(--border);
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tql-result th {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.tql-result .tql-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.tql-result td ul.tql-list-value {
+  padding-left: 16px;
+}
+
+.tql-group-key {
+  margin: 10px 0 4px;
+  font-size: 0.95em;
+}
+
+.tql-group:first-child .tql-group-key {
+  margin-top: 0;
+}
+
+.tql-count,
+.tql-foot,
+.tql-empty {
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.tql-foot {
+  margin: 6px 0 0;
+  text-align: right;
+}
+
+.tql-task {
+  list-style: none;
+  margin-left: -20px;
+}
+
+.tql-task-box {
+  margin-right: 6px;
+  accent-color: var(--accent);
+}
+
+.tql-task.is-done .tql-task-text {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.tql-task .tql-link {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.tql-matches {
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.tql-error {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
+.cm-query {
+  cursor: default;
+}
+
+.cm-query-edit {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.cm-query:hover .cm-query-edit,
+.cm-query-edit:focus-visible {
+  opacity: 1;
+}
+
+.tql-result a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.tql-result a:hover {
+  text-decoration: underline;
+}
+
+.cm-query .tql-result {
+  font-size: calc(var(--font-size) * 0.95);
+}

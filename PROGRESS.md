@@ -199,8 +199,39 @@ faits en M1/M2. Ajouts de M4 :
   modification dans la note ouverte, envoi de la modification locale).
 - Capture : `docs/screenshots/git-panel.png`.
 
-## Prochain jalon
+## M5 — Requêtes et organisation : en cours
 
-M5 : requêtes TQL (tableaux, listes, tâches), tâches, notes quotidiennes, calendrier,
-modèles, kanban, vues base de données sur les propriétés ; collage et dépôt de fichiers
-joints ; callouts dans l'aperçu en direct.
+### Fait : TQL, blocs de requête et tâches (ADR 0012, docs/TQL.md)
+
+- Langage TQL écrit par le cœur Rust (`tql.rs`) : `TABLE [WITHOUT ID]`, `LIST`, `TASK`,
+  `FROM` (tags, dossiers, `[[liens]]`, `outgoing([[…]])`, recherche, `and`/`or`/`-`),
+  `WHERE` (comparaisons, `contains`, dates, durées, 26 fonctions), `SORT`, `GROUP BY`,
+  `LIMIT`. Champs `file.*`, propriétés du frontmatter et champs en ligne, champs de tâche
+  (`due`, `scheduled`, `start`, `done`, `priority`, `recurrence`, `tags`…). Messages
+  d'erreur en clair avec la position. Pas d'exécution de JavaScript.
+- Blocs ```` ```tql ````, ```` ```query ```` et ```` ```dataview ```` rendus en aperçu en
+  direct et en mode lecture, avec liens cliquables (Ctrl+clic : nouvel onglet) ; résultats
+  rafraîchis après chaque enregistrement ou modification externe.
+- Cocher une tâche dans un résultat modifie la note source (même ouverte ailleurs), ajoute
+  `✅ date` et vérifie d'abord que la ligne n'a pas changé ; aucun autre octet modifié.
+
+### Tests et mesures
+
+- Cœur : 97 tests unitaires (8 pour TQL), 9 fuzz dont 2 nouveaux qui génèrent des
+  requêtes aléatoires (aucune panique sur 20 000 cas). Le fuzz a trouvé un découpage au
+  milieu d'un caractère UTF-8 dans la lecture rapide des champs de tâche : corrigé.
+  Couverture des lignes du cœur : **92,8 %** (tql.rs 89,4 %).
+- Application : 10 tests ; interface : 47 tests (11 pour les blocs de requête).
+- Bout en bout : **20/20** sur le binaire release, dont un bloc tableau et un bloc de
+  tâches réels, une tâche cochée dans une autre note, et la navigation par lien.
+- Sur 100 000 notes et 349 000 tâches (médianes, `tessella-bench tql`) : 43 à 78 ms pour
+  les requêtes sur les propriétés, liens et groupes, 12 ms avec `FROM #tag … LIMIT 50`,
+  56 ms pour `TASK WHERE !completed`, 112 ms pour `TASK WHERE due <= …` (lecture des dates
+  de chaque tâche, 280 ms avant optimisation).
+- Capture : `docs/screenshots/query-blocks.png`.
+
+### Reste à faire dans M5
+
+Notes quotidiennes, hebdomadaires et mensuelles, panneau calendrier, modèles ; kanban et
+vues base de données (tableau, cartes, liste) sur les propriétés, lecture des `.base`
+simples ; collage et dépôt de fichiers joints ; callouts dans l'aperçu en direct.

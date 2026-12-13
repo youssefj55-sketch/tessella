@@ -8,3 +8,4 @@ cc 82922d4ead4ace18b3c56d521084ca1d4b4d066d57e3644a28a995499256235e # shrinks to
 cc 6f07fbf92c9092974ab6229d2a443a273589ab6ff453f167d8bba643450b2020 # shrinks to before = "a: \n", after = "b: \n", value = ",", body = ""
 cc e208c5267d45f637468e08d901d44163e272c6d66a4a0d47db5023115bde565b # shrinks to text = "```\n~~~", extra = ""
 cc 5a990ef5108846d038f08cc8a816f9b357c19a675e38e1257986713d1ae71495 # shrinks to text = "$$\n#    `", extra = "`"
+cc 57649f1c41381c436aed4010cd1ac390e094b815305770352d9128dca66b69a1 # shrinks to text = "- [ ] ", extra = "ந::"
