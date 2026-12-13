@@ -1,0 +1,130 @@
+// Typed access to the Rust side. Every call goes through `call`, which tests
+// replace with an in-memory fake (see tests/fake.ts).
+
+export interface OpenInfo { root: string; name: string; notes: number; files: number; from_cache: boolean; ms: number }
+export type FileKind = "note" | "canvas" | "base" | "image" | "audio" | "video" | "pdf" | "file";
+export interface FileInfo { path: string; kind: FileKind; size: number; mtime: number }
+export interface Listing { files: FileInfo[]; folders: string[] }
+export interface NoteData { path: string; text: string; utf8: boolean; mtime: number }
+export type SaveOutcome =
+  | { status: "saved" }
+  | { status: "unchanged" }
+  | { status: "merged"; text: string }
+  | { status: "conflict-copy"; copy: string };
+export interface Skipped { path: string; line: number; reason: string }
+export interface PlanFile { path: string; new_path: string; changes: number }
+export interface PlanView { id: number; moves: [string, string][]; files: PlanFile[]; links_updated: number; skipped: Skipped[] }
+export interface SwitchItem { path: string; label: string; is_alias: boolean; positions: number[]; score: number }
+export interface OutLink { target: string; subpath: string | null; resolved: string | null; line: number; embed: boolean }
+export interface HeadingItem { level: number; text: string; line: number }
+export type PropValue =
+  | { t: "Null" }
+  | { t: "Bool"; v: boolean }
+  | { t: "Number"; v: number }
+  | { t: "Text"; v: string }
+  | { t: "List"; v: PropValue[] }
+  | { t: "Map"; v: [string, PropValue][] };
+export type PropKind = "Null" | "Checkbox" | "Number" | "Text" | "Date" | "DateTime" | "List" | "Map";
+export interface NoteMeta { props: [string, PropValue, PropKind][]; tags: string[]; aliases: string[]; frontmatter_error: string | null; words: number }
+export interface PropertyInfo { name: string; count: number; kind: PropKind }
+export interface MatchSpan { line: number; text: string; spans: [number, number][] }
+export interface SearchHit { path: string; matches: MatchSpan[] }
+export interface SearchResult { total: number; hits: SearchHit[] }
+export type Sort = "name-asc" | "name-desc" | "modified-desc" | "modified-asc";
+export interface BacklinkHit { source: string; line: number; context: string; subpath: string | null; embed: boolean }
+export interface MentionHit { source: string; line: number; context: string; start: number; end: number }
+export interface TagCount { tag: string; count: number }
+export type Reason = "edit" | "external" | "before-delete" | "rename" | "before-restore" | "restore" | "merge" | "before-refactor";
+export interface Version { path: string; hash: string; size: number; time: number; reason: Reason; from?: string }
+export type DiffLine = { kind: "context" | "delete" | "insert"; text: string };
+export interface DiffHunk { old_start: number; old_len: number; new_start: number; new_len: number; lines: DiffLine[] }
+export interface RecentVault { path: string; openedAt: number }
+export interface Settings {
+  language: "auto" | "fr" | "en";
+  theme: "system" | "light" | "dark";
+  accent: string;
+  fontSize: number;
+  readableWidth: boolean;
+  spellcheck: boolean;
+  vim: boolean;
+  lineNumbers: boolean;
+  remoteMedia: boolean;
+  autosaveMs: number;
+  recentVaults: RecentVault[];
+}
+
+export type Invoker = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+let call: Invoker = async (cmd, args) => {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke(cmd, args);
+};
+
+/** Replace the transport (tests use an in-memory vault). */
+export function setInvoker(f: Invoker): void {
+  call = f;
+}
+
+function c<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  return call(cmd, args) as Promise<T>;
+}
+
+export const api = {
+  vaultOpen: (path: string) => c<OpenInfo>("vault_open", { path }),
+  vaultClose: () => c<null>("vault_close"),
+  saveCache: () => c<null>("vault_save_cache"),
+  takePendingOpen: () => c<[string, string | null] | null>("take_pending_open"),
+  settingsGet: () => c<Settings>("settings_get"),
+  settingsSet: (settings: Settings) => c<Settings>("settings_set", { settings }),
+  list: () => c<Listing>("list"),
+  read: (path: string) => c<NoteData>("read", { path }),
+  save: (path: string, text: string, base: string | null) => c<SaveOutcome>("save", { path, text, base }),
+  uniquePath: (dir: string, stem: string, ext: string) => c<string>("unique_path", { dir, stem, ext }),
+  createNote: (path: string, text: string) => c<null>("create_note", { path, text }),
+  createFolder: (path: string) => c<null>("create_folder", { path }),
+  delete: (path: string) => c<null>("delete", { path }),
+  planRename: (from: string, to: string) => c<PlanView>("plan_rename", { from, to }),
+  planRenameHeading: (path: string, line: number, text: string) => c<PlanView>("plan_rename_heading", { path, line, text }),
+  planRenameBlock: (path: string, old: string, newId: string) => c<PlanView>("plan_rename_block", { path, old, new: newId }),
+  planRenameProperty: (old: string, newName: string) => c<PlanView>("plan_rename_property", { old, new: newName }),
+  applyPlan: (id: number) => c<string[]>("apply_plan", { id }),
+  setProperty: (path: string, key: string, value: PropValue | null) => c<null>("set_property", { path, key, value }),
+  renamePropertyKey: (path: string, old: string, newName: string) => c<null>("rename_property_key", { path, old, new: newName }),
+  search: (query: string, sort: Sort = "name-asc", limit = 200) => c<SearchResult>("search", { query, sort, limit }),
+  switcher: (query: string, limit = 50) => c<SwitchItem[]>("switcher", { query, limit }),
+  backlinks: (path: string) => c<BacklinkHit[]>("backlinks", { path }),
+  outgoing: (path: string) => c<OutLink[]>("outgoing", { path }),
+  unlinked: (path: string) => c<MentionHit[]>("unlinked", { path }),
+  tags: () => c<TagCount[]>("tags"),
+  properties: () => c<PropertyInfo[]>("properties"),
+  meta: (text: string) => c<NoteMeta>("meta", { text }),
+  outline: (text: string) => c<HeadingItem[]>("outline", { text }),
+  render: (path: string, text: string) => c<string>("render", { path, text }),
+  resolve: (target: string, from: string, markdown = false) => c<string | null>("resolve", { target, from, markdown }),
+  fileUrl: (path: string) => c<string>("file_url", { path }),
+  versions: (path: string) => c<Version[]>("versions", { path }),
+  versionText: (path: string, hash: string) => c<string>("version_text", { path, hash }),
+  restore: (path: string, hash: string) => c<null>("restore", { path, hash }),
+  diff: (old: string, newText: string) => c<DiffHunk[]>("diff", { old, new: newText }),
+  about: () => c<[string, string]>("about"),
+};
+
+export type Api = typeof api;
+
+/** Text of a property value as shown in the properties panel. */
+export function propText(v: PropValue): string {
+  switch (v.t) {
+    case "Null":
+      return "";
+    case "Bool":
+      return v.v ? "true" : "false";
+    case "Number":
+      return String(v.v);
+    case "Text":
+      return v.v;
+    case "List":
+      return v.v.map(propText).join(", ");
+    case "Map":
+      return v.v.map(([k, x]) => `${k}: ${propText(x)}`).join("; ");
+  }
+}

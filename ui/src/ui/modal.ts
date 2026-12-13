@@ -1,0 +1,217 @@
+// Dialogs: a filterable list (quick switcher, command palette, pickers), a
+// text prompt, a confirmation, and short notices read out by screen readers.
+
+import { t } from "../i18n";
+import { clear, h } from "./dom";
+
+let open: { close: () => void } | null = null;
+
+export function closeModal(): void {
+  open?.close();
+}
+
+export function isModalOpen(): boolean {
+  return open !== null;
+}
+
+function shell(label: string, onClose: () => void): { root: HTMLElement; box: HTMLElement; close: () => void } {
+  closeModal();
+  const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const box = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": label });
+  const root = h("div", { class: "modal-backdrop" }, box);
+  root.addEventListener("mousedown", (e) => {
+    if (e.target === root) close();
+  });
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    root.remove();
+    open = null;
+    onClose();
+    previous?.focus();
+  };
+  // Keep Tab inside the dialog.
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === "Tab") {
+      const items = [...box.querySelectorAll<HTMLElement>("input, button, select, textarea, [tabindex='0']")].filter((x) => !x.hasAttribute("disabled"));
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+  document.body.append(root);
+  open = { close };
+  return { root, box, close };
+}
+
+export interface PickOptions<T> {
+  label: string;
+  placeholder: string;
+  items: (query: string) => Promise<T[]> | T[];
+  render: (item: T) => Node;
+  hint?: (item: T) => string | null;
+  /** Called with the chosen item, or null with the query when nothing matched. */
+  choose: (item: T | null, query: string, mod: boolean) => void;
+  empty?: (query: string) => string;
+  initial?: string;
+}
+
+export function pick<T>(o: PickOptions<T>): Promise<void> {
+  return new Promise((resolve) => {
+    const { box, close } = shell(o.label, resolve);
+    const listId = `pick-${Math.random().toString(36).slice(2)}`;
+    const input = h("input", {
+      class: "modal-input",
+      type: "text",
+      placeholder: o.placeholder,
+      role: "combobox",
+      "aria-expanded": "true",
+      "aria-controls": listId,
+      "aria-autocomplete": "list",
+      spellcheck: "false",
+    });
+    input.value = o.initial ?? "";
+    const list = h("ul", { class: "modal-list", id: listId, role: "listbox", "aria-label": o.label });
+    const footer = h("div", { class: "modal-footer" }, t("modal.footer"));
+    box.append(input, list, footer);
+    let items: T[] = [];
+    let selected = 0;
+    let seq = 0;
+    const select = (i: number) => {
+      selected = Math.max(0, Math.min(items.length - 1, i));
+      list.querySelectorAll("li").forEach((li, j) => li.setAttribute("aria-selected", String(j === selected)));
+      const li = list.children[selected] as HTMLElement | undefined;
+      if (li) {
+        input.setAttribute("aria-activedescendant", li.id);
+        li.scrollIntoView({ block: "nearest" });
+      }
+    };
+    const refresh = async () => {
+      const mine = ++seq;
+      const got = await o.items(input.value);
+      if (mine !== seq) return;
+      items = got;
+      clear(list);
+      if (items.length === 0) {
+        list.append(h("li", { class: "modal-empty", role: "presentation" }, o.empty?.(input.value) ?? t("modal.nothing")));
+      }
+      items.forEach((item, i) => {
+        const hint = o.hint?.(item);
+        const li = h("li", { id: `${listId}-${i}`, role: "option", "aria-selected": "false" }, o.render(item), hint ? h("span", { class: "modal-hint" }, hint) : null);
+        li.addEventListener("mousemove", () => {
+          if (selected !== i) select(i);
+        });
+        li.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          close();
+          o.choose(item, input.value, e.ctrlKey || e.metaKey);
+        });
+        list.append(li);
+      });
+      select(0);
+    };
+    input.addEventListener("input", () => void refresh());
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+        e.preventDefault();
+        select(selected + 1);
+      } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
+        e.preventDefault();
+        select(selected - 1);
+      } else if (e.key === "PageDown") {
+        e.preventDefault();
+        select(selected + 10);
+      } else if (e.key === "PageUp") {
+        e.preventDefault();
+        select(selected - 10);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const item = items[selected] ?? null;
+        const q = input.value;
+        close();
+        o.choose(e.shiftKey ? null : item, q, e.ctrlKey || e.metaKey);
+      }
+    });
+    void refresh();
+    input.focus();
+    input.select();
+  });
+}
+
+export function prompt(label: string, value: string, okLabel = t("common.ok")): Promise<string | null> {
+  return new Promise((resolve) => {
+    let result: string | null = null;
+    const { box, close } = shell(label, () => resolve(result));
+    const input = h("input", { class: "modal-input", type: "text", "aria-label": label, spellcheck: "false" });
+    input.value = value;
+    const submit = () => {
+      result = input.value;
+      close();
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submit();
+      }
+    });
+    box.append(
+      h("h2", { class: "modal-title" }, label),
+      input,
+      h("div", { class: "modal-buttons" }, h("button", { type: "button", onclick: close }, t("common.cancel")), h("button", { type: "button", class: "primary", onclick: submit }, okLabel)),
+    );
+    input.focus();
+    const dot = value.lastIndexOf(".");
+    input.setSelectionRange(0, dot > 0 ? dot : value.length);
+  });
+}
+
+export function confirm(label: string, body: Node | string, okLabel: string, danger = false): Promise<boolean> {
+  return new Promise((resolve) => {
+    let result = false;
+    const { box, close } = shell(label, () => resolve(result));
+    const ok = h("button", { type: "button", class: danger ? "danger" : "primary" }, okLabel);
+    ok.addEventListener("click", () => {
+      result = true;
+      close();
+    });
+    box.append(
+      h("h2", { class: "modal-title" }, label),
+      h("div", { class: "modal-body" }, body),
+      h("div", { class: "modal-buttons" }, h("button", { type: "button", onclick: close }, t("common.cancel")), ok),
+    );
+    ok.focus();
+  });
+}
+
+/** Shows any content in a dialog until closed. */
+export function show(label: string, content: Node, wide = false): () => void {
+  const { box, close } = shell(label, () => undefined);
+  box.classList.toggle("wide", wide);
+  box.append(h("div", { class: "modal-header" }, h("h2", { class: "modal-title" }, label), h("button", { type: "button", class: "icon", "aria-label": t("common.close"), onclick: () => close() }, "×")), content);
+  (box.querySelector<HTMLElement>("button, input, [tabindex='0']") ?? box).focus();
+  return close;
+}
+
+let region: HTMLElement | null = null;
+
+export function notice(text: string, kind: "info" | "error" = "info", ms = 4000): void {
+  if (!region || !region.isConnected) {
+    region = h("div", { class: "notices", role: "status", "aria-live": "polite" });
+    document.body.append(region);
+  }
+  const n = h("div", { class: `notice ${kind}` }, text);
+  region.append(n);
+  setTimeout(() => n.remove(), ms);
+}

@@ -1,0 +1,224 @@
+// One open note: the editor (live preview or source), the reading view, and
+// saving. Saving sends the text the editor started from ("base"), so the Rust
+// side can merge if another program changed the file meanwhile.
+
+import { api, type SaveOutcome } from "../api";
+import { createEditor, remoteChange, type Editor, type Mode } from "../editor/editor";
+import type { CompletionSource } from "../editor/complete";
+import type { PreviewHost } from "../editor/livepreview";
+import { t } from "../i18n";
+import { basename, h } from "./dom";
+import { enhanceReading } from "./reading";
+
+export type ViewMode = Mode | "reading";
+
+export interface NoteHost extends PreviewHost, CompletionSource {
+  editorSettings(): { autosaveMs: number; lineNumbers: boolean; spellcheck: boolean };
+  changed(view: NoteView): void;
+  saved(view: NoteView, outcome: SaveOutcome): void;
+  failed(view: NoteView, error: unknown): void;
+  openHref(href: string, newTab: boolean): void;
+}
+
+export class NoteView {
+  readonly el: HTMLElement;
+  editor: Editor;
+  private reading: HTMLElement;
+  private editorHost: HTMLElement;
+  private base: string;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private saving: Promise<void> | null = null;
+  private renderSeq = 0;
+  dirty = false;
+  mode: ViewMode;
+  readonly utf8: boolean;
+
+  constructor(
+    public path: string,
+    text: string,
+    utf8: boolean,
+    mode: ViewMode,
+    private host: NoteHost,
+  ) {
+    this.base = text;
+    this.utf8 = utf8;
+    this.mode = mode;
+    this.editorHost = h("div", { class: "editor-host" });
+    this.reading = h("article", { class: "reading markdown", tabindex: "0", "aria-label": t("note.reading", { name: basename(path) }) });
+    this.el = h("div", { class: "note-view" }, this.editorHost, this.reading);
+    if (!utf8) this.el.prepend(h("div", { class: "banner", role: "note" }, t("note.notUtf8")));
+    const s = host.editorSettings();
+    this.editor = createEditor(
+      this.editorHost,
+      text,
+      { mode: mode === "source" ? "source" : "live", lineNumbers: s.lineNumbers, spellcheck: s.spellcheck, readOnly: !utf8, label: t("note.editing", { name: basename(path) }) },
+      host,
+      host,
+      (tr) => {
+        if (tr.annotation(remoteChange)) return;
+        this.dirty = true;
+        this.schedule();
+        host.changed(this);
+      },
+    );
+    this.reading.addEventListener("click", (e) => this.onReadingClick(e));
+    this.reading.addEventListener("auxclick", (e) => this.onReadingClick(e));
+    this.applyMode();
+  }
+
+  text(): string {
+    return this.editor.text();
+  }
+
+  setMode(mode: ViewMode): void {
+    this.mode = mode;
+    if (mode !== "reading") this.editor.setMode(mode);
+    this.applyMode();
+  }
+
+  private applyMode(): void {
+    const reading = this.mode === "reading";
+    this.editorHost.hidden = reading;
+    this.reading.hidden = !reading;
+    if (reading) void this.renderReading();
+  }
+
+  focus(): void {
+    if (this.mode === "reading") this.reading.focus();
+    else this.editor.focus();
+  }
+
+  async renderReading(): Promise<void> {
+    const seq = ++this.renderSeq;
+    const html = await api.render(this.path, this.text());
+    if (seq !== this.renderSeq) return;
+    this.reading.innerHTML = html;
+    await enhanceReading(this.reading);
+  }
+
+  scrollToLine(line: number): void {
+    if (this.mode === "reading") {
+      const blocks = [...this.reading.querySelectorAll<HTMLElement>("[data-line]")];
+      let best: HTMLElement | null = null;
+      for (const b of blocks) if (Number(b.dataset.line) <= line) best = b;
+      (best ?? blocks[0])?.scrollIntoView({ block: "start" });
+    } else {
+      this.editor.scrollToLine(line);
+    }
+  }
+
+  /** Scrolls to a heading (#Heading) or block (#^id) given as a link subpath. */
+  scrollToSub(sub: string): void {
+    const doc = this.text().split("\n");
+    if (sub.startsWith("^")) {
+      const id = sub.slice(1);
+      const i = doc.findIndex((l) => new RegExp(`\\s\\^${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`).test(l));
+      if (i >= 0) this.scrollToLine(i);
+      return;
+    }
+    const want = sub.split("#").pop()!.trim().toLowerCase();
+    const i = doc.findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s+/, "").replace(/\s+#+\s*$/, "").trim().toLowerCase() === want);
+    if (i >= 0) this.scrollToLine(i);
+  }
+
+  private schedule(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.save(), this.host.editorSettings().autosaveMs);
+  }
+
+  /** Saves now if there are unsaved edits; resolves when written. */
+  async save(): Promise<void> {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    while (this.saving) await this.saving;
+    if (!this.dirty || !this.utf8) return;
+    const text = this.text();
+    this.dirty = false;
+    this.saving = (async () => {
+      try {
+        const out = await api.save(this.path, text, this.base);
+        if (out.status === "merged") {
+          if (this.text() === text) {
+            this.editor.setText(out.text);
+            this.base = out.text;
+          } else {
+            // Typed while saving: keep the old base so the next save merges again.
+            this.base = text;
+            this.dirty = true;
+            this.schedule();
+          }
+        } else {
+          this.base = text;
+        }
+        this.host.saved(this, out);
+      } catch (e) {
+        this.dirty = true;
+        this.host.failed(this, e);
+      } finally {
+        this.saving = null;
+      }
+    })();
+    await this.saving;
+    if (this.mode === "reading") void this.renderReading();
+  }
+
+  /** The file changed on disk. Unsaved edits are merged by the next save. */
+  async reload(): Promise<void> {
+    const data = await api.read(this.path);
+    if (data.text === this.base) return;
+    if (this.dirty) {
+      await this.save();
+      return;
+    }
+    this.base = data.text;
+    this.editor.setText(data.text);
+    if (this.mode === "reading") void this.renderReading();
+  }
+
+  /** The note was renamed or moved. */
+  moved(path: string): void {
+    this.path = path;
+    this.editor.setOptions({ label: t("note.editing", { name: basename(path) }) });
+    this.reading.setAttribute("aria-label", t("note.reading", { name: basename(path) }));
+  }
+
+  private onReadingClick(e: MouseEvent): void {
+    const target = e.target as HTMLElement;
+    const box = target.closest<HTMLInputElement>("input.task-box");
+    if (box && e.type === "click") {
+      e.preventDefault();
+      const li = box.closest<HTMLElement>("[data-line]");
+      const line = Number(li?.dataset.line ?? box.dataset.line ?? NaN);
+      if (!Number.isNaN(line)) this.toggleTaskLine(line);
+      return;
+    }
+    const a = target.closest<HTMLAnchorElement>("a[href]");
+    if (!a) return;
+    e.preventDefault();
+    if (e.type === "auxclick" && e.button !== 1) return;
+    if (a.classList.contains("tag")) {
+      this.host.openHref(`tag:${a.dataset.tag ?? a.textContent ?? ""}`, false);
+      return;
+    }
+    this.host.openHref(a.getAttribute("href") ?? "", e.ctrlKey || e.metaKey || e.button === 1);
+  }
+
+  private toggleTaskLine(line: number): void {
+    const doc = this.editor.view.state.doc;
+    if (line + 1 > doc.lines) return;
+    const l = doc.line(line + 1);
+    const m = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)(.)\]/.exec(l.text);
+    if (!m) return;
+    const at = l.from + m[1]!.length;
+    this.editor.view.dispatch({ changes: { from: at, to: at + 1, insert: m[2] === " " ? "x" : " " } });
+    void this.renderReading();
+  }
+
+  destroy(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.editor.destroy();
+    this.el.remove();
+  }
+}

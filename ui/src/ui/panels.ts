@@ -1,0 +1,427 @@
+// Side panels: search, tags, links (backlinks, outgoing, unlinked mentions),
+// outline, properties and version history.
+
+import { api, propText, type DiffHunk, type MentionHit, type PropKind, type PropValue, type Sort, type Version } from "../api";
+import { t, formatTime } from "../i18n";
+import { basename, clear, h, highlightedBytes } from "./dom";
+import { confirm, notice, prompt } from "./modal";
+import type { NoteView } from "./note";
+
+export interface PanelHost {
+  open(path: string, at?: { line?: number; sub?: string; newTab?: boolean }): Promise<void>;
+  current(): NoteView | null;
+  /** Link text for a note as it should be written from `from`. */
+  linkText(path: string): string;
+}
+
+export interface Panel {
+  readonly el: HTMLElement;
+  readonly id: string;
+  title(): string;
+  /** Called when the panel becomes visible or the current note changes. */
+  refresh(): Promise<void> | void;
+}
+
+function section(title: string, count: number | null, body: Node): HTMLElement {
+  return h("section", { class: "panel-section" }, h("h3", {}, title, count === null ? null : h("span", { class: "count" }, ` ${count}`)), body);
+}
+
+function lineButton(text: string, onClick: (e: MouseEvent) => void, extra?: Node): HTMLElement {
+  const b = h("button", { type: "button", class: "result-line" }, text, extra);
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+/** Converts a UTF-8 byte offset into a JS string index. */
+export function byteToIndex(text: string, byte: number): number {
+  const enc = new TextEncoder();
+  let b = 0;
+  let i = 0;
+  for (const ch of text) {
+    if (b >= byte) break;
+    b += enc.encode(ch).length;
+    i += ch.length;
+  }
+  return i;
+}
+
+export class SearchPanel implements Panel {
+  readonly id = "search";
+  readonly el: HTMLElement;
+  readonly input: HTMLInputElement;
+  private results: HTMLElement;
+  private summary: HTMLElement;
+  private sort: HTMLSelectElement;
+  private seq = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private host: PanelHost) {
+    this.input = h("input", { type: "search", class: "panel-input", placeholder: t("search.placeholder"), "aria-label": t("search.title"), spellcheck: "false" });
+    this.sort = h(
+      "select",
+      { "aria-label": t("search.sort") },
+      ...(["name-asc", "name-desc", "modified-desc", "modified-asc"] as Sort[]).map((s) => h("option", { value: s }, t(`sort.${s}`))),
+    );
+    this.summary = h("div", { class: "panel-summary", role: "status", "aria-live": "polite" });
+    this.results = h("div", { class: "panel-results" });
+    this.el = h("div", { class: "panel search-panel" }, h("div", { class: "panel-toolbar" }, this.input, this.sort), h("details", { class: "search-help" }, h("summary", {}, t("search.helpTitle")), h("pre", {}, t("search.help"))), this.summary, this.results);
+    this.input.addEventListener("input", () => {
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = setTimeout(() => void this.refresh(), 120);
+    });
+    this.input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        (this.results.querySelector("button") as HTMLElement | null)?.focus();
+      }
+    });
+    this.sort.addEventListener("change", () => void this.refresh());
+  }
+
+  title(): string {
+    return t("search.title");
+  }
+
+  setQuery(q: string): void {
+    this.input.value = q;
+    void this.refresh();
+  }
+
+  async refresh(): Promise<void> {
+    const q = this.input.value.trim();
+    const mine = ++this.seq;
+    if (!q) {
+      clear(this.results);
+      this.summary.textContent = "";
+      return;
+    }
+    const start = performance.now();
+    let res;
+    try {
+      res = await api.search(q, this.sort.value as Sort, 300);
+    } catch (e) {
+      if (mine !== this.seq) return;
+      clear(this.results);
+      this.summary.textContent = t("search.error", { error: String(e) });
+      return;
+    }
+    if (mine !== this.seq) return;
+    const ms = performance.now() - start;
+    this.summary.textContent = t("search.count", { n: res.total, ms: ms.toFixed(0) });
+    clear(this.results);
+    for (const hit of res.hits) {
+      const lines = h("div", { class: "result-lines" });
+      for (const m of hit.matches.slice(0, 8)) {
+        lines.append(lineButton("", (e) => void this.host.open(hit.path, { line: m.line, newTab: e.ctrlKey }), highlightedBytes(m.text, m.spans)));
+      }
+      const title = h("button", { type: "button", class: "result-file" }, basename(hit.path), h("span", { class: "result-path" }, hit.path.includes("/") ? ` ${hit.path.slice(0, hit.path.lastIndexOf("/"))}` : ""));
+      title.addEventListener("click", (e) => void this.host.open(hit.path, { newTab: e.ctrlKey }));
+      this.results.append(h("div", { class: "result" }, title, hit.matches.length ? lines : null));
+    }
+    if (res.total > res.hits.length) this.results.append(h("p", { class: "muted" }, t("search.more", { n: res.total - res.hits.length })));
+  }
+}
+
+export class TagsPanel implements Panel {
+  readonly id = "tags";
+  readonly el = h("div", { class: "panel tags-panel" });
+  /** Only the newest refresh draws; an older one still waiting is dropped. */
+  private seq = 0;
+  constructor(private search: (q: string) => void) {}
+  title(): string {
+    return t("tags.title");
+  }
+  async refresh(): Promise<void> {
+    const mine = ++this.seq;
+    const tags = await api.tags();
+    if (mine !== this.seq) return;
+    clear(this.el);
+    if (tags.length === 0) {
+      this.el.append(h("p", { class: "muted" }, t("tags.none")));
+      return;
+    }
+    // Nested tags (#a/b) are shown under their parent.
+    const list = h("ul", { class: "tag-list" });
+    for (const tag of tags) {
+      const depth = tag.tag.split("/").length - 1;
+      const b = h("button", { type: "button", class: "tag-item", style: `--level:${depth}` }, h("span", {}, `#${tag.tag}`), h("span", { class: "count" }, String(tag.count)));
+      b.addEventListener("click", () => this.search(`tag:#${tag.tag}`));
+      list.append(h("li", {}, b));
+    }
+    this.el.append(list);
+  }
+}
+
+export class LinksPanel implements Panel {
+  readonly id = "links";
+  readonly el = h("div", { class: "panel links-panel" });
+  /** Only the newest refresh draws; an older one still waiting is dropped. */
+  private seq = 0;
+  constructor(private host: PanelHost) {}
+  title(): string {
+    return t("links.title");
+  }
+  async refresh(): Promise<void> {
+    const mine = ++this.seq;
+    const note = this.host.current();
+    clear(this.el);
+    if (!note) {
+      this.el.append(h("p", { class: "muted" }, t("panel.noNote")));
+      return;
+    }
+    const path = note.path;
+    const [back, out, unlinked] = await Promise.all([api.backlinks(path), api.outgoing(path), api.unlinked(path)]);
+    if (mine !== this.seq || this.host.current()?.path !== path) return;
+    const backList = h("div", {});
+    const bySource = new Map<string, typeof back>();
+    for (const b of back) bySource.set(b.source, [...(bySource.get(b.source) ?? []), b]);
+    for (const [source, hits] of bySource) {
+      const lines = h("div", { class: "result-lines" });
+      for (const hit of hits) lines.append(lineButton(hit.context, (e) => void this.host.open(source, { line: hit.line, newTab: e.ctrlKey })));
+      const title = h("button", { type: "button", class: "result-file" }, basename(source));
+      title.addEventListener("click", (e) => void this.host.open(source, { newTab: e.ctrlKey }));
+      backList.append(h("div", { class: "result" }, title, lines));
+    }
+    if (back.length === 0) backList.append(h("p", { class: "muted" }, t("links.noBacklinks")));
+    const outList = h("ul", { class: "plain-list" });
+    for (const o of out) {
+      const label = `${o.embed ? "!" : ""}${o.target}${o.subpath ? `#${o.subpath}` : ""}`;
+      const b = lineButton(label, (e) => {
+        if (o.resolved) void this.host.open(o.resolved, { sub: o.subpath ?? undefined, newTab: e.ctrlKey });
+        else void this.host.open(o.target.endsWith(".md") ? o.target : `${o.target}.md`, { newTab: e.ctrlKey });
+      });
+      if (!o.resolved) b.classList.add("unresolved");
+      outList.append(h("li", {}, b));
+    }
+    if (out.length === 0) outList.append(h("li", { class: "muted" }, t("links.noOutgoing")));
+    const unlinkedList = h("div", {});
+    for (const m of unlinked) unlinkedList.append(this.mention(m, path));
+    if (unlinked.length === 0) unlinkedList.append(h("p", { class: "muted" }, t("links.noUnlinked")));
+    this.el.append(section(t("links.backlinks"), back.length, backList), section(t("links.outgoing"), out.length, outList), section(t("links.unlinked"), unlinked.length, unlinkedList));
+  }
+
+  private mention(m: MentionHit, target: string): HTMLElement {
+    const link = h("button", { type: "button", class: "small" }, t("links.link"));
+    link.addEventListener("click", async () => {
+      const data = await api.read(m.source);
+      const from = byteToIndex(data.text, m.start);
+      const to = byteToIndex(data.text, m.end);
+      const shown = data.text.slice(from, to);
+      const name = this.host.linkText(target);
+      const linkText = name === shown ? `[[${name}]]` : `[[${name}|${shown}]]`;
+      const text = data.text.slice(0, from) + linkText + data.text.slice(to);
+      const out = await api.save(m.source, text, data.text);
+      if (out.status === "conflict-copy") notice(t("save.conflict", { copy: out.copy }), "error");
+      await this.refresh();
+    });
+    return h("div", { class: "result" }, h("div", { class: "result-file" }, basename(m.source)), h("div", { class: "mention" }, lineButton(m.context, (e) => void this.host.open(m.source, { line: m.line, newTab: e.ctrlKey })), link));
+  }
+}
+
+export class OutlinePanel implements Panel {
+  readonly id = "outline";
+  readonly el = h("div", { class: "panel outline-panel" });
+  /** Only the newest refresh draws; an older one still waiting is dropped. */
+  private seq = 0;
+  constructor(private host: PanelHost) {}
+  title(): string {
+    return t("outline.title");
+  }
+  async refresh(): Promise<void> {
+    const mine = ++this.seq;
+    const note = this.host.current();
+    clear(this.el);
+    if (!note) {
+      this.el.append(h("p", { class: "muted" }, t("panel.noNote")));
+      return;
+    }
+    const heads = await api.outline(note.text());
+    if (mine !== this.seq) return;
+    if (heads.length === 0) {
+      this.el.append(h("p", { class: "muted" }, t("outline.none")));
+      return;
+    }
+    const min = Math.min(...heads.map((x) => x.level));
+    const nav = h("nav", { "aria-label": t("outline.title") });
+    const list = h("ul", { class: "outline" });
+    for (const head of heads) {
+      const b = lineButton(head.text, () => {
+        note.scrollToLine(head.line);
+        note.focus();
+      });
+      list.append(h("li", { style: `--level:${head.level - min}` }, b));
+    }
+    nav.append(list);
+    this.el.append(nav);
+  }
+}
+
+function inputFor(kind: PropKind, value: PropValue): { el: HTMLInputElement; read: () => PropValue | null } {
+  const text = propText(value);
+  switch (kind) {
+    case "Checkbox": {
+      const el = h("input", { type: "checkbox" });
+      el.checked = value.t === "Bool" && value.v;
+      return { el, read: () => ({ t: "Bool", v: el.checked }) };
+    }
+    case "Number": {
+      const el = h("input", { type: "number", step: "any" });
+      el.value = text;
+      return { el, read: () => (el.value === "" ? { t: "Null" } : Number.isFinite(Number(el.value)) ? { t: "Number", v: Number(el.value) } : null) };
+    }
+    case "Date": {
+      const el = h("input", { type: "date" });
+      el.value = text;
+      return { el, read: () => (el.value ? { t: "Text", v: el.value } : { t: "Null" }) };
+    }
+    case "DateTime": {
+      const el = h("input", { type: "datetime-local" });
+      el.value = text.slice(0, 16);
+      return { el, read: () => (el.value ? { t: "Text", v: el.value } : { t: "Null" }) };
+    }
+    case "List": {
+      const el = h("input", { type: "text" });
+      el.value = text;
+      return {
+        el,
+        read: () => ({
+          t: "List",
+          v: el.value
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((v) => ({ t: "Text", v })),
+        }),
+      };
+    }
+    default: {
+      const el = h("input", { type: "text" });
+      el.value = text;
+      return { el, read: () => (el.value === "" ? { t: "Null" } : { t: "Text", v: el.value }) };
+    }
+  }
+}
+
+export class PropertiesPanel implements Panel {
+  readonly id = "properties";
+  readonly el = h("div", { class: "panel properties-panel" });
+  /** Only the newest refresh draws; an older one still waiting is dropped. */
+  private seq = 0;
+  constructor(private host: PanelHost) {}
+  title(): string {
+    return t("props.title");
+  }
+  async refresh(): Promise<void> {
+    const mine = ++this.seq;
+    const note = this.host.current();
+    clear(this.el);
+    if (!note) {
+      this.el.append(h("p", { class: "muted" }, t("panel.noNote")));
+      return;
+    }
+    const meta = await api.meta(note.text());
+    if (mine !== this.seq) return;
+    if (meta.frontmatter_error) this.el.append(h("p", { class: "error", role: "alert" }, t("props.invalid", { error: meta.frontmatter_error })));
+    const table = h("div", { class: "props", role: "table", "aria-label": t("props.title") });
+    for (const [key, value, kind] of meta.props) {
+      const { el, read } = inputFor(kind, value);
+      el.setAttribute("aria-label", key);
+      el.disabled = kind === "Map" || !note.utf8;
+      el.addEventListener("change", () => void this.set(note, key, read()));
+      const keyBtn = h("button", { type: "button", class: "prop-key", title: t("props.renameKey") }, key);
+      keyBtn.addEventListener("click", async () => {
+        const name = await prompt(t("props.renameKey"), key);
+        if (name && name !== key) {
+          await note.save();
+          await api.renamePropertyKey(note.path, key, name);
+          await note.reload();
+          await this.refresh();
+        }
+      });
+      const del = h("button", { type: "button", class: "icon", "aria-label": t("props.remove", { key }) }, "×");
+      del.addEventListener("click", () => void this.set(note, key, null));
+      table.append(h("div", { class: "prop-row", role: "row" }, h("span", { role: "rowheader" }, keyBtn), h("span", { role: "cell" }, el), h("span", { role: "cell" }, del)));
+    }
+    const add = h("button", { type: "button", class: "small" }, t("props.add"));
+    add.addEventListener("click", async () => {
+      const key = await prompt(t("props.addName"), "");
+      if (key?.trim()) await this.set(note, key.trim(), { t: "Null" });
+    });
+    this.el.append(table);
+    if (note.utf8) this.el.append(add);
+    this.el.append(h("p", { class: "muted small" }, t("props.words", { n: meta.words })));
+  }
+
+  private async set(note: NoteView, key: string, value: PropValue | null): Promise<void> {
+    try {
+      await note.save();
+      await api.setProperty(note.path, key, value);
+      await note.reload();
+    } catch (e) {
+      notice(String(e), "error");
+    }
+    await this.refresh();
+  }
+}
+
+export function renderDiff(hunks: DiffHunk[]): HTMLElement {
+  const pre = h("pre", { class: "diff" });
+  if (hunks.length === 0) pre.append(t("history.same"));
+  for (const hunk of hunks) {
+    pre.append(h("span", { class: "diff-hunk" }, `@@ -${hunk.old_start},${hunk.old_len} +${hunk.new_start},${hunk.new_len} @@\n`));
+    for (const l of hunk.lines) {
+      const sign = l.kind === "insert" ? "+" : l.kind === "delete" ? "-" : " ";
+      pre.append(h("span", { class: `diff-${l.kind}` }, `${sign}${l.text.replace(/\n$/, "")}\n`));
+    }
+  }
+  return pre;
+}
+
+export class HistoryPanel implements Panel {
+  readonly id = "history";
+  readonly el = h("div", { class: "panel history-panel" });
+  /** Only the newest refresh draws; an older one still waiting is dropped. */
+  private seq = 0;
+  constructor(private host: PanelHost) {}
+  title(): string {
+    return t("history.title");
+  }
+  async refresh(): Promise<void> {
+    const mine = ++this.seq;
+    const note = this.host.current();
+    clear(this.el);
+    if (!note) {
+      this.el.append(h("p", { class: "muted" }, t("panel.noNote")));
+      return;
+    }
+    const versions = (await api.versions(note.path)).slice().reverse();
+    if (mine !== this.seq) return;
+    if (versions.length === 0) {
+      this.el.append(h("p", { class: "muted" }, t("history.none")));
+      return;
+    }
+    const detail = h("div", { class: "history-detail" });
+    const list = h("ul", { class: "plain-list" });
+    for (const v of versions) {
+      const b = lineButton(`${formatTime(v.time)} · ${t(`reason.${v.reason}`)}`, () => void this.showVersion(note, v, detail));
+      list.append(h("li", {}, b));
+    }
+    this.el.append(h("p", { class: "muted small" }, t("history.where")), list, detail);
+  }
+
+  private async showVersion(note: NoteView, v: Version, detail: HTMLElement): Promise<void> {
+    const old = await api.versionText(note.path, v.hash);
+    const hunks = await api.diff(old, note.text());
+    clear(detail);
+    const restore = h("button", { type: "button", class: "primary" }, t("history.restore"));
+    restore.addEventListener("click", async () => {
+      if (!(await confirm(t("history.restore"), t("history.restoreBody", { time: formatTime(v.time) }), t("history.restore")))) return;
+      await note.save();
+      await api.restore(note.path, v.hash);
+      await note.reload();
+      notice(t("history.restored"));
+      await this.refresh();
+    });
+    detail.append(h("h3", {}, t("history.diffTitle", { time: formatTime(v.time) })), renderDiff(hunks), restore);
+  }
+}

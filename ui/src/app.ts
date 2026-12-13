@@ -1,0 +1,1008 @@
+// The application shell: sidebars, tabs, the welcome screen, commands, and the
+// glue between the views and the Rust side.
+
+import { api, type FileInfo, type Listing, type OpenInfo, type SaveOutcome, type Settings } from "./api";
+import * as commands from "./commands";
+import { rank } from "./fuzzy";
+import { currentLanguage, setLanguage, t } from "./i18n";
+import * as theme from "./theme";
+import { basename, clear, dirname, extension, h, highlighted } from "./ui/dom";
+import { Explorer } from "./ui/explorer";
+import { openMenu } from "./ui/menu";
+import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
+import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
+import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel } from "./ui/panels";
+import { settingsDialog } from "./ui/settings";
+
+export interface Platform {
+  pickFolder(title: string): Promise<string | null>;
+  openUrl(url: string): Promise<void>;
+  setTitle(title: string): void;
+  onVaultChanged(cb: (paths: string[]) => void): void;
+}
+
+class FileView {
+  readonly el: HTMLElement;
+  constructor(public path: string, file: FileInfo | undefined, url: string) {
+    const kind = file?.kind ?? "file";
+    let body: HTMLElement;
+    if (kind === "image") body = h("img", { src: url, alt: basename(path), class: "file-image" });
+    else if (kind === "audio") body = h("audio", { src: url, controls: true });
+    else if (kind === "video") body = h("video", { src: url, controls: true, class: "file-video" });
+    else if (kind === "pdf") body = h("iframe", { src: url, class: "file-pdf", title: basename(path) });
+    else body = h("p", { class: "muted" }, t("file.noPreview", { ext: extension(path) || "?" }));
+    this.el = h("div", { class: "file-view", tabindex: "0", "aria-label": basename(path) }, body);
+  }
+  moved(path: string): void {
+    this.path = path;
+  }
+  focus(): void {
+    this.el.focus();
+  }
+  destroy(): void {
+    this.el.remove();
+  }
+}
+
+type View = NoteView | FileView;
+
+interface Tab {
+  id: number;
+  view: View;
+  button: HTMLElement;
+  back: string[];
+  forward: string[];
+}
+
+class Sidebar {
+  readonly el: HTMLElement;
+  private tabs: HTMLElement;
+  private body: HTMLElement;
+  active: Panel;
+  constructor(
+    side: "left" | "right",
+    private panels: Panel[],
+    private extra: Record<string, HTMLElement> = {},
+  ) {
+    this.active = panels[0]!;
+    this.tabs = h("div", { class: "sidebar-tabs", role: "tablist", "aria-label": t(side === "left" ? "sidebar.left" : "sidebar.right") });
+    this.body = h("div", { class: "sidebar-body" });
+    this.el = h("aside", { class: `sidebar ${side}`, "aria-label": t(side === "left" ? "sidebar.left" : "sidebar.right") }, this.tabs, this.body);
+    this.tabs.addEventListener("keydown", (e) => {
+      const i = this.panels.indexOf(this.active);
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") this.show(this.panels[(i + 1) % this.panels.length]!.id, true);
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") this.show(this.panels[(i - 1 + this.panels.length) % this.panels.length]!.id, true);
+      else return;
+      e.preventDefault();
+    });
+    this.render();
+  }
+  render(): void {
+    clear(this.tabs);
+    for (const p of this.panels) {
+      const selected = p === this.active;
+      const b = h("button", { type: "button", role: "tab", "aria-selected": String(selected), tabindex: selected ? "0" : "-1", "aria-controls": `panel-${p.id}`, id: `tab-${p.id}` }, p.title());
+      b.addEventListener("click", () => this.show(p.id));
+      this.tabs.append(b);
+    }
+    clear(this.body);
+    const wrap = h("div", { role: "tabpanel", id: `panel-${this.active.id}`, "aria-labelledby": `tab-${this.active.id}`, class: "panel-wrap" }, this.extra[this.active.id] ?? null, this.active.el);
+    this.body.append(wrap);
+  }
+  show(id: string, focusTab = false): void {
+    const p = this.panels.find((x) => x.id === id);
+    if (!p) return;
+    this.active = p;
+    this.render();
+    if (focusTab) this.tabs.querySelector<HTMLElement>("[aria-selected=true]")?.focus();
+    void p.refresh();
+  }
+  refresh(): void {
+    void this.active.refresh();
+  }
+  get hidden(): boolean {
+    return this.el.hidden;
+  }
+  set hidden(v: boolean) {
+    this.el.hidden = v;
+  }
+}
+
+export class App implements NoteHost, PanelHost {
+  settings: Settings;
+  info: OpenInfo | null = null;
+  listing: Listing = { files: [], folders: [] };
+  private tagList: string[] = [];
+  private tabs: Tab[] = [];
+  private activeTab: Tab | null = null;
+  private nextId = 1;
+  private root: HTMLElement;
+  private tabBar!: HTMLElement;
+  private views!: HTMLElement;
+  private header!: HTMLElement;
+  private status!: HTMLElement;
+  private explorer!: Explorer;
+  private search!: SearchPanel;
+  private left!: Sidebar;
+  private right!: Sidebar;
+  private listingTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastMode: ViewMode = "live";
+
+  constructor(
+    root: HTMLElement,
+    settings: Settings,
+    private platform: Platform,
+  ) {
+    this.root = root;
+    this.settings = settings;
+    setLanguage(settings.language);
+    theme.apply(settings);
+    theme.watchSystem(() => theme.apply(this.settings));
+    this.registerCommands();
+    document.addEventListener("keydown", (e) => {
+      if (isModalOpen()) return;
+      commands.handleKey(e);
+    });
+    platform.onVaultChanged((paths) => void this.onExternalChange(paths));
+    window.addEventListener("beforeunload", () => void this.saveAll());
+  }
+
+  // ---------- NoteHost / PanelHost ----------
+
+  editorSettings(): { autosaveMs: number; lineNumbers: boolean; spellcheck: boolean } {
+    return this.settings;
+  }
+
+  remoteMedia(): boolean {
+    return this.settings.remoteMedia;
+  }
+
+  notes(): string[] {
+    return this.listing.files.filter((f) => f.kind !== "file").map((f) => f.path);
+  }
+
+  tags(): string[] {
+    return this.tagList;
+  }
+
+  async headings(path: string): Promise<string[]> {
+    const open = this.tabs.find((x) => x.view.path === path)?.view;
+    const text = open instanceof NoteView ? open.text() : (await api.read(path)).text;
+    return (await api.outline(text)).map((x) => x.text);
+  }
+
+  /** Shortest name that still resolves to `path` (like the Rust refactorer does). */
+  linkText(path: string): string {
+    const name = path.replace(/\.md$/, "");
+    const base = basename(path);
+    const file = path.endsWith(".md") ? base : path.slice(path.lastIndexOf("/") + 1);
+    const same = this.listing.files.filter((f) => f.path.slice(f.path.lastIndexOf("/") + 1).replace(/\.md$/, "") === (path.endsWith(".md") ? base : file.replace(/\.md$/, "")));
+    if (same.length <= 1) return path.endsWith(".md") ? base : file;
+    return name;
+  }
+
+  async resolveFile(target: string): Promise<string | null> {
+    const from = this.current()?.path ?? "";
+    const p = (await api.resolve(target, from)) ?? (await api.resolve(target, from, true));
+    return p ? api.fileUrl(p) : null;
+  }
+
+  openLink(target: string, sub: string | null, newTab: boolean): void {
+    void this.followLink(target, sub, newTab);
+  }
+
+  async openUrl(url: string): Promise<void> {
+    try {
+      await this.platform.openUrl(url);
+    } catch (e) {
+      notice(String(e), "error");
+    }
+  }
+
+  openHref(href: string, newTab: boolean): void {
+    if (href.startsWith("tessella://open")) {
+      const u = new URL(href);
+      const file = u.searchParams.get("file");
+      if (file) void this.open(file, { sub: u.searchParams.get("sub") ?? undefined, newTab });
+    } else if (href.startsWith("tag:")) {
+      this.searchFor(`tag:#${href.slice(4).replace(/^#/, "")}`);
+    } else if (/^(https?|mailto|tel):/i.test(href)) {
+      void this.openUrl(href);
+    } else if (href && !/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+      const [target, sub] = decodeURIComponent(href).split("#");
+      void (async () => {
+        const p = await api.resolve(target ?? "", this.current()?.path ?? "", true);
+        if (p) await this.open(p, { sub: sub ?? undefined, newTab });
+        else notice(t("link.missing", { target: target ?? "" }), "error");
+      })();
+    }
+  }
+
+  current(): NoteView | null {
+    const v = this.activeTab?.view;
+    return v instanceof NoteView ? v : null;
+  }
+
+  changed(view: NoteView): void {
+    if (view === this.current()) this.updateStatus(t("status.editing"));
+  }
+
+  saved(view: NoteView, out: SaveOutcome): void {
+    if (out.status === "merged") notice(t("save.merged", { name: basename(view.path) }));
+    if (out.status === "conflict-copy") {
+      notice(t("save.conflict", { copy: out.copy }), "error", 8000);
+      this.scheduleListing();
+    }
+    if (view === this.current()) {
+      this.updateStatus(t("status.saved"));
+      this.right.refresh();
+    }
+  }
+
+  failed(view: NoteView, e: unknown): void {
+    notice(t("save.failed", { name: basename(view.path), error: String(e) }), "error", 10000);
+    if (view === this.current()) this.updateStatus(t("status.failed"));
+  }
+
+  // ---------- Vault ----------
+
+  async start(): Promise<void> {
+    const pending = await api.takePendingOpen().catch(() => null);
+    if (pending) {
+      await this.openVault(pending[0], pending[1]);
+      return;
+    }
+    const last = this.settings.recentVaults[0];
+    if (last) {
+      try {
+        await this.openVault(last.path);
+        return;
+      } catch {
+        /* the folder may be gone: show the welcome screen */
+      }
+    }
+    this.showWelcome();
+  }
+
+  showWelcome(): void {
+    clear(this.root);
+    this.platform.setTitle("Tessella");
+    const openBtn = h("button", { type: "button", class: "primary big" }, t("welcome.open"));
+    openBtn.addEventListener("click", () => void this.chooseVault());
+    const recent = h("ul", { class: "recent" });
+    for (const v of this.settings.recentVaults) {
+      const b = h("button", { type: "button", class: "recent-vault" }, h("strong", {}, basename(v.path)), h("span", { class: "muted" }, v.path));
+      b.addEventListener("click", () =>
+        void this.openVault(v.path).catch((e: unknown) => notice(t("vault.openFailed", { error: String(e) }), "error")),
+      );
+      recent.append(h("li", {}, b));
+    }
+    const logo = h("img", { src: "/logo.svg", alt: "", class: "welcome-logo" });
+    this.root.append(
+      h(
+        "main",
+        { class: "welcome" },
+        logo,
+        h("h1", {}, "Tessella"),
+        h("p", { class: "muted" }, t("welcome.tagline")),
+        openBtn,
+        this.settings.recentVaults.length ? h("h2", {}, t("welcome.recent")) : null,
+        recent,
+        h("p", { class: "muted small" }, t("welcome.private")),
+      ),
+    );
+    openBtn.focus();
+  }
+
+  async chooseVault(): Promise<void> {
+    const dir = await this.platform.pickFolder(t("welcome.open"));
+    if (!dir) return;
+    try {
+      await this.openVault(dir);
+    } catch (e) {
+      notice(t("vault.openFailed", { error: String(e) }), "error");
+    }
+  }
+
+  async openVault(path: string, file?: string | null): Promise<void> {
+    await this.closeVault();
+    const info = await api.vaultOpen(path);
+    this.info = info;
+    this.settings = await api.settingsGet();
+    this.buildLayout();
+    await this.reloadListing();
+    notice(t("vault.opened", { name: info.name, n: info.notes, ms: info.ms.toFixed(0) }));
+    const saved = this.loadWorkspace();
+    if (file) await this.open(file);
+    else if (saved.length) for (const p of saved) await this.open(p, { newTab: true, focus: false });
+    if (!this.activeTab) this.renderEmpty();
+    this.setTitle();
+  }
+
+  async closeVault(): Promise<void> {
+    if (!this.info) return;
+    await this.saveAll();
+    this.saveWorkspace();
+    for (const tab of this.tabs) tab.view.destroy();
+    this.tabs = [];
+    this.activeTab = null;
+    await api.vaultClose();
+    this.info = null;
+  }
+
+  private workspaceKey(): string {
+    return `tessella.workspace:${this.info?.root ?? ""}`;
+  }
+
+  private saveWorkspace(): void {
+    if (!this.info) return;
+    const paths = this.tabs.map((x) => x.view.path);
+    const active = this.activeTab?.view.path;
+    const ordered = active ? [...paths.filter((p) => p !== active), active] : paths;
+    try {
+      localStorage.setItem(this.workspaceKey(), JSON.stringify({ tabs: ordered, left: !this.left.hidden, right: !this.right.hidden }));
+    } catch {
+      /* storage may be unavailable; the workspace is a convenience */
+    }
+  }
+
+  private loadWorkspace(): string[] {
+    try {
+      const raw = localStorage.getItem(this.workspaceKey());
+      if (!raw) return [];
+      const ws = JSON.parse(raw) as { tabs?: string[]; left?: boolean; right?: boolean };
+      this.left.hidden = ws.left === false;
+      this.right.hidden = ws.right === false;
+      const exists = new Set(this.listing.files.map((f) => f.path));
+      return (ws.tabs ?? []).filter((p) => exists.has(p)).slice(-20);
+    } catch {
+      return [];
+    }
+  }
+
+  async reloadListing(): Promise<void> {
+    if (!this.info) return;
+    const [listing, tags] = await Promise.all([api.list(), api.tags()]);
+    this.listing = listing;
+    this.tagList = tags.map((x) => x.tag);
+    this.explorer.setListing(listing);
+  }
+
+  private scheduleListing(): void {
+    if (this.listingTimer) clearTimeout(this.listingTimer);
+    this.listingTimer = setTimeout(() => {
+      void this.reloadListing();
+      this.left.refresh();
+      this.right.refresh();
+    }, 150);
+  }
+
+  private async onExternalChange(paths: string[]): Promise<void> {
+    if (!this.info) return;
+    const changed = new Set(paths);
+    for (const tab of this.tabs) {
+      if (tab.view instanceof NoteView && changed.has(tab.view.path)) {
+        try {
+          await tab.view.reload();
+        } catch {
+          // Deleted or moved by another program: keep the text open; saving recreates it.
+          notice(t("note.goneOnDisk", { name: basename(tab.view.path) }), "error", 8000);
+          tab.view.dirty = true;
+        }
+      }
+    }
+    this.scheduleListing();
+  }
+
+  // ---------- Layout ----------
+
+  private buildLayout(): void {
+    clear(this.root);
+    this.explorer = new Explorer({
+      open: (p, newTab) => void this.open(p, { newTab }),
+      menu: (p, folder, x, y) => this.fileMenu(p, folder, x, y),
+      move: (from, folder) => void this.moveTo(from, folder),
+    });
+    const newNote = h("button", { type: "button", class: "icon", "aria-label": t("cmd.note-new"), title: t("cmd.note-new") }, "+");
+    newNote.addEventListener("click", () => void commands.run("note:new"));
+    const newFolder = h("button", { type: "button", class: "icon", "aria-label": t("cmd.folder-new"), title: t("cmd.folder-new") }, "⊞");
+    newFolder.addEventListener("click", () => void this.newFolder(""));
+    const sort = h("button", { type: "button", class: "icon", "aria-label": t("explorer.sort"), title: t("explorer.sort") }, "⇅");
+    sort.addEventListener("click", () => {
+      this.explorer.sort = this.explorer.sort === "name" ? "modified" : "name";
+      this.explorer.render();
+      notice(t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified"));
+    });
+    const collapse = h("button", { type: "button", class: "icon", "aria-label": t("explorer.collapse"), title: t("explorer.collapse") }, "⊟");
+    collapse.addEventListener("click", () => this.explorer.collapseAll());
+    const filesPanel: Panel = { id: "files", el: this.explorer.el, title: () => t("explorer.title"), refresh: () => undefined };
+    this.search = new SearchPanel(this);
+    const tagsPanel = new TagsPanel((q) => this.searchFor(q));
+    this.left = new Sidebar("left", [filesPanel, this.search, tagsPanel], {
+      files: h("div", { class: "panel-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse),
+    });
+    this.right = new Sidebar("right", [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this)]);
+    this.tabBar = h("div", { class: "tabbar", role: "tablist", "aria-label": t("tabs.label") });
+    this.header = h("div", { class: "view-header" });
+    this.views = h("div", { class: "views" });
+    this.status = h("footer", { class: "statusbar", role: "status", "aria-live": "off" });
+    const center = h("main", { class: "center" }, this.tabBar, this.header, this.views);
+    this.root.append(h("div", { class: "layout" }, this.left.el, center, this.right.el), this.status);
+  }
+
+  private renderEmpty(): void {
+    clear(this.header);
+    clear(this.views);
+    const b = (cmd: string) => {
+      const c = commands.get(cmd)!;
+      const btn = h("button", { type: "button", class: "link" }, c.name(), c.keys?.[0] ? h("kbd", {}, commands.keyLabel(c.keys[0])) : null);
+      btn.addEventListener("click", () => void c.run());
+      return h("li", {}, btn);
+    };
+    this.views.append(h("div", { class: "empty-view" }, h("ul", {}, b("note:new"), b("app:switcher"), b("app:palette"), b("app:search"))));
+    this.updateStatus("");
+    this.setTitle();
+  }
+
+  private setTitle(): void {
+    const v = this.activeTab?.view;
+    const vault = this.info?.name ?? "";
+    this.platform.setTitle(v ? `${basename(v.path)} — ${vault} — Tessella` : vault ? `${vault} — Tessella` : "Tessella");
+  }
+
+  private updateStatus(state: string): void {
+    const v = this.current();
+    clear(this.status);
+    if (v) {
+      const text = v.text();
+      const words = (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
+      this.status.append(h("span", {}, t("status.words", { n: words })), h("span", {}, t("status.chars", { n: [...text].length })));
+    }
+    if (state) this.status.append(h("span", { class: "save-state" }, state));
+    if (this.info) this.status.append(h("span", { class: "vault-name" }, this.info.name));
+  }
+
+  private renderTabs(): void {
+    clear(this.tabBar);
+    for (const tab of this.tabs) {
+      const selected = tab === this.activeTab;
+      const close = h("button", { type: "button", class: "tab-close", tabindex: "-1", "aria-label": t("tabs.close", { name: basename(tab.view.path) }) }, "×");
+      close.addEventListener("click", (e) => {
+        e.stopPropagation();
+        void this.closeTab(tab);
+      });
+      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), tabindex: selected ? "0" : "-1", title: tab.view.path }, h("span", { class: "tab-title" }, basename(tab.view.path)), close);
+      btn.addEventListener("click", () => this.activate(tab));
+      btn.addEventListener("auxclick", (e) => {
+        if (e.button === 1) void this.closeTab(tab);
+      });
+      btn.addEventListener("keydown", (e) => {
+        const i = this.tabs.indexOf(tab);
+        if (e.key === "ArrowRight") this.activate(this.tabs[(i + 1) % this.tabs.length]!, true);
+        else if (e.key === "ArrowLeft") this.activate(this.tabs[(i - 1 + this.tabs.length) % this.tabs.length]!, true);
+        else if (e.key === "Delete") void this.closeTab(tab);
+        else if (e.key === "Enter") tab.view.focus();
+        else return;
+        e.preventDefault();
+      });
+      tab.button = btn;
+      this.tabBar.append(btn);
+    }
+  }
+
+  private renderHeader(): void {
+    clear(this.header);
+    const v = this.activeTab?.view;
+    if (!v) return;
+    const crumbs = h("nav", { class: "breadcrumbs", "aria-label": t("header.path") });
+    const dir = dirname(v.path);
+    if (dir) crumbs.append(h("span", { class: "muted" }, `${dir.replaceAll("/", " / ")} / `));
+    const title = h("input", { class: "title-input", type: "text", "aria-label": t("header.title"), spellcheck: "false" });
+    title.value = v instanceof NoteView ? basename(v.path) : v.path.slice(v.path.lastIndexOf("/") + 1);
+    title.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        v.focus();
+      } else if (e.key === "Escape") {
+        title.value = basename(v.path);
+        v.focus();
+      }
+    });
+    title.addEventListener("change", () => {
+      const name = title.value.trim();
+      if (!name || name === basename(v.path)) return;
+      const ext = v instanceof NoteView ? ".md" : "";
+      const dirPart = dirname(v.path);
+      void this.renameTo(v.path, `${dirPart ? `${dirPart}/` : ""}${name}${ext}`);
+    });
+    crumbs.append(title);
+    const actions = h("div", { class: "view-actions" });
+    if (v instanceof NoteView) {
+      const modes: [ViewMode, string][] = [
+        ["live", t("mode.live")],
+        ["source", t("mode.source")],
+        ["reading", t("mode.reading")],
+      ];
+      const group = h("div", { class: "segmented", role: "radiogroup", "aria-label": t("mode.label") });
+      for (const [m, label] of modes) {
+        const b = h("button", { type: "button", role: "radio", "aria-checked": String(v.mode === m) }, label);
+        b.addEventListener("click", () => this.setMode(m));
+        group.append(b);
+      }
+      actions.append(group);
+    }
+    const more = h("button", { type: "button", class: "icon", "aria-label": t("header.more"), "aria-haspopup": "menu" }, "⋯");
+    more.addEventListener("click", () => {
+      const r = more.getBoundingClientRect();
+      this.fileMenu(v.path, false, r.left, r.bottom);
+    });
+    actions.append(more);
+    this.header.append(crumbs, actions);
+  }
+
+  // ---------- Tabs and navigation ----------
+
+  async open(path: string, at: { line?: number; sub?: string; newTab?: boolean; focus?: boolean; fromHistory?: boolean } = {}): Promise<void> {
+    if (!this.info) return;
+    const existing = this.tabs.find((x) => x.view.path === path);
+    if (existing) {
+      this.activate(existing, false, at.focus !== false);
+      this.jump(existing.view, at);
+      return;
+    }
+    const file = this.listing.files.find((f) => f.path === path);
+    let view: View;
+    if (!file && !path.endsWith(".md")) {
+      notice(t("link.missing", { target: path }), "error");
+      return;
+    }
+    if (file && file.kind !== "note") {
+      view = new FileView(path, file, await api.fileUrl(path));
+    } else {
+      if (!file) {
+        await api.createNote(path, "");
+        await this.reloadListing();
+      }
+      const data = await api.read(path);
+      view = new NoteView(path, data.text, data.utf8, this.lastMode, this);
+    }
+    const reuse = !at.newTab && this.activeTab;
+    let tab: Tab;
+    if (reuse && this.activeTab) {
+      tab = this.activeTab;
+      const old = tab.view;
+      if (old instanceof NoteView) await old.save();
+      if (!at.fromHistory) {
+        tab.back.push(old.path);
+        tab.forward = [];
+      }
+      old.destroy();
+      tab.view = view;
+    } else {
+      tab = { id: this.nextId++, view, button: h("div"), back: [], forward: [] };
+      const i = this.activeTab ? this.tabs.indexOf(this.activeTab) + 1 : this.tabs.length;
+      this.tabs.splice(i, 0, tab);
+    }
+    this.views.append(view.el);
+    this.activate(tab, false, at.focus !== false);
+    this.jump(view, at);
+  }
+
+  private jump(view: View, at: { line?: number; sub?: string }): void {
+    if (!(view instanceof NoteView)) return;
+    if (at.line !== undefined) view.scrollToLine(at.line);
+    else if (at.sub) view.scrollToSub(at.sub);
+  }
+
+  activate(tab: Tab, focusTab = false, focusView = true): void {
+    this.activeTab = tab;
+    for (const x of this.tabs) x.view.el.hidden = x !== tab;
+    if (!tab.view.el.isConnected) this.views.append(tab.view.el);
+    this.renderTabs();
+    this.renderHeader();
+    this.explorer.setActive(tab.view.path);
+    this.updateStatus("");
+    this.setTitle();
+    this.right.refresh();
+    this.saveWorkspace();
+    if (focusTab) tab.button.focus();
+    else if (focusView) tab.view.focus();
+  }
+
+  async closeTab(tab: Tab): Promise<void> {
+    if (tab.view instanceof NoteView) await tab.view.save();
+    const i = this.tabs.indexOf(tab);
+    this.tabs.splice(i, 1);
+    tab.view.destroy();
+    if (this.activeTab === tab) {
+      this.activeTab = null;
+      const next = this.tabs[Math.min(i, this.tabs.length - 1)];
+      if (next) this.activate(next);
+      else {
+        this.renderTabs();
+        this.renderEmpty();
+        this.explorer.setActive(null);
+        this.right.refresh();
+      }
+    } else this.renderTabs();
+    this.saveWorkspace();
+  }
+
+  private async navigate(dir: "back" | "forward"): Promise<void> {
+    const tab = this.activeTab;
+    if (!tab) return;
+    const from = dir === "back" ? tab.back : tab.forward;
+    const to = dir === "back" ? tab.forward : tab.back;
+    const path = from.pop();
+    if (!path) return;
+    to.push(tab.view.path);
+    await this.open(path, { fromHistory: true });
+  }
+
+  setMode(mode: ViewMode): void {
+    const v = this.current();
+    if (!v) return;
+    if (mode !== "reading") this.lastMode = mode;
+    v.setMode(mode);
+    this.renderHeader();
+    v.focus();
+  }
+
+  async followLink(target: string, sub: string | null, newTab: boolean): Promise<void> {
+    const from = this.current()?.path ?? "";
+    if (!target && sub) {
+      this.current()?.scrollToSub(sub);
+      return;
+    }
+    const resolved = await api.resolve(target, from);
+    if (resolved) {
+      await this.open(resolved, { sub: sub ?? undefined, newTab });
+      return;
+    }
+    // Unresolved link: create the note, like following a link to a page that doesn't exist yet.
+    const clean = target.replace(/[\\:*?"<>|]/g, "").trim();
+    if (!clean) return;
+    const path = /\.[a-z0-9]{1,5}$/i.test(clean) && !clean.endsWith(".md") ? clean : clean.endsWith(".md") ? clean : `${clean}.md`;
+    if (!path.endsWith(".md")) {
+      notice(t("link.missing", { target }), "error");
+      return;
+    }
+    await this.open(path, { newTab });
+    notice(t("note.created", { name: basename(path) }));
+  }
+
+  searchFor(q: string): void {
+    this.left.hidden = false;
+    this.left.show("search");
+    this.search.setQuery(q);
+    this.search.input.focus();
+  }
+
+  // ---------- File operations ----------
+
+  private fileMenu(path: string, folder: boolean, x: number, y: number): void {
+    const items: Parameters<typeof openMenu>[0] = [];
+    if (folder) {
+      items.push({ label: t("cmd.note-new"), run: () => void this.newNote(path) }, { label: t("cmd.folder-new"), run: () => void this.newFolder(path) }, "-");
+    } else {
+      items.push({ label: t("menu.openNewTab"), run: () => void this.open(path, { newTab: true }) }, "-");
+    }
+    items.push(
+      { label: t("menu.rename"), run: () => void this.renamePrompt(path) },
+      { label: t("menu.move"), run: () => void this.movePrompt(path) },
+      "-",
+      { label: t("menu.delete"), danger: true, run: () => void this.deletePath(path, folder) },
+    );
+    openMenu(items, x, y);
+  }
+
+  async newNote(folder?: string): Promise<void> {
+    if (!this.info) return;
+    const dir = folder ?? dirname(this.activeTab?.view.path ?? "");
+    const path = await api.uniquePath(dir, t("note.untitled"), "md");
+    await api.createNote(path, "");
+    await this.reloadListing();
+    await this.open(path, { newTab: true });
+    const input = this.header.querySelector<HTMLInputElement>(".title-input");
+    input?.focus();
+    input?.select();
+  }
+
+  async newFolder(parent: string): Promise<void> {
+    const name = await prompt(t("cmd.folder-new"), t("folder.untitled"));
+    if (!name?.trim()) return;
+    try {
+      await api.createFolder(`${parent ? `${parent}/` : ""}${name.trim()}`);
+      await this.reloadListing();
+    } catch (e) {
+      notice(String(e), "error");
+    }
+  }
+
+  private async renamePrompt(path: string): Promise<void> {
+    const isNote = path.endsWith(".md");
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    const typed = await prompt(t("menu.rename"), isNote ? name.slice(0, -3) : name);
+    if (!typed?.trim()) return;
+    const dir = dirname(path);
+    await this.renameTo(path, `${dir ? `${dir}/` : ""}${typed.trim()}${isNote && !typed.trim().endsWith(".md") ? ".md" : ""}`);
+  }
+
+  private async movePrompt(path: string): Promise<void> {
+    const folders = ["", ...this.listing.folders];
+    await pick<string>({
+      label: t("menu.move"),
+      placeholder: t("move.placeholder"),
+      items: (q) => rank(q, folders, (f) => f || "/").slice(0, 50).map((x) => x.item),
+      render: (f) => document.createTextNode(f || t("move.root")),
+      choose: (f) => {
+        if (f !== null) void this.moveTo(path, f);
+      },
+    });
+  }
+
+  async moveTo(path: string, folder: string): Promise<void> {
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    const to = `${folder ? `${folder}/` : ""}${name}`;
+    if (to === path || folder === path || folder.startsWith(`${path}/`)) return;
+    await this.renameTo(path, to);
+  }
+
+  async renameTo(from: string, to: string): Promise<void> {
+    if (from === to) return;
+    await this.saveAll();
+    try {
+      const plan = await api.planRename(from, to);
+      if (plan.skipped.length) {
+        const list = h("ul", {}, ...plan.skipped.map((s) => h("li", {}, `${s.path}:${s.line + 1} — ${s.reason}`)));
+        const ok = await confirm(t("rename.title"), h("div", {}, h("p", {}, t("rename.skipped", { n: plan.skipped.length })), list), t("rename.go"));
+        if (!ok) return;
+      }
+      await api.applyPlan(plan.id);
+      for (const tab of this.tabs) {
+        const p = tab.view.path;
+        for (const [a, b] of plan.moves) {
+          if (p === a) tab.view.moved(b);
+          else if (p.startsWith(`${a}/`)) tab.view.moved(b + p.slice(a.length));
+        }
+        if (tab.view instanceof NoteView && plan.files.some((f) => f.new_path === tab.view.path)) await tab.view.reload();
+      }
+      await this.reloadListing();
+      this.renderTabs();
+      this.renderHeader();
+      this.setTitle();
+      this.explorer.setActive(this.activeTab?.view.path ?? null);
+      if (plan.links_updated > 0) notice(t("rename.done", { n: plan.links_updated, files: plan.files.length }));
+    } catch (e) {
+      notice(String(e), "error", 8000);
+      this.renderHeader();
+    }
+  }
+
+  async deletePath(path: string, folder: boolean): Promise<void> {
+    const ok = await confirm(t("delete.title"), t(folder ? "delete.folderBody" : "delete.body", { name: path }), t("menu.delete"), true);
+    if (!ok) return;
+    try {
+      for (const tab of [...this.tabs]) {
+        if (tab.view.path === path || tab.view.path.startsWith(`${path}/`)) {
+          if (tab.view instanceof NoteView) tab.view.dirty = false;
+          await this.closeTab(tab);
+        }
+      }
+      await api.delete(path);
+      await this.reloadListing();
+      notice(t("delete.done", { name: basename(path) }));
+    } catch (e) {
+      notice(String(e), "error", 8000);
+    }
+  }
+
+  async saveAll(): Promise<void> {
+    await Promise.all(this.tabs.map((x) => (x.view instanceof NoteView ? x.view.save() : undefined)));
+  }
+
+  // ---------- Dialogs ----------
+
+  async switcher(): Promise<void> {
+    if (!this.info) return;
+    await pick({
+      label: t("switcher.title"),
+      placeholder: t("switcher.placeholder"),
+      items: async (q) => (q.trim() ? api.switcher(q, 50) : this.recentItems()),
+      render: (item) => {
+        const label = item.is_alias ? item.label : item.label.replace(/\.md$/, "");
+        return h("span", {}, highlighted(label, item.positions), item.is_alias ? h("span", { class: "muted" }, ` → ${item.path.replace(/\.md$/, "")}`) : null);
+      },
+      empty: (q) => t("switcher.create", { name: q }),
+      choose: (item, q, mod) => {
+        if (item) void this.open(item.path, { newTab: mod });
+        else if (q.trim()) void this.followLink(q.trim(), null, mod);
+      },
+    });
+  }
+
+  private recentItems() {
+    const open = this.tabs.map((x) => x.view.path);
+    const recent = [...new Set([...open.reverse(), ...[...this.listing.files].sort((a, b) => b.mtime - a.mtime).map((f) => f.path)])].slice(0, 30);
+    return recent.map((path) => ({ path, label: path, is_alias: false, positions: [], score: 0 }));
+  }
+
+  async palette(): Promise<void> {
+    await pick<commands.Command>({
+      label: t("palette.title"),
+      placeholder: t("palette.placeholder"),
+      items: (q) => {
+        const list = commands.all().filter((c) => c.id !== "app:palette");
+        return q.trim() ? rank(q, list, (c) => c.name()).map((x) => x.item) : list.sort((a, b) => a.name().localeCompare(b.name()));
+      },
+      render: (c) => h("span", {}, c.name()),
+      hint: (c) => (c.keys?.[0] ? commands.keyLabel(c.keys[0]) : null),
+      choose: (c) => {
+        if (c) void c.run();
+      },
+    });
+  }
+
+  private async applySettings(s: Settings): Promise<void> {
+    const before = this.settings;
+    this.settings = await api.settingsSet(s);
+    theme.apply(this.settings);
+    for (const tab of this.tabs) {
+      if (tab.view instanceof NoteView) tab.view.editor.setOptions({ lineNumbers: this.settings.lineNumbers, spellcheck: this.settings.spellcheck });
+    }
+    if (before.language !== this.settings.language) {
+      setLanguage(this.settings.language);
+      document.documentElement.lang = currentLanguage();
+      if (this.info) {
+        const paths = this.tabs.map((x) => x.view.path);
+        const active = this.activeTab?.view.path;
+        await this.saveAll();
+        for (const tab of this.tabs) tab.view.destroy();
+        this.tabs = [];
+        this.activeTab = null;
+        this.buildLayout();
+        this.explorer.setListing(this.listing);
+        for (const p of paths) await this.open(p, { newTab: true, focus: false });
+        const a = this.tabs.find((x) => x.view.path === active);
+        if (a) this.activate(a);
+        else this.renderEmpty();
+      } else this.showWelcome();
+      closeModal();
+    }
+  }
+
+  private async about(): Promise<void> {
+    const [version, licences] = await api.about();
+    const body = h(
+      "div",
+      { class: "about" },
+      h("p", {}, t("about.version", { version })),
+      h("p", {}, t("about.licence")),
+      h("p", {}, t("about.privacy")),
+      h("details", {}, h("summary", {}, t("about.thirdParty")), h("pre", { class: "licences" }, licences)),
+    );
+    show(t("about.title"), body, true);
+  }
+
+  private shortcuts(): void {
+    const rows = commands
+      .all()
+      .filter((c) => c.keys?.length)
+      .map((c) => h("tr", {}, h("td", {}, c.name()), h("td", {}, ...c.keys!.map((k) => h("kbd", {}, commands.keyLabel(k))))));
+    const editor: [string, string][] = [
+      ["Ctrl+B", t("keys.bold")],
+      ["Ctrl+I", t("keys.italic")],
+      ["Ctrl+Shift+X", t("keys.strike")],
+      ["Ctrl+Shift+H", t("keys.highlight")],
+      ["Ctrl+`", t("keys.code")],
+      ["Ctrl+K", t("keys.link")],
+      ["Ctrl+L", t("keys.task")],
+      ["Ctrl+Alt+1…6", t("keys.heading")],
+      ["Ctrl+F", t("keys.find")],
+      ["Ctrl+Z / Ctrl+Shift+Z", t("keys.undo")],
+      ["Ctrl+clic", t("keys.ctrlClick")],
+    ];
+    const table = h("table", { class: "shortcuts" }, h("tbody", {}, ...rows, ...editor.map(([k, n]) => h("tr", {}, h("td", {}, n), h("td", {}, h("kbd", {}, k))))));
+    show(t("cmd.app-shortcuts"), table, true);
+  }
+
+  // ---------- Commands ----------
+
+  private registerCommands(): void {
+    const vault = () => this.info !== null;
+    const note = () => this.current() !== null;
+    const tab = () => this.activeTab !== null;
+    commands.register(
+      { id: "app:switcher", name: () => t("cmd.app-switcher"), keys: ["Mod+O"], when: vault, run: () => this.switcher() },
+      { id: "app:palette", name: () => t("cmd.app-palette"), keys: ["Mod+P", "Mod+Shift+P"], run: () => this.palette() },
+      { id: "app:search", name: () => t("cmd.app-search"), keys: ["Mod+Shift+F"], when: vault, run: () => this.searchFor(this.search?.input.value ?? "") },
+      { id: "app:settings", name: () => t("cmd.app-settings"), keys: ["Mod+,"], run: () => settingsDialog(this.settings, (s) => this.applySettings(s)) },
+      { id: "app:shortcuts", name: () => t("cmd.app-shortcuts"), keys: ["F1"], run: () => this.shortcuts() },
+      { id: "app:about", name: () => t("cmd.app-about"), run: () => this.about() },
+      { id: "vault:open", name: () => t("cmd.vault-open"), run: () => this.chooseVault() },
+      {
+        id: "vault:close",
+        name: () => t("cmd.vault-close"),
+        when: vault,
+        run: async () => {
+          await this.closeVault();
+          this.showWelcome();
+        },
+      },
+      { id: "note:new", name: () => t("cmd.note-new"), keys: ["Mod+N"], when: vault, run: () => this.newNote() },
+      { id: "folder:new", name: () => t("cmd.folder-new"), when: vault, run: () => this.newFolder(dirname(this.activeTab?.view.path ?? "")) },
+      { id: "note:rename", name: () => t("cmd.note-rename"), keys: ["F2"], when: tab, run: () => this.renamePrompt(this.activeTab!.view.path) },
+      { id: "note:move", name: () => t("cmd.note-move"), when: tab, run: () => this.movePrompt(this.activeTab!.view.path) },
+      { id: "note:delete", name: () => t("cmd.note-delete"), when: tab, run: () => this.deletePath(this.activeTab!.view.path, false) },
+      { id: "note:toggle-reading", name: () => t("cmd.note-toggle-reading"), keys: ["Mod+E"], when: note, run: () => this.setMode(this.current()!.mode === "reading" ? this.lastMode : "reading") },
+      { id: "note:toggle-source", name: () => t("cmd.note-toggle-source"), keys: ["Mod+Shift+E"], when: note, run: () => this.setMode(this.current()!.mode === "source" ? "live" : "source") },
+      { id: "note:save", name: () => t("cmd.note-save"), keys: ["Mod+S"], when: note, run: () => this.current()!.save() },
+      { id: "note:history", name: () => t("cmd.note-history"), when: note, run: () => this.showRight("history") },
+      { id: "note:backlinks", name: () => t("cmd.note-backlinks"), when: note, run: () => this.showRight("links") },
+      { id: "note:outline", name: () => t("cmd.note-outline"), when: note, run: () => this.showRight("outline") },
+      { id: "note:properties", name: () => t("cmd.note-properties"), when: note, run: () => this.showRight("properties") },
+      {
+        id: "note:reveal",
+        name: () => t("cmd.note-reveal"),
+        when: tab,
+        run: () => {
+          this.left.hidden = false;
+          this.left.show("files");
+          this.explorer.setActive(this.activeTab!.view.path);
+          this.explorer.focus();
+        },
+      },
+      { id: "tab:close", name: () => t("cmd.tab-close"), keys: ["Mod+W", "Mod+F4"], when: tab, run: () => this.closeTab(this.activeTab!) },
+      { id: "tab:next", name: () => t("cmd.tab-next"), keys: ["Mod+Tab", "Mod+PageDown"], when: tab, run: () => this.cycle(1) },
+      { id: "tab:prev", name: () => t("cmd.tab-prev"), keys: ["Mod+Shift+Tab", "Mod+PageUp"], when: tab, run: () => this.cycle(-1) },
+      { id: "nav:back", name: () => t("cmd.nav-back"), keys: ["Alt+ArrowLeft"], when: tab, run: () => this.navigate("back") },
+      { id: "nav:forward", name: () => t("cmd.nav-forward"), keys: ["Alt+ArrowRight"], when: tab, run: () => this.navigate("forward") },
+      { id: "view:left", name: () => t("cmd.view-left"), keys: ["F9"], when: vault, run: () => this.toggleSidebar(this.left) },
+      { id: "view:right", name: () => t("cmd.view-right"), keys: ["Shift+F9"], when: vault, run: () => this.toggleSidebar(this.right) },
+      {
+        id: "view:files",
+        name: () => t("cmd.view-files"),
+        keys: ["Mod+Shift+L"],
+        when: vault,
+        run: () => {
+          this.left.hidden = false;
+          this.left.show("files");
+          this.explorer.focus();
+        },
+      },
+      { id: "view:tags", name: () => t("cmd.view-tags"), when: vault, run: () => this.showLeft("tags") },
+      { id: "view:zoom-in", name: () => t("cmd.view-zoom-in"), keys: ["Mod+=", "Mod++"], run: () => this.applySettings({ ...this.settings, fontSize: Math.min(32, this.settings.fontSize + 1) }) },
+      { id: "view:zoom-out", name: () => t("cmd.view-zoom-out"), keys: ["Mod+-"], run: () => this.applySettings({ ...this.settings, fontSize: Math.max(10, this.settings.fontSize - 1) }) },
+      { id: "view:zoom-reset", name: () => t("cmd.view-zoom-reset"), keys: ["Mod+0"], run: () => this.applySettings({ ...this.settings, fontSize: 16 }) },
+      {
+        id: "view:theme",
+        name: () => t("cmd.view-theme"),
+        run: () => this.applySettings({ ...this.settings, theme: theme.resolveMode(this.settings) === "dark" ? "light" : "dark" }),
+      },
+    );
+  }
+
+  private showRight(id: string): void {
+    this.right.hidden = false;
+    this.right.show(id);
+    this.saveWorkspace();
+  }
+
+  private showLeft(id: string): void {
+    this.left.hidden = false;
+    this.left.show(id);
+    this.saveWorkspace();
+  }
+
+  private toggleSidebar(s: Sidebar): void {
+    s.hidden = !s.hidden;
+    if (!s.hidden) s.refresh();
+    this.saveWorkspace();
+  }
+
+  private cycle(step: number): void {
+    if (!this.activeTab || this.tabs.length < 2) return;
+    const i = this.tabs.indexOf(this.activeTab);
+    this.activate(this.tabs[(i + step + this.tabs.length) % this.tabs.length]!);
+  }
+}
