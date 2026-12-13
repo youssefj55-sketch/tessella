@@ -1,0 +1,223 @@
+// Live preview of whole blocks that only make sense drawn: callouts
+// (`> [!note] Title`) and Mermaid diagrams. Each is shown as in the reading
+// view until the cursor enters it; then its source is edited as text.
+
+import { type EditorState, Facet, StateField, type Text } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
+import { t } from "../i18n";
+import { toggleTaskLine } from "../ui/tql";
+
+export interface BlockHost {
+  /** HTML of a piece of Markdown, rendered for the note being edited. */
+  render(src: string): Promise<string>;
+  /** Draws math, diagrams and query blocks inside rendered HTML. */
+  enhance(el: HTMLElement): Promise<void>;
+  /** Follows a link of the rendered HTML (as in the reading view). */
+  openHref(href: string, newTab: boolean): void;
+}
+
+export const blockHost = Facet.define<BlockHost, BlockHost | null>({ combine: (v) => v[0] ?? null });
+
+export interface PreviewBlock {
+  from: number;
+  to: number;
+  kind: "callout" | "mermaid";
+  src: string;
+}
+
+const CALLOUT = /^ {0,3}> ?\[![\w-]+\][+-]?/;
+const QUOTE = /^ {0,3}>/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w-]+)?/;
+
+/** Callouts and Mermaid blocks of a document, outside other code blocks. */
+export function findPreviewBlocks(doc: Text): PreviewBlock[] {
+  const out: PreviewBlock[] = [];
+  let n = 1;
+  while (n <= doc.lines) {
+    const line = doc.line(n);
+    const fence = FENCE.exec(line.text);
+    if (fence) {
+      const mark = fence[1]!;
+      const close = new RegExp(`^ {0,3}${mark[0] === "`" ? "`" : "~"}{${mark.length},}\\s*$`);
+      let end = n + 1;
+      while (end <= doc.lines && !close.test(doc.line(end).text)) end++;
+      if (end > doc.lines) break; // an unclosed fence runs to the end
+      if ((fence[2] ?? "").toLowerCase() === "mermaid") {
+        const last = doc.line(end);
+        out.push({ from: line.from, to: last.to, kind: "mermaid", src: doc.sliceString(line.from, last.to) });
+      }
+      n = end + 1;
+      continue;
+    }
+    if (CALLOUT.test(line.text)) {
+      let end = n;
+      while (end + 1 <= doc.lines && QUOTE.test(doc.line(end + 1).text)) end++;
+      const last = doc.line(end);
+      out.push({ from: line.from, to: last.to, kind: "callout", src: doc.sliceString(line.from, last.to) });
+      n = end + 1;
+      continue;
+    }
+    n++;
+  }
+  return out;
+}
+
+/** Makes `+`/`-` callouts open and close from their title (mouse or keyboard). */
+export function foldableCallouts(root: HTMLElement): void {
+  for (const c of root.querySelectorAll<HTMLElement>('.callout[data-fold="+"], .callout[data-fold="-"]')) {
+    const title = c.querySelector<HTMLElement>(":scope > .callout-title");
+    if (!title || title.dataset.ready) continue;
+    title.dataset.ready = "1";
+    title.setAttribute("role", "button");
+    title.tabIndex = 0;
+    const set = (open: boolean) => {
+      c.classList.toggle("is-collapsed", !open);
+      title.setAttribute("aria-expanded", String(open));
+    };
+    set(c.dataset.fold === "+");
+    const flip = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      set(c.classList.contains("is-collapsed"));
+    };
+    title.addEventListener("click", flip);
+    title.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") flip(e);
+    });
+  }
+}
+
+class BlockWidget extends WidgetType {
+  constructor(
+    readonly kind: PreviewBlock["kind"],
+    readonly src: string,
+  ) {
+    super();
+  }
+  override eq(o: BlockWidget): boolean {
+    return o.kind === this.kind && o.src === this.src;
+  }
+
+  /** Where this block starts now (the document may have moved it). */
+  private start(view: EditorView): PreviewBlock | null {
+    return findPreviewBlocks(view.state.doc).find((b) => b.src === this.src) ?? null;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const el = document.createElement("div");
+    el.className = `cm-block-preview cm-block-${this.kind}`;
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "cm-query-edit";
+    edit.textContent = "</>";
+    edit.title = t("tql.edit");
+    edit.setAttribute("aria-label", t("tql.edit"));
+    const body = document.createElement("div");
+    body.className = "markdown cm-block-body";
+    el.append(edit, body);
+    this.fill(body, view);
+
+    const toSource = () => {
+      const b = this.start(view);
+      if (!b) return;
+      view.dispatch({ selection: { anchor: view.state.doc.lineAt(b.from).to } });
+      view.focus();
+    };
+    edit.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      toSource();
+    });
+    // Links and task boxes act on click, as in the reading view; the click's
+    // own default (following the address in the web view) never happens.
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      const a = target.closest<HTMLAnchorElement>("a[href]");
+      const box = target.closest<HTMLInputElement>("input.task-box");
+      if (!a && !box) return;
+      e.preventDefault();
+      const host = view.state.facet(blockHost);
+      if (a) {
+        if (!host || (e.type === "auxclick" && e.button !== 1)) return;
+        if (a.classList.contains("tag")) host.openHref(`tag:${a.dataset.tag ?? a.textContent ?? ""}`, false);
+        else host.openHref(a.getAttribute("href") ?? "", e.ctrlKey || e.metaKey || e.button === 1);
+        return;
+      }
+      if (e.type !== "click") return;
+      // The renderer writes the task's line (in this block) on its box.
+      const at = Number(box!.dataset.task ?? box!.closest<HTMLElement>("li[data-line]")?.dataset.line ?? NaN);
+      const b = this.start(view);
+      if (!b || Number.isNaN(at)) return;
+      const lineNo = view.state.doc.lineAt(b.from).number + at;
+      if (lineNo > view.state.doc.lines) return;
+      const l = view.state.doc.line(lineNo);
+      const next = toggleTaskLine(l.text, null, null);
+      if (next !== null && next !== l.text) view.dispatch({ changes: { from: l.from, to: l.to, insert: next } });
+    };
+    el.addEventListener("click", onClick);
+    el.addEventListener("auxclick", onClick);
+    el.addEventListener("mousedown", (e) => {
+      const target = e.target as HTMLElement;
+      if (target === edit || target.closest(".callout-title[role=button]")) return;
+      if (target.closest("a[href], input.task-box")) {
+        e.preventDefault(); // keep the cursor where it is
+        return;
+      }
+      if (target.closest("svg, .katex")) return; // let diagrams and math be selected
+      e.preventDefault();
+      toSource();
+    });
+    return el;
+  }
+
+  private fill(body: HTMLElement, view: EditorView): void {
+    const host = view.state.facet(blockHost);
+    if (!host) {
+      body.textContent = this.src;
+      return;
+    }
+    void host
+      .render(this.src)
+      .then(async (html) => {
+        body.innerHTML = html;
+        foldableCallouts(body);
+        await host.enhance(body);
+      })
+      .catch(() => {
+        body.textContent = this.src;
+      })
+      .finally(() => view.requestMeasure());
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+  override get estimatedHeight(): number {
+    return this.kind === "mermaid" ? 200 : 60;
+  }
+}
+
+interface BlockState {
+  blocks: PreviewBlock[];
+  deco: DecorationSet;
+}
+
+function decorate(state: EditorState, blocks: PreviewBlock[]): DecorationSet {
+  return Decoration.set(
+    blocks
+      .filter((b) => !state.selection.ranges.some((r) => r.from <= b.to && r.to >= b.from))
+      .map((b) => Decoration.replace({ widget: new BlockWidget(b.kind, b.src), block: true }).range(b.from, b.to)),
+  );
+}
+
+export const blockPreview = StateField.define<BlockState>({
+  create(state) {
+    const blocks = findPreviewBlocks(state.doc);
+    return { blocks, deco: decorate(state, blocks) };
+  },
+  update(value, tr) {
+    if (!tr.docChanged && !tr.selection) return value;
+    const blocks = tr.docChanged ? findPreviewBlocks(tr.state.doc) : value.blocks;
+    return { blocks, deco: decorate(tr.state, blocks) };
+  },
+  provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
+});

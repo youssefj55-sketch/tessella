@@ -260,6 +260,12 @@ export class App implements NoteHost, PanelHost {
     return this.vaultSet?.periodic.weekStart === "sunday";
   }
 
+  async attach(path: string, name: string, bytes: Uint8Array): Promise<string> {
+    const r = await api.attach(path, name, bytes);
+    await this.reloadListing();
+    return r.link;
+  }
+
   private viewFileHost(): ViewFileHost {
     return {
       origin: () => "",

@@ -86,6 +86,13 @@ export interface PeriodSettings {
 export interface VaultSettings {
   periodic: Record<Period, PeriodSettings> & { weekStart: "monday" | "sunday"; openOnStart: boolean };
   templates: { folder: string; dateFormat: string; timeFormat: string };
+  attachments: { folder: string; linkStyle: "wiki" | "markdown" };
+}
+
+/** A pasted or dropped file saved in the vault, and the text to insert. */
+export interface Attached {
+  path: string;
+  link: string;
 }
 
 /** Local date and time, and the interface language. */
@@ -121,11 +128,18 @@ export interface CalendarNote {
   openTasks: number;
 }
 
+/**
+ * Sends a command. Arguments `{ body: Uint8Array, headers }` under the key
+ * RAW go as the raw request body (no JSON encoding of large files).
+ */
 export type Invoker = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+export const RAW = "__raw";
 
 let call: Invoker = async (cmd, args) => {
   const { invoke } = await import("@tauri-apps/api/core");
-  return invoke(cmd, args);
+  const raw = args?.[RAW] as { body: Uint8Array; headers: Record<string, string> } | undefined;
+  return raw ? invoke(cmd, raw.body, { headers: raw.headers }) : invoke(cmd, args);
 };
 
 /** Replace the transport (tests use an in-memory vault). */
@@ -161,6 +175,9 @@ export const api = {
   search: (query: string, sort: Sort = "name-asc", limit = 200) => c<SearchResult>("search", { query, sort, limit }),
   tql: (query: string, origin: string) => c<TqlResult>("tql", { query, origin, utcOffsetMin: -new Date().getTimezoneOffset() }),
   viewsOf: (path: string, text: string) => c<ViewSpec[]>("views_of", { path, text }),
+  /** Saves a pasted or dropped file for `note`; the bytes go as the raw body. */
+  attach: (note: string, name: string, bytes: Uint8Array) =>
+    c<Attached>("attach", { [RAW]: { body: bytes, headers: { "x-tessella-note": encodeURIComponent(note), "x-tessella-name": encodeURIComponent(name) } } }),
   vaultSettingsGet: () => c<VaultSettings>("vault_settings_get"),
   vaultSettingsSet: (settings: VaultSettings) => c<VaultSettings>("vault_settings_set", { settings }),
   periodicInfo: (period: Period, date: string, clock: Clock) => c<PeriodicNote>("periodic_info", { period, date, clock }),

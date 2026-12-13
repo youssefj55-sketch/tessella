@@ -5,6 +5,7 @@
 import { LanguageDescription } from "@codemirror/language";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import { renderQueryBlock, type QueryHost } from "./tql";
+import { foldableCallouts } from "../editor/blockpreview";
 
 let mermaidId = 0;
 
@@ -20,6 +21,12 @@ export function runQueries(root: HTMLElement, host: QueryHost): Promise<void>[] 
 }
 
 export async function enhanceReading(root: HTMLElement, queries?: QueryHost): Promise<void> {
+  foldableCallouts(root);
+  // A task's box is named by its text, for screen readers.
+  for (const box of root.querySelectorAll<HTMLInputElement>("input.task-box:not([aria-label])")) {
+    const text = (box.closest("li")?.textContent ?? "").trim().replace(/\s+/g, " ");
+    if (text) box.setAttribute("aria-label", text.slice(0, 140));
+  }
   const jobs: Promise<void>[] = queries ? runQueries(root, queries) : [];
   const math = root.querySelectorAll<HTMLElement>(".math");
   if (math.length) {

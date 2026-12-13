@@ -47,6 +47,10 @@ fn main() { println!("bonjour"); }
 \`\`\`
 `,
 );
+write(
+  "Encadrés.md",
+  "# Encadrés\n\n> [!warning]- Avant de partir\n> - [ ] fermer le gaz\n> Voir [[Idées]].\n\nEntre les deux.\n\n```mermaid\ngraph LR; A-->B\n```\n\nFin.\n",
+);
 write("Idées.md", "# Idées\n\nUne idée liée à [[Bienvenue]]. Tessella est rapide.\n");
 write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n\nMentionne Bienvenue sans lien.\n");
 write("Projets/Plan.md", "# Plan\n\n## Étape un\n\nDétails.\n\nPoint clé ^cle\n");
@@ -511,6 +515,67 @@ try {
     await until("converted", () => existsSync(join(vault, "Lectures.tql")));
     if (!read("Lectures.tql").includes("// view: cards")) throw new Error(read("Lectures.tql"));
     await until("opened", () => exec("return document.querySelectorAll('.view-file .view-card').length === 2"));
+  });
+
+  await test("pasted and dropped files are saved in the vault and linked", async () => {
+    // A 1×1 PNG, pasted the way a screenshot tool puts it on the clipboard.
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    await click(".tree [data-path='Courses.md']");
+    await until("note", () => exec("return document.querySelector('.title-input')?.value === 'Courses'"));
+    await click(".note-view:not([hidden]) .cm-content");
+    await keys("^\uE010", ENTER);
+    const fire = (type, file, mime) => exec(`
+      const bytes = Uint8Array.from(atob(arguments[0]), (c) => c.charCodeAt(0));
+      const file = new File([bytes], ${JSON.stringify(file)}, { type: ${JSON.stringify(mime)} });
+      const content = document.querySelector('.note-view:not([hidden]) .cm-content');
+      const r = content.getBoundingClientRect();
+      const ev = new Event(${JSON.stringify(type)}, { bubbles: true, cancelable: true });
+      const data = { files: [file], types: ['Files'], getData: () => '' };
+      Object.defineProperty(ev, ${JSON.stringify(type)} === 'paste' ? 'clipboardData' : 'dataTransfer', { value: data });
+      Object.defineProperty(ev, 'clientX', { value: r.left + 5 });
+      Object.defineProperty(ev, 'clientY', { value: r.bottom - 5 });
+      content.dispatchEvent(ev);
+      return ev.defaultPrevented;`, png);
+    if (!(await fire("paste", "image.png", "image/png"))) throw new Error("paste not handled");
+    await until("image saved", () => readdirSync(vault).some((f) => /^Image \d{4}-\d\d-\d\d \d{6}\.png$/.test(f)));
+    const name = readdirSync(vault).find((f) => /^Image .*\.png$/.test(f));
+    if (!readFileSync(join(vault, name)).equals(Buffer.from(png, "base64"))) throw new Error("bytes differ");
+    await until("link saved", () => read("Courses.md").includes(`![[${name}]]`), 6000);
+    // Dropped from the file manager: the file keeps its own name.
+    if (!(await fire("drop", "Devis [v2].pdf", "application/pdf"))) throw new Error("drop not handled");
+    await until("pdf saved", () => existsSync(join(vault, "Devis -v2-.pdf")));
+    await until("pdf linked", () => read("Courses.md").includes("![[Devis -v2-.pdf]]"), 6000);
+    await keys(ENTER);
+    await until("image shown", () => exec("const i = document.querySelector('.note-view:not([hidden]) img.cm-image'); return !!i && i.complete && i.naturalWidth === 1"));
+    await until("listed", () => exec(`return !!document.querySelector(".tree [data-path='${name}']")`));
+  });
+
+  await test("callouts and diagrams are drawn in live preview", async () => {
+    // An earlier test renamed "Idées": the link here was updated with it.
+    const before = read("Encadrés.md");
+    await click(".tree [data-path='Encadrés.md']");
+    await until("callout drawn", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-callout .callout.is-collapsed')"));
+    await until("diagram drawn", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-mermaid svg')"));
+    // The folded callout opens from its title, without touching the file.
+    await click(".note-view:not([hidden]) .cm-block-callout .callout-title");
+    await until("open", () => exec("return !document.querySelector('.note-view:not([hidden]) .cm-block-callout .callout').classList.contains('is-collapsed')"));
+    await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
+    await shot("live-callouts");
+    // Its task box ticks the line in the note.
+    await click(".note-view:not([hidden]) .cm-block-callout input.task-box");
+    await until("ticked", () => read("Encadrés.md").includes("> - [x] fermer le gaz"), 6000);
+    const after = read("Encadrés.md");
+    if (after.replace("[x]", "[ ]") !== before) throw new Error(`other bytes changed: ${JSON.stringify(after)}`);
+    // Its edit button shows the source as text under the cursor.
+    await until("redrawn", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-callout')"));
+    await click(".note-view:not([hidden]) .cm-block-callout .cm-query-edit");
+    await until("source", () => exec("return !document.querySelector('.note-view:not([hidden]) .cm-block-callout') && document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('[!warning]-')"));
+    // Leaving the block draws it again, and its link is followed.
+    await click(".note-view:not([hidden]) .cm-block-mermaid .cm-query-edit");
+    await until("callout back", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-callout a')"));
+    await click(".note-view:not([hidden]) .cm-block-callout .callout-title");
+    await click(".note-view:not([hidden]) .cm-block-callout a");
+    await until("followed", () => exec("return document.querySelector('.title-input').value === 'Idées vives'"));
   });
 
   await test("settings switch the language and the theme", async () => {

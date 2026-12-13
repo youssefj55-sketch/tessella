@@ -12,6 +12,7 @@ import { drawSelection, dropCursor, EditorView, highlightActiveLine, keymap, lin
 import { tags as t } from "@lezer/highlight";
 import { linkCompletion, tagCompletion, type CompletionSource } from "./complete";
 import { frontmatterPreview, frontmatterRange, linkClicks, livePreview, previewHost, type PreviewHost } from "./livepreview";
+import { blockPreview } from "./blockpreview";
 import { queryPreview } from "./querypreview";
 import { hashtag, tessellaMarkdown } from "./syntax";
 
@@ -131,7 +132,7 @@ export const insertLink: StateCommand = ({ state, dispatch }) => {
 };
 
 function modeExtensions(mode: Mode): Extension {
-  return mode === "live" ? [livePreview(true), frontmatterPreview, queryPreview] : livePreview(false);
+  return mode === "live" ? [livePreview(true), frontmatterPreview, queryPreview, blockPreview] : livePreview(false);
 }
 
 /** Proportional text in the editor (CodeMirror defaults to monospace). */

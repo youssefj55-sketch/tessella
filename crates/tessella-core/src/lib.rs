@@ -1,6 +1,7 @@
 //! Tessella core engine.
 #![forbid(unsafe_code)]
 
+pub mod attach;
 pub mod bases;
 pub mod bitset;
 pub mod cache;

@@ -36,6 +36,14 @@ pub struct OpenInfo {
 
 /// The local date and time and the interface language, sent by the
 /// interface: the core never guesses the time zone.
+/// A file pasted or dropped into a note, saved in the vault.
+#[derive(Debug, Clone, Serialize)]
+pub struct Attached {
+    pub path: String,
+    /// The text to insert in the note: `![[name.png]]`, `[name](path)`…
+    pub link: String,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Clock {
     /// `YYYY-MM-DDTHH:MM[:SS]`, local time.
@@ -478,6 +486,26 @@ impl Workspace {
         self.index.vault.create(path, text.as_bytes())?;
         self.history.record(path, text.as_bytes(), Reason::Edit)?;
         self.index.upsert_file(path)
+    }
+
+    /// Saves a pasted or dropped file next to `note` (as the vault's
+    /// attachment setting says) under a free name, and gives the link.
+    pub fn attach(&mut self, note: &str, name: &str, data: &[u8]) -> Result<Attached> {
+        use tessella_core::attach;
+        let note = vault::normalize_rel(note)?;
+        let set = &self.vault_settings.attachments;
+        let style = set.link_style;
+        let dir = attach::target_dir(&set.folder, &note)?;
+        let clean = attach::clean_name(name);
+        let (stem, ext) = attach::split_ext(&clean);
+        let path = self.unique_path(&dir, stem, ext);
+        self.own.note(&path, data);
+        self.index.vault.create(&path, data)?;
+        self.index.upsert_file(&path)?;
+        let short_name = path.rsplit('/').next().unwrap_or(&path);
+        let short = self.resolve(short_name, &note, false).as_deref() == Some(path.as_str());
+        let link = attach::link_text(&note, &path, style, short);
+        Ok(Attached { path, link })
     }
 
     pub fn create_folder(&mut self, path: &str) -> Result<()> {
@@ -1275,6 +1303,40 @@ mod tests {
             files.iter().filter(|(p, _)| p.ends_with(".md")).count()
         );
         (d, state, w)
+    }
+
+    #[test]
+    fn attachments_get_a_free_name_a_folder_and_a_link() {
+        use tessella_core::attach::LinkStyle;
+        let (d, _s, mut w) = ws(&[("a/N.md", "x"), ("img.png", "old")]);
+        // Default: vault root, wiki link; the taken name gets a number.
+        let r = w.attach("a/N.md", "img.png", b"\x89PNG").unwrap();
+        assert_eq!(r.path, "img 2.png");
+        assert_eq!(r.link, "![[img 2.png]]");
+        assert_eq!(fs::read(d.path().join("img 2.png")).unwrap(), b"\x89PNG");
+        assert!(w
+            .list()
+            .unwrap()
+            .files
+            .iter()
+            .any(|f| f.path == "img 2.png"));
+        assert_eq!(fs::read(d.path().join("img.png")).unwrap(), b"old");
+        // In a subfolder of the note's folder, as a Markdown link.
+        w.vault_settings.attachments.folder = "./pj".into();
+        w.vault_settings.attachments.link_style = LinkStyle::Markdown;
+        let r = w.attach("a/N.md", "/tmp/Devis [v2].pdf", b"%PDF").unwrap();
+        assert_eq!(r.path, "a/pj/Devis -v2-.pdf");
+        assert_eq!(r.link, "![Devis -v2-](pj/Devis%20-v2-.pdf)");
+        // Same name elsewhere: the wiki link spells the path.
+        w.vault_settings.attachments.link_style = LinkStyle::Wiki;
+        w.vault_settings.attachments.folder = "b".into();
+        let r = w.attach("a/N.md", "img 2.png", b"z").unwrap();
+        assert_eq!(r.path, "b/img 2.png");
+        assert_eq!(r.link, "![[b/img 2.png]]");
+        // A folder outside the vault is refused and nothing is written.
+        w.vault_settings.attachments.folder = "../x".into();
+        assert!(w.attach("a/N.md", "y.txt", b"y").is_err());
+        assert!(!d.path().join("../x/y.txt").exists());
     }
 
     #[test]

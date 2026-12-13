@@ -1029,6 +1029,30 @@ mark {
   font-weight: 600;
 }
 
+.markdown .callout-title[role="button"] {
+  cursor: pointer;
+}
+
+.markdown .callout-title[role="button"]::before {
+  content: "▾";
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform 0.1s;
+}
+
+.markdown .callout.is-collapsed > .callout-title[role="button"]::before {
+  transform: rotate(-90deg);
+}
+
+.markdown .callout.is-collapsed > .callout-content {
+  display: none;
+}
+
+.markdown .callout-title[role="button"]:focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
 .markdown .embed {
   border-left: 2px solid var(--accent);
   padding-left: 12px;
@@ -1558,8 +1582,26 @@ button:disabled:hover {
 }
 
 .cm-query:hover .cm-query-edit,
+.cm-block-preview:hover .cm-query-edit,
 .cm-query-edit:focus-visible {
   opacity: 1;
+}
+
+/* Callouts and diagrams drawn in live preview. */
+.cm-block-preview {
+  position: relative;
+  cursor: default;
+  white-space: normal;
+  font-family: var(--font-text);
+}
+
+.cm-block-preview .callout {
+  margin: 4px 0;
+}
+
+.cm-block-mermaid .cm-block-body {
+  text-align: center;
+  padding: 4px 0;
 }
 
 .tql-result a,

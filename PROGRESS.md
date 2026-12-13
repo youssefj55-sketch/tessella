@@ -127,9 +127,7 @@ thème sombre en français.
 
 ### Limites connues (traitées aux jalons indiqués)
 
-- Coller ou déposer une image ou un fichier joint dans l'éditeur : M5.
-- Callouts et commentaires sur plusieurs lignes rendus dans l'aperçu en direct (ils le
-  sont en mode lecture) : M5.
+- Commentaires `%%…%%` sur plusieurs lignes masqués dans l'aperçu en direct : M10.
 - Couleur d'accent du système lue depuis GNOME : M10.
 - Canvas : M10.
 - Mesures de l'application entière (démarrage à froid, RAM au repos, latence de frappe)
@@ -199,7 +197,7 @@ faits en M1/M2. Ajouts de M4 :
   modification dans la note ouverte, envoi de la modification locale).
 - Capture : `docs/screenshots/git-panel.png`.
 
-## M5 — Requêtes et organisation : en cours
+## M5 — Requêtes et organisation : terminé
 
 ### Fait : TQL, blocs de requête et tâches (ADR 0012, docs/TQL.md)
 
@@ -251,8 +249,38 @@ faits en M1/M2. Ajouts de M4 :
   Ce qui ne se traduit pas est signalé dans la vue, sans échec silencieux. Bouton
   « Enregistrer comme vue Tessella » qui crée un `.tql` à côté.
 
+### Fait : pièces jointes collées ou déposées (docs/ATTACHMENTS.md)
+
+- Coller ou déposer un ou plusieurs fichiers dans une note les enregistre dans le vault
+  (écriture atomique, jamais de remplacement : un numéro est ajouté) et insère le lien à
+  l'endroit du curseur ou du dépôt. Les octets passent en corps brut entre l'interface
+  et le cœur, sans encodage JSON.
+- Réglage par vault, hors du vault : racine, dossier de la note, sous-dossier ou dossier
+  fixe ; lien wiki ou Markdown relatif. Un dossier hors du vault est refusé.
+- Une image de capture d'écran reçoit un nom daté ; un fichier déposé garde son nom ;
+  les caractères qui casseraient un lien sont remplacés.
+
+### Fait : encadrés et diagrammes en aperçu en direct
+
+- Les encadrés (`> [!type]`) et les blocs Mermaid sont dessinés dans l'aperçu en direct
+  comme en mode lecture ; la source réapparaît sous le curseur ou avec le bouton `</>`.
+- Encadrés repliables (`+`/`-`) à la souris et au clavier, en lecture comme en direct ;
+  dans un encadré, les cases à cocher modifient la ligne de la note et les liens
+  s'ouvrent.
+- Défauts trouvés par le test de bout en bout et corrigés : un clic sur un lien d'un
+  bloc dessiné faisait quitter l'application à la vue web (le comportement par défaut
+  du lien n'était pas annulé) ; les cases à cocher du mode lecture n'avaient pas de nom
+  pour les lecteurs d'écran (elles portent maintenant le texte de la tâche).
+
 ### Tests et mesures
 
+- Pièces jointes : 3 tests unitaires du cœur (dossiers, noms, liens), 1 test de
+  l'application (nom libre, sous-dossier, lien Markdown, dossier hors du vault refusé
+  sans rien écrire), 4 tests d'interface, 1 test de bout en bout (une image collée
+  enregistrée à l'octet près et affichée, un PDF déposé). Couverture : attach.rs 94,6 %.
+- Encadrés et diagrammes : 3 tests d'interface, 1 test de bout en bout (encadré replié
+  puis ouvert, case cochée sans autre octet modifié, source affichée, diagramme dessiné,
+  lien suivi sans quitter l'application).
 - Vues : 3 tests unitaires du cœur (lecture des options, traduction des `.base` et
   exécution sur un vault réel), 2 fuzz (`.base` quelconques et expressions aléatoires,
   40 000 cas : le fuzz a trouvé deux traductions invalides, `!` devant une comparaison
@@ -266,20 +294,20 @@ faits en M1/M2. Ajouts de M4 :
   1 test de l'application, 8 tests d'interface, 1 test de bout en bout (réglages, invite
   du modèle, note du jour, calendrier, note de la semaine, insertion d'un modèle).
   Couverture : periodic.rs 89,6 %, template.rs 96,1 %, cœur 92,7 %.
-- Cœur : 107 tests unitaires (8 pour TQL), 13 fuzz dont 2 pour TQL qui génèrent des
+- Cœur : 110 tests unitaires (8 pour TQL), 13 fuzz dont 2 pour TQL qui génèrent des
   requêtes aléatoires (aucune panique sur 20 000 cas). Le fuzz a trouvé un découpage au
   milieu d'un caractère UTF-8 dans la lecture rapide des champs de tâche : corrigé.
   Couverture des lignes du cœur : **92,8 %** (tql.rs 89,4 %).
-- Application : 11 tests ; interface : 62 tests (11 pour les blocs de requête, 8 pour le calendrier et les modèles, 7 pour les vues).
-- Bout en bout : **22/22** sur le binaire release (21/21 avant les vues, 20/20 avant les notes périodiques), dont un bloc tableau et un bloc de
+- Application : 12 tests ; interface : 69 tests (11 pour les blocs de requête, 8 pour le calendrier et les modèles, 7 pour les vues, 7 pour les pièces jointes et les encadrés).
+- Bout en bout : **24/24** sur le binaire release (22/22 avant les pièces jointes et les encadrés, 21/21 avant les vues, 20/20 avant les notes périodiques), dont un bloc tableau et un bloc de
   tâches réels, une tâche cochée dans une autre note, et la navigation par lien.
 - Sur 100 000 notes et 349 000 tâches (médianes, `tessella-bench tql`) : 43 à 78 ms pour
   les requêtes sur les propriétés, liens et groupes, 12 ms avec `FROM #tag … LIMIT 50`,
   56 ms pour `TASK WHERE !completed`, 112 ms pour `TASK WHERE due <= …` (lecture des dates
   de chaque tâche, 280 ms avant optimisation).
 - Captures : `docs/screenshots/query-blocks.png`, `docs/screenshots/calendar.png`,
-  `docs/screenshots/views-kanban.png`.
+  `docs/screenshots/views-kanban.png`, `docs/screenshots/live-callouts.png`.
 
-### Reste à faire dans M5
+### Reste après M5
 
-Collage et dépôt de fichiers joints ; callouts dans l'aperçu en direct.
+Zoom, taille et déplacement des diagrammes Mermaid (F45, « meilleur ») : M10.

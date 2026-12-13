@@ -3,11 +3,14 @@
 // side can merge if another program changed the file meanwhile.
 
 import { api, type PropValue, type SaveOutcome } from "../api";
+import { fileDrops } from "../editor/attach";
+import { blockHost } from "../editor/blockpreview";
 import { createEditor, remoteChange, type Editor, type Mode } from "../editor/editor";
 import type { CompletionSource } from "../editor/complete";
 import type { PreviewHost } from "../editor/livepreview";
 import { t } from "../i18n";
 import { basename, h } from "./dom";
+import { notice } from "./modal";
 import { enhanceReading, runQueries } from "./reading";
 import { localDate, toggleTaskLine, wantsDoneDate } from "./tql";
 import type { ViewHost } from "./views";
@@ -31,6 +34,8 @@ export interface NoteHost extends PreviewHost, CompletionSource {
   /** Address of a picture of the vault, or null. */
   imageFor(target: string, from: string): Promise<string | null>;
   weekStartsSunday(): boolean;
+  /** Saves a pasted or dropped file for the note at `path`; gives the link to insert. */
+  attach(path: string, name: string, bytes: Uint8Array): Promise<string>;
 }
 
 export class NoteView {
@@ -89,7 +94,19 @@ export class NoteView {
         this.schedule();
         host.changed(this);
       },
-      queryHost.of(this.queries),
+      [
+        queryHost.of(this.queries),
+        blockHost.of({
+          render: (src) => api.render(this.path, src),
+          enhance: (el) => enhanceReading(el, this.queries),
+          openHref: (href, newTab) => host.openHref(href, newTab),
+        }),
+        fileDrops(
+          (name, bytes) => host.attach(this.path, name, bytes),
+          () => ({ image: t("attach.image"), file: t("attach.file") }),
+          (name, e) => notice(t("attach.failed", { name, error: e instanceof Error ? e.message : String(e) }), "error", 8000),
+        ),
+      ],
     );
     this.reading.addEventListener("click", (e) => this.onReadingClick(e));
     this.reading.addEventListener("auxclick", (e) => this.onReadingClick(e));
@@ -219,8 +236,8 @@ export class NoteView {
     const box = target.closest<HTMLInputElement>("input.task-box");
     if (box && e.type === "click") {
       e.preventDefault();
-      const li = box.closest<HTMLElement>("[data-line]");
-      const line = Number(li?.dataset.line ?? box.dataset.line ?? NaN);
+      const li = box.closest<HTMLElement>("li[data-line]");
+      const line = Number(box.dataset.task ?? li?.dataset.line ?? NaN);
       if (!Number.isNaN(line)) {
         this.toggleTaskLine(line, null, null);
         void this.renderReading();

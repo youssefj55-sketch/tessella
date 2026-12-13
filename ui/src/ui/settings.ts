@@ -194,6 +194,22 @@ function vaultSection(part: VaultSettingsPart, row: Row, select: Select, toggle:
         void save();
       }, "HH:mm"),
     ),
+    h("h3", {}, t("settings.attachments")),
+    row(
+      t("settings.attachFolder"),
+      text(v.attachments.folder, (x) => {
+        v.attachments.folder = x;
+        void save();
+      }, t("settings.rootFolder")),
+      t("settings.attachFolderHelp"),
+    ),
+    row(
+      t("settings.linkStyle"),
+      select(v.attachments.linkStyle, [["wiki", t("settings.linkWiki")], ["markdown", t("settings.linkMarkdown")]], (x) => {
+        v.attachments.linkStyle = x as VaultSettings["attachments"]["linkStyle"];
+        void save();
+      }),
+    ),
     h("p", { class: "muted small" }, t("settings.vaultStored")),
   );
   return box;

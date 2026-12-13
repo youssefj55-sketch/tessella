@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
-use service::{Calendar, Clock, Created, PeriodicNote};
+use service::{Attached, Calendar, Clock, Created, PeriodicNote};
 use service::{
     Listing, NoteData, NoteMeta, OpenInfo, OutLink, PlanView, PropertyInfo, SaveOutcome, Sort,
     SwitchItem, Workspace,
@@ -421,6 +421,47 @@ fn tql(
     with_ws(&state, |w| w.tql(&query, &origin, utc_offset_min))
 }
 
+/// Decodes `%XX` escapes (as written by `encodeURIComponent`).
+fn percent_decode(s: &str) -> Result<String, String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let hex = s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+                .ok_or_else(|| "bad escape in a header".to_string())?;
+            out.push(hex);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| "a header is not UTF-8".to_string())
+}
+
+/// Saves a file pasted or dropped into a note. The bytes come as the raw
+/// request body; the note and the file name as percent-encoded headers.
+#[tauri::command]
+fn attach(state: State<AppState>, request: tauri::ipc::Request<'_>) -> Res<Attached> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("the file's bytes are missing".into());
+    };
+    let header = |k: &str| -> Res<String> {
+        let v = request
+            .headers()
+            .get(k)
+            .and_then(|v| v.to_str().ok())
+            .ok_or_else(|| format!("the header {k} is missing"))?;
+        percent_decode(v)
+    };
+    let note = header("x-tessella-note")?;
+    let name = header("x-tessella-name")?;
+    with_ws(&state, |w| w.attach(&note, &name, data))
+}
+
 /// The views of a `.tql` or `.base` file, from its text (unsaved edits included).
 #[tauri::command]
 fn views_of(path: String, text: String) -> Vec<tessella_core::views::View> {
@@ -762,6 +803,7 @@ pub fn run() {
             apply_plan,
             set_property,
             views_of,
+            attach,
             rename_property_key,
             search,
             switcher,

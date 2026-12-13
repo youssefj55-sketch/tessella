@@ -20,7 +20,7 @@ pas ici : ce fichier décrit la cible.
 | F01 | Vault = simple dossier local de fichiers `.md` | parité | Même modèle. Aucun fichier de config dans le vault : les réglages propres à un vault sont rangés hors du vault, dans `$XDG_CONFIG_HOME/tessella/vaults/` (ADR 0013). |
 | F02 | Ouvrir un vault existant sans le modifier | meilleur | Garantie testée : un vault ouvert, indexé et parcouru reste identique octet par octet (test d'intégration qui compare les empreintes SHA-256 avant/après). Le dossier `.obsidian/` sert seulement à reconnaître la racine du vault : ses fichiers ne sont ni lus ni écrits (leurs clés ne sont pas documentées publiquement, ADR 0013) ; dossier, format et modèle des notes du jour se règlent une fois dans Tessella. |
 | F03 | Explorateur de fichiers (créer, renommer, déplacer, supprimer, tri) | meilleur | Renommage/déplacement met à jour tous les liens entrants (wikilinks et liens Markdown) en une transaction ; suppression vers la corbeille du système (spécification freedesktop), jamais `rm` direct. |
-| F04 | Pièces jointes (images, PDF, audio, vidéo) dans le vault | parité | Dossier de pièces jointes configurable, collage d'image depuis le presse-papiers. |
+| F04 | Pièces jointes (images, PDF, audio, vidéo) dans le vault | parité | **Fait** (docs/ATTACHMENTS.md). Coller ou déposer un ou plusieurs fichiers les enregistre dans le vault sous un nom libre et insère le lien là où ils sont tombés ; dossier réglable (racine, dossier de la note, sous-dossier, dossier fixe), lien wiki ou Markdown ; jamais d'écriture hors du vault. |
 | F05 | Fichiers modifiés hors de l'app pendant l'édition | meilleur | Surveillance inotify (crate `notify`), fusion à trois voies si l'éditeur a des changements non enregistrés ; jamais d'écrasement silencieux. |
 | F06 | Récupération de fichiers (instantanés réguliers) | meilleur | Historique des versions stocké en blobs compressés et dédupliqués (zstd + hash) hors du vault (`~/.local/share/tessella`), comparaison (diff) entre deux versions quelconques — demande du forum « comparer les instantanés ». |
 | F07 | Écritures sûres | meilleur | Écriture atomique : fichier temporaire dans le même dossier + `fsync` + `rename` + `fsync` du dossier. Pas de fichier à moitié écrit après une coupure de courant. |
@@ -66,9 +66,9 @@ pas ici : ce fichier décrit la cible.
 | F40 | Mode source | parité | CodeMirror 6. |
 | F41 | Aperçu en direct (live preview) | parité | Décorations CodeMirror : la syntaxe se masque hors de la ligne active. |
 | F42 | Mode lecture | parité | Rendu HTML depuis le cœur Rust (pulldown-cmark), le même que l'export et la publication. |
-| F43 | Callouts `> [!note] Titre`, repliables `+/-` | parité | |
+| F43 | Callouts `> [!note] Titre`, repliables `+/-` | parité | **Fait** : dessinés en mode lecture et en aperçu en direct (source affichée sous le curseur), repliables à la souris et au clavier, cases à cocher et liens actifs. |
 | F44 | Maths LaTeX `$…$` et `$$…$$` | parité | KaTeX (MIT). |
-| F45 | Diagrammes Mermaid | meilleur | Taille, alignement, zoom et déplacement (demandes forum 51 et 19 réponses). |
+| F45 | Diagrammes Mermaid | meilleur | Dessinés en mode lecture et en aperçu en direct (fait). Reste pour « meilleur » : taille, alignement, zoom et déplacement (demandes forum 51 et 19 réponses), prévu en M10. |
 | F46 | Coloration syntaxique du code | parité | |
 | F47 | Tableaux, listes de tâches, notes de bas de page, surlignage `==…==`, commentaires `%%…%%` | parité | |
 | F48 | Mode Vim | parité | `@replit/codemirror-vim` (MIT). |

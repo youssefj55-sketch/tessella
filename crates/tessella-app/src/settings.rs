@@ -122,6 +122,7 @@ impl Settings {
 pub struct VaultSettings {
     pub periodic: tessella_core::periodic::PeriodicSettings,
     pub templates: tessella_core::template::TemplateSettings,
+    pub attachments: tessella_core::attach::AttachSettings,
 }
 
 impl VaultSettings {

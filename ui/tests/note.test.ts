@@ -43,6 +43,7 @@ function host(): NoteHost & { saves: SaveOutcome[] } {
     setPropertyIn: async () => undefined,
     imageFor: async () => null,
     weekStartsSunday: () => false,
+    attach: async (_p: string, name: string) => `![[${name}]]`,
     openLink: () => undefined,
     openUrl: () => undefined,
     resolveFile: async () => null,

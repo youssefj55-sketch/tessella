@@ -9,6 +9,7 @@ function vaultSettings(): VaultSettings {
   return {
     periodic: { day: p(true, "YYYY-MM-DD"), week: p(true, "gggg-[W]ww"), month: p(true, "YYYY-MM"), quarter: p(false, "YYYY-[Q]Q"), year: p(false, "YYYY"), weekStart: "monday", openOnStart: false },
     templates: { folder: "Modèles", dateFormat: "YYYY-MM-DD", timeFormat: "HH:mm" },
+    attachments: { folder: "", linkStyle: "wiki" },
   };
 }
 
