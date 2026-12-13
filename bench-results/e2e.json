@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-13T00:07:37.908Z",
+  "results": [
+    {
+      "name": "opens the vault from a file argument",
+      "ok": true,
+      "ms": 234
+    },
+    {
+      "name": "live preview draws links, tasks, math and properties",
+      "ok": true,
+      "ms": 73
+    },
+    {
+      "name": "typing is saved to disk",
+      "ok": true,
+      "ms": 919
+    },
+    {
+      "name": "ticking a task in live preview edits the file",
+      "ok": true,
+      "ms": 624
+    },
+    {
+      "name": "quick switcher opens a note by fuzzy name (Ctrl+O)",
+      "ok": true,
+      "ms": 157
+    },
+    {
+      "name": "clicking a wikilink follows it and back returns (Alt+←)",
+      "ok": true,
+      "ms": 102
+    },
+    {
+      "name": "backlinks and unlinked mentions are listed",
+      "ok": true,
+      "ms": 664
+    },
+    {
+      "name": "search finds text and shows the time",
+      "ok": true,
+      "ms": 525
+    },
+    {
+      "name": "renaming from the title updates links in other notes",
+      "ok": true,
+      "ms": 167
+    },
+    {
+      "name": "changes made by another program appear in the open note",
+      "ok": true,
+      "ms": 272
+    },
+    {
+      "name": "an edit made while another program changed the file is merged",
+      "ok": true,
+      "ms": 705
+    },
+    {
+      "name": "reading view renders math, callouts and code (Ctrl+E)",
+      "ok": true,
+      "ms": 167
+    },
+    {
+      "name": "a file that is not UTF-8 opens read-only and is never rewritten",
+      "ok": true,
+      "ms": 43
+    },
+    {
+      "name": "new note (Ctrl+N) and delete to the trash",
+      "ok": true,
+      "ms": 1377
+    },
+    {
+      "name": "history keeps versions outside the vault",
+      "ok": true,
+      "ms": 179
+    },
+    {
+      "name": "settings switch the language and the theme",
+      "ok": true,
+      "ms": 646
+    },
+    {
+      "name": "every control can be reached with the keyboard and has a name",
+      "ok": true,
+      "ms": 5
+    }
+  ]
+}

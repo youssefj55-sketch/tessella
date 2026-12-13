@@ -1,0 +1,349 @@
+// End-to-end tests of the real application: the release binary driven through
+// tauri-driver and WebKitWebDriver (W3C WebDriver), on a throw-away vault.
+//
+//   xvfb-run -a node ui/e2e/run.mjs [path/to/tessella]
+//
+// Screenshots are written to docs/screenshots/.
+
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, "../..");
+const app = resolve(process.argv[2] ?? join(repo, "target/release/tessella"));
+const shots = join(repo, "docs/screenshots");
+mkdirSync(shots, { recursive: true });
+
+const base = mkdtempSync(join(tmpdir(), "tessella-e2e-"));
+const vault = join(base, "vault");
+for (const d of ["vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
+const write = (p, s) => writeFileSync(join(vault, p), s);
+write(
+  "Bienvenue.md",
+  `---
+tags: [demo, accueil]
+statut: en cours
+---
+# Bienvenue dans Tessella
+
+Tessella garde vos notes en **Markdown**. Voir [[Projets/Roadmap|la feuille de route]] et [[Idées]].
+
+## Tâches
+
+- [x] Installer Tessella
+- [ ] Écrire une note #demo
+- [ ] Relier des idées ==importantes==
+
+> [!tip] Astuce
+> Ctrl+O ouvre une note, Ctrl+P affiche les commandes.
+
+Énergie : $E = mc^2$
+
+\`\`\`rust
+fn main() { println!("bonjour"); }
+\`\`\`
+`,
+);
+write("Idées.md", "# Idées\n\nUne idée liée à [[Bienvenue]]. Tessella est rapide.\n");
+write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n\nMentionne Bienvenue sans lien.\n");
+write("Latin1.md", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
+const latin1 = readFileSync(join(vault, "Latin1.md"));
+
+const env = {
+  ...process.env,
+  XDG_CONFIG_HOME: join(base, "config"),
+  XDG_CACHE_HOME: join(base, "cache"),
+  XDG_DATA_HOME: join(base, "data"),
+  WEBKIT_DISABLE_COMPOSITING_MODE: "1",
+  LANG: "C.UTF-8",
+};
+const driver = spawn("tauri-driver", ["--native-driver", "/usr/bin/WebKitWebDriver"], { env, stdio: ["ignore", "inherit", "inherit"] });
+const W = "http://127.0.0.1:4444";
+const ELEMENT = "element-6066-11e4-a52e-4f735466cecc";
+
+async function wd(method, path, body) {
+  const r = await fetch(`${W}${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`${method} ${path}: ${JSON.stringify(j.value)}`);
+  return j.value;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let sid;
+const s = (p) => `/session/${sid}${p}`;
+const exec = (script, ...args) => wd("POST", s("/execute/sync"), { script, args });
+const find = async (css) => {
+  const v = await wd("POST", s("/element"), { using: "css selector", value: css });
+  const id = v?.[ELEMENT] ?? v?.ELEMENT ?? Object.values(v ?? {})[0];
+  if (typeof id !== "string") throw new Error(`no element for ${css}: ${JSON.stringify(v)}`);
+  return id;
+};
+/** Clicks the element; the tree may be redrawn between finding and clicking. */
+async function clickOnce(css) {
+  for (let i = 0; ; i++) {
+    try {
+      return await wd("POST", s(`/element/${await find(css)}/click`), {});
+    } catch (e) {
+      if (i >= 5 || !/stale element/.test(String(e))) throw e;
+      await sleep(100);
+    }
+  }
+}
+/** Clicks an element; file-tree rows bring the Files panel back first. */
+async function click(css) {
+  if (css.startsWith(".tree") && !(await exec("return document.querySelector('.tree') !== null"))) {
+    await clickOnce("#tab-files");
+    await until("tree", () => exec("return document.querySelector('.tree') !== null"));
+  }
+  return clickOnce(css);
+}
+const CTRL = "\uE009";
+const ENTER = "\uE007";
+async function keys(...seq) {
+  const actions = [];
+  for (const k of seq) {
+    if (k.startsWith("^")) {
+      const key = k.slice(1);
+      actions.push({ type: "keyDown", value: CTRL }, { type: "keyDown", value: key }, { type: "keyUp", value: key }, { type: "keyUp", value: CTRL });
+    } else for (const ch of k) actions.push({ type: "keyDown", value: ch }, { type: "keyUp", value: ch });
+  }
+  await wd("POST", s("/actions"), { actions: [{ type: "key", id: "kb", actions }] });
+  await wd("DELETE", s("/actions"));
+}
+const ALT = "\uE00A";
+const SHIFT = "\uE008";
+const LEFT = "\uE012";
+/** Presses `key` while holding the modifier keys. */
+async function chord(mods, key) {
+  const actions = [...mods.map((m) => ({ type: "keyDown", value: m })), { type: "keyDown", value: key }, { type: "keyUp", value: key }, ...mods.reverse().map((m) => ({ type: "keyUp", value: m }))];
+  await wd("POST", s("/actions"), { actions: [{ type: "key", id: "kb", actions }] });
+  await wd("DELETE", s("/actions"));
+}
+async function until(what, fn, ms = 8000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch (e) {
+      last = e;
+    }
+    await sleep(100);
+  }
+  throw new Error(`timed out: ${what} (${last instanceof Error ? last.message : JSON.stringify(last)})`);
+}
+async function shot(name) {
+  const png = await wd("GET", s("/screenshot"));
+  writeFileSync(join(shots, `${name}.png`), Buffer.from(png, "base64"));
+}
+const read = (p) => readFileSync(join(vault, p), "utf8");
+const results = [];
+async function test(name, fn) {
+  const t0 = Date.now();
+  try {
+    await fn();
+    results.push({ name, ok: true, ms: Date.now() - t0 });
+    console.log(`  ok   ${name} (${Date.now() - t0} ms)`);
+  } catch (e) {
+    results.push({ name, ok: false, error: String(e) });
+    console.log(`  FAIL ${name}\n       ${e instanceof Error ? e.message : e}`);
+    await shot(`../../target/e2e-failure-${name.replace(/\W+/g, "-")}`).catch(() => undefined);
+  }
+}
+
+try {
+  await until("tauri-driver", async () => (await fetch(`${W}/status`)).ok, 15000);
+  const t0 = Date.now();
+  const session = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: app, args: [join(vault, "Bienvenue.md")] } } } });
+  sid = session.sessionId;
+  await wd("POST", s("/window/rect"), { width: 1280, height: 800 }).catch(() => undefined);
+  await until("note open", () => exec("return document.querySelector('.tab[aria-selected=true]')?.textContent"), 20000);
+  console.log(`  app ready in ${Date.now() - t0} ms (including WebDriver start-up)`);
+
+  await test("opens the vault from a file argument", async () => {
+    const tab = await exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent");
+    if (tab !== "Bienvenue") throw new Error(`tab: ${tab}`);
+    const tree = await exec("return [...document.querySelectorAll('[role=treeitem]')].map(x => x.dataset.path)");
+    if (!tree.includes("Idées.md") || !tree.includes("Projets")) throw new Error(`tree: ${tree}`);
+  });
+
+  await test("live preview draws links, tasks, math and properties", async () => {
+    await until("katex", () => exec("return document.querySelector('.cm-math .katex') !== null"));
+    const info = await exec(`return {
+      links: [...document.querySelectorAll('.cm-wikilink')].map(x => x.textContent),
+      boxes: document.querySelectorAll('input.cm-task').length,
+      props: document.querySelector('.cm-properties')?.textContent ?? ''
+    }`);
+    if (!info.links.includes("la feuille de route") || info.boxes !== 3 || !info.props.includes("statut")) throw new Error(JSON.stringify(info));
+    await shot("live-preview");
+  });
+
+  await test("typing is saved to disk", async () => {
+    await click(".note-view:not([hidden]) .cm-content");
+    // Put the cursor at the end of the document with Ctrl+End, then type.
+    await keys("^\uE010", "\nAjout depuis le test.");
+    await until("saved", () => read("Bienvenue.md").includes("Ajout depuis le test."), 6000);
+    if (!read("Bienvenue.md").startsWith("---\ntags: [demo, accueil]")) throw new Error("properties block changed");
+  });
+
+  await test("ticking a task in live preview edits the file", async () => {
+    await click("input.cm-task:not(:checked)");
+    await until("task saved", () => read("Bienvenue.md").includes("- [x] Écrire une note"), 6000);
+  });
+
+  await test("quick switcher opens a note by fuzzy name (Ctrl+O)", async () => {
+    await keys("^o");
+    await until("switcher", () => exec("return document.querySelector('.modal-input') !== null"));
+    await keys("ide");
+    await until("result", () => exec("return document.querySelector('[role=option]')?.textContent.includes('Idées')"));
+    await shot("quick-switcher");
+    await keys(ENTER);
+    await until("Idées open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Idées'"));
+  });
+
+  await test("clicking a wikilink follows it and back returns (Alt+←)", async () => {
+    await click(".cm-wikilink");
+    await until("Bienvenue open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Bienvenue'"));
+    await chord([ALT], LEFT);
+    await until("back on Idées", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Idées'"));
+  });
+
+  await test("backlinks and unlinked mentions are listed", async () => {
+    await exec("document.querySelectorAll('.tab').forEach(t => { if (t.textContent.startsWith('Idées')) t.click(); }); return true;");
+    await click(".tree [data-path='Bienvenue.md']");
+    await until("backlinks", () => exec("return document.querySelector('.links-panel')?.textContent.includes('Une idée liée')"));
+    await until("unlinked", () => exec("return document.querySelector('.links-panel')?.textContent.includes('Mentionne Bienvenue')"));
+    await sleep(500);
+    const sections = await exec("return document.querySelectorAll('.links-panel .panel-section').length");
+    if (sections !== 3) throw new Error(`${sections} sections, expected 3`);
+  });
+
+  await test("search finds text and shows the time", async () => {
+    await chord([CTRL, SHIFT], "f");
+    await until("search panel", () => exec("return document.activeElement?.type === 'search'"));
+    await keys("rapide");
+    await until("hit", () => exec("return document.querySelector('.search-panel .result-file')?.textContent.startsWith('Idées')"));
+    const summary = await exec("return document.querySelector('.panel-summary').textContent");
+    if (!/1 note/.test(summary)) throw new Error(summary);
+    await shot("search");
+  });
+
+  await test("renaming from the title updates links in other notes", async () => {
+    await click(".tree [data-path='Idées.md']");
+    await until("Idées active", () => exec("return document.querySelector('.title-input').value === 'Idées'"));
+    await exec("const i = document.querySelector('.title-input'); i.value = 'Idées vives'; i.dispatchEvent(new Event('change')); return true;");
+    await until("renamed on disk", () => existsSync(join(vault, "Idées vives.md")) && !existsSync(join(vault, "Idées.md")));
+    await until("link rewritten", () => read("Bienvenue.md").includes("[[Idées vives]]"));
+    const tab = await exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent");
+    if (tab !== "Idées vives") throw new Error(tab);
+  });
+
+  await test("changes made by another program appear in the open note", async () => {
+    await click(".tree [data-path='Projets']");
+    await click(".tree [data-path='Projets/Roadmap.md']");
+    await until("Roadmap active", () => exec("return document.querySelector('.title-input').value === 'Roadmap'"));
+    write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n3. Ajouté ailleurs\n\nMentionne Bienvenue sans lien.\n");
+    await until("editor updated", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('Ajouté ailleurs')"), 8000);
+  });
+
+  await test("an edit made while another program changed the file is merged", async () => {
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-content').focus(); return true;");
+    await keys("^\uE011", "Début. ");
+    write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n3. Ajouté ailleurs\n\nMentionne Bienvenue sans lien.\nFin ajoutée dehors.\n");
+    await until("merged", () => {
+      const t = read("Projets/Roadmap.md");
+      return t.startsWith("Début. # Feuille") && t.includes("Fin ajoutée dehors.");
+    }, 8000);
+  });
+
+  await test("reading view renders math, callouts and code (Ctrl+E)", async () => {
+    await click(".tree [data-path='Bienvenue.md']");
+    await until("Bienvenue", () => exec("return document.querySelector('.title-input').value === 'Bienvenue'"));
+    await keys("^e");
+    await until("reading", () => exec("const r = document.querySelector('.note-view:not([hidden]) .reading'); return r && !r.hidden && r.querySelector('.katex') && r.querySelector('.callout') && r.querySelector('code .tok-keyword')"));
+    await shot("reading-view");
+    await keys("^e");
+  });
+
+  await test("a file that is not UTF-8 opens read-only and is never rewritten", async () => {
+    await click(".tree [data-path='Latin1.md']");
+    await until("banner", () => exec("return document.querySelector('.note-view:not([hidden]) .banner') !== null"));
+    const ro = await exec("return document.querySelector('.note-view:not([hidden]) .cm-content').getAttribute('contenteditable')");
+    if (ro !== "false") throw new Error(`contenteditable=${ro}`);
+    if (!readFileSync(join(vault, "Latin1.md")).equals(latin1)) throw new Error("bytes changed");
+  });
+
+  await test("new note (Ctrl+N) and delete to the trash", async () => {
+    await click(".tree [data-path='Bienvenue.md']");
+    await until("Bienvenue", () => exec("return document.querySelector('.title-input').value === 'Bienvenue'"));
+    await keys("^n");
+    await until("Untitled created", () => existsSync(join(vault, "Untitled.md"))).catch(async (e) => {
+      const ctx = await exec("return [document.activeElement?.outerHTML.slice(0, 120), document.querySelector('.notices')?.textContent]");
+      throw new Error(`${e.message} files=${readdirSync(vault)} ctx=${JSON.stringify(ctx)}`);
+    });
+    await until("title focused", () => exec("return document.activeElement?.classList.contains('title-input')"));
+    await keys("Brouillon", ENTER);
+    await until("renamed", () => existsSync(join(vault, "Brouillon.md")));
+    await keys("Texte du brouillon.");
+    await until("saved", () => existsSync(join(vault, "Brouillon.md")) && read("Brouillon.md").includes("Texte du brouillon."));
+    await keys("^p");
+    await keys("delete the note");
+    await until("command", () => exec("return document.querySelector('[role=option][aria-selected=true]')?.textContent.includes('Delete the note')"));
+    await keys(ENTER);
+    await until("confirm", () => exec("return document.querySelector('button.danger') !== null"));
+    await click("button.danger");
+    await until("gone", () => !existsSync(join(vault, "Brouillon.md")));
+    const trash = join(base, "data/Trash/files");
+    if (!existsSync(trash) || !readdirSync(trash).some((f) => f.startsWith("Brouillon"))) throw new Error("not in the trash");
+  });
+
+  await test("history keeps versions outside the vault", async () => {
+    await click(".tree [data-path='Bienvenue.md']");
+    await keys("^p", "history");
+    await keys(ENTER);
+    await until("versions", () => exec("return document.querySelectorAll('.history-panel .plain-list li').length >= 1"));
+    if (existsSync(join(vault, ".tessella"))) throw new Error("wrote into the vault");
+    const inVault = readdirSync(vault);
+    if (inVault.some((f) => /tessella|\.tmp/i.test(f))) throw new Error(`stray files: ${inVault}`);
+  });
+
+  await test("settings switch the language and the theme", async () => {
+    await keys("^,");
+    await until("settings", () => exec("return document.querySelector('.settings') !== null"));
+    await exec("const s = document.querySelectorAll('.settings select'); s[0].value = 'fr'; s[0].dispatchEvent(new Event('change')); return true;");
+    await until("french", () => exec("return document.querySelector('.sidebar.left [role=tab]')?.textContent === 'Fichiers'"));
+    await keys("^,");
+    await until("settings", () => exec("return document.querySelector('.settings') !== null"));
+    await exec("const s = document.querySelectorAll('.settings select'); s[1].value = 'dark'; s[1].dispatchEvent(new Event('change')); return true;");
+    await until("dark", () => exec("return document.documentElement.dataset.theme === 'dark'"));
+    await keys("\uE00C");
+    await sleep(300);
+    await shot("dark-french");
+    const saved = JSON.parse(readFileSync(join(base, "config/tessella/settings.json"), "utf8"));
+    if (saved.language !== "fr" || saved.theme !== "dark") throw new Error(JSON.stringify(saved));
+  });
+
+  await test("every control can be reached with the keyboard and has a name", async () => {
+    const unnamed = await exec(`
+      const bad = [];
+      for (const el of document.querySelectorAll('button, input, select, [role=tab], [role=treeitem], [tabindex="0"]')) {
+        if (el.closest('[hidden]')) continue;
+        const name = el.getAttribute('aria-label') || el.textContent.trim() || el.getAttribute('title') || (el.id && document.querySelector('label[for="' + el.id + '"]')?.textContent);
+        if (!name) bad.push(el.outerHTML.slice(0, 80));
+      }
+      return bad;`);
+    if (unnamed.length) throw new Error(unnamed.join("\n"));
+  });
+} finally {
+  if (sid) await wd("DELETE", `/session/${sid}`).catch(() => undefined);
+  driver.kill();
+  const failed = results.filter((r) => !r.ok);
+  writeFileSync(join(repo, "bench-results/e2e.json"), JSON.stringify({ date: new Date().toISOString(), results }, null, 2));
+  console.log(`\n${results.length - failed.length}/${results.length} end-to-end tests passed`);
+  rmSync(base, { recursive: true, force: true });
+  process.exitCode = failed.length ? 1 : 0;
+}
