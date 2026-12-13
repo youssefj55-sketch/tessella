@@ -1,0 +1,64 @@
+.TH TESSELLA 1 "December 2026" "Tessella 0.1.0" "User Commands"
+.SH NAME
+tessella \- write and link Markdown notes
+.SH SYNOPSIS
+.B tessella
+[\fIOPTION\fR]... [\fIFILE\fR|\fIFOLDER\fR]
+.SH DESCRIPTION
+.B tessella
+opens a vault: a folder of Markdown notes, possibly an existing Obsidian vault.
+Notes stay plain files. Tessella indexes them for links, backlinks, tags,
+properties and full\-text search, and writes a note only when you edit, rename
+or delete it.
+.PP
+With a \fIFILE\fR, Tessella opens the vault that contains it (the nearest
+folder holding \fI.tessella\fR or \fI.obsidian\fR, otherwise the file's own
+folder) and shows that note. With a \fIFOLDER\fR, it opens that folder as the
+vault. With no argument, it shows the vault opened last, or a start page.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show a short help and exit.
+.TP
+.BR \-V ", " \-\-version
+Show the version and exit.
+.TP
+.B \-\-
+Treat every following argument as a file name, even one that starts with a
+dash.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/tessella/settings.json
+Settings (language, theme, accent colour, editor options, recent vaults).
+.TP
+.I $XDG_CACHE_HOME/tessella/vaults/
+Index cache of each vault. Safe to delete; it is rebuilt.
+.TP
+.I $XDG_DATA_HOME/tessella/vaults/
+Version history of each vault's notes, kept outside the vault.
+.TP
+.I VAULT/.tessella/
+Settings that belong to one vault. Created only when such a setting is changed.
+.SH ENVIRONMENT
+The usual XDG base directory variables decide where the files above go.
+.B LANG
+and
+.B LANGUAGE
+choose between English and French when the language setting is "system".
+.SH PRIVACY
+Tessella has no account and sends nothing over the network. Images from the
+web inside notes are shown only if you turn that on in the settings.
+.SH EXIT STATUS
+0 on success, 2 for an unknown option.
+.SH EXAMPLES
+.TP
+.B tessella ~/Notes
+Open the folder \fI~/Notes\fR as a vault.
+.TP
+.B tessella ~/Notes/Projects/plan.md
+Open the vault that contains \fIplan.md\fR and show that note.
+.SH COPYRIGHT
+Tessella is free software under the GNU General Public License, version 3 or
+later. There is NO WARRANTY, to the extent permitted by law.
+.SH SEE ALSO
+Inside the application: Help, Keyboard shortcuts (F1).

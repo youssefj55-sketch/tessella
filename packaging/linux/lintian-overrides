@@ -1,0 +1,3 @@
+# False positive: the YAML parser is yaml-rust2, written in Rust (MIT or
+# Apache-2.0), not a copy of libyaml; it only reuses libyaml's error messages.
+tessella: embedded-library libyaml [usr/bin/tessella]

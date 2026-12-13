@@ -1,0 +1,7 @@
+tessella (0.1.0) noble; urgency=medium
+
+  * First release: Rust core (index, search, links, history, merge,
+    renaming with link updates), Tauri application with a CodeMirror 6
+    editor, Ubuntu package.
+
+ -- @MAINTAINER@  Sun, 13 Dec 2026 00:00:00 +0000

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.tessella.Tessella</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Tessella</name>
+  <summary>Write and link Markdown notes privately</summary>
+  <summary xml:lang="fr">Écrire et relier des notes Markdown en privé</summary>
+  <developer id="org.tessella">
+    <name>Tessella contributors</name>
+  </developer>
+  <description>
+    <p>
+      Tessella keeps your notes as plain Markdown files in a folder you choose.
+      Link notes with [[wikilinks]], see every backlink, search the whole vault
+      instantly and open an existing Obsidian vault without changing a single byte.
+    </p>
+    <p xml:lang="fr">
+      Tessella garde vos notes en fichiers Markdown ordinaires, dans un dossier de
+      votre choix. Reliez-les avec des [[liens wiki]], voyez tous les rétroliens,
+      cherchez dans tout le coffre instantanément et ouvrez un coffre Obsidian
+      existant sans en modifier un seul octet.
+    </p>
+    <ul>
+      <li>Live preview editor with tasks, math, code and properties</li>
+      <li xml:lang="fr">Éditeur avec aperçu en direct : tâches, formules, code et propriétés</li>
+      <li>Fast full-text search with operators</li>
+      <li xml:lang="fr">Recherche plein texte rapide avec opérateurs</li>
+      <li>Version history and safe merging of outside changes</li>
+      <li xml:lang="fr">Historique des versions et fusion sûre des modifications externes</li>
+      <li>No account, no telemetry, works offline</li>
+      <li xml:lang="fr">Sans compte, sans télémétrie, fonctionne hors ligne</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">org.tessella.Tessella.desktop</launchable>
+  <provides>
+    <binary>tessella</binary>
+    <mediatype>text/markdown</mediatype>
+  </provides>
+  <categories>
+    <category>Office</category>
+  </categories>
+  <keywords>
+    <keyword>notes</keyword>
+    <keyword>markdown</keyword>
+    <keyword>wiki</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">480</display_length>
+  </requires>
+  <releases>
+    <release version="0.1.0" date="2026-12-13">
+      <description>
+        <p>First release: editor, search, links, history and Ubuntu package.</p>
+      </description>
+    </release>
+  </releases>
+</component>

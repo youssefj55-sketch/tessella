@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Tessella
+GenericName=Markdown Notes
+GenericName[fr]=Notes Markdown
+Comment=Write and link Markdown notes, privately, on your computer
+Comment[fr]=Écrire et relier des notes Markdown, en privé, sur votre ordinateur
+Exec=tessella %F
+Icon=org.tessella.Tessella
+Terminal=false
+Categories=Office;
+Keywords=notes;markdown;wiki;knowledge;zettelkasten;journal;vault;
+Keywords[fr]=notes;markdown;wiki;connaissances;zettelkasten;journal;coffre;
+MimeType=text/markdown;text/x-markdown;
+StartupNotify=true
+StartupWMClass=tessella
+SingleMainWindow=true

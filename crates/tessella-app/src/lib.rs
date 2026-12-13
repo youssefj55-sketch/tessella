@@ -47,6 +47,10 @@ fn with_ws<T>(state: &AppState, f: impl FnOnce(&mut Workspace) -> Result<T, tess
 /// The vault a file belongs to: the nearest folder above it that holds a
 /// `.tessella` or `.obsidian` folder, else the file's own folder.
 pub fn locate_vault(file: &Path) -> (PathBuf, Option<String>) {
+    // A folder given on purpose is the vault itself.
+    if file.is_dir() {
+        return (file.to_path_buf(), None);
+    }
     let start = if file.is_dir() { file.to_path_buf() } else { file.parent().map(Path::to_path_buf).unwrap_or_default() };
     let mut dir = Some(start.as_path());
     while let Some(d) = dir {
@@ -332,15 +336,75 @@ fn about() -> (String, &'static str) {
 }
 
 fn file_arg(args: &[String], cwd: &Path) -> Option<PathBuf> {
-    args.iter().skip(1).filter(|a| !a.starts_with('-')).map(|a| {
+    let mut after_dashes = false;
+    args.iter().skip(1).filter(|a| {
+        if !after_dashes && a.as_str() == "--" {
+            after_dashes = true;
+            return false;
+        }
+        after_dashes || !a.starts_with('-')
+    }).map(|a| {
         let p = PathBuf::from(a.strip_prefix("file://").unwrap_or(a));
         if p.is_absolute() { p } else { cwd.join(p) }
     }).find(|p| p.exists())
 }
 
+/// What the command line asks for before any window opens.
+#[derive(Debug, PartialEq, Eq)]
+enum Cli {
+    Help,
+    Version,
+    Unknown(String),
+    Gui,
+}
+
+fn parse_cli(args: &[String]) -> Cli {
+    for a in args.iter().skip(1) {
+        match a.as_str() {
+            "-h" | "--help" => return Cli::Help,
+            "-V" | "--version" => return Cli::Version,
+            // GTK/X11 options are passed on by some launchers; leave them alone.
+            "--" => break,
+            o if o.starts_with("--gtk-") || o.starts_with("--g-fatal") || o == "--display" => {}
+            o if o.starts_with('-') => return Cli::Unknown(o.to_string()),
+            _ => {}
+        }
+    }
+    Cli::Gui
+}
+
+const HELP: &str = "Usage: tessella [OPTION]... [FILE|FOLDER]
+
+Open a vault of Markdown notes. With a FILE, open the vault that contains it
+(the nearest folder holding .tessella or .obsidian, otherwise the file's folder)
+and show that note. With a FOLDER, open it as a vault.
+
+  -h, --help       show this help and exit
+  -V, --version    show the version and exit
+
+Tessella never sends anything over the network and keeps its cache and the
+note history outside the vault, in $XDG_CACHE_HOME and $XDG_DATA_HOME.
+Report bugs and read the manual: man tessella
+";
+
 pub fn run() {
-    let settings = Settings::default_file().map(|f| Settings::load(&f).sanitized()).unwrap_or_default();
     let args: Vec<String> = std::env::args().collect();
+    match parse_cli(&args) {
+        Cli::Help => {
+            print!("{HELP}");
+            return;
+        }
+        Cli::Version => {
+            println!("tessella {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        Cli::Unknown(o) => {
+            eprintln!("tessella: unknown option '{o}'\nTry 'tessella --help'.");
+            std::process::exit(2);
+        }
+        Cli::Gui => {}
+    }
+    let settings = Settings::default_file().map(|f| Settings::load(&f).sanitized()).unwrap_or_default();
     let cwd = std::env::current_dir().unwrap_or_default();
     let state = AppState { settings: Mutex::new(settings), pending_open: Mutex::new(file_arg(&args, &cwd)), ..Default::default() };
     tauri::Builder::default()
@@ -370,6 +434,18 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn command_line() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(parse_cli(&a(&["tessella"])), Cli::Gui);
+        assert_eq!(parse_cli(&a(&["tessella", "notes/a.md"])), Cli::Gui);
+        assert_eq!(parse_cli(&a(&["tessella", "--help"])), Cli::Help);
+        assert_eq!(parse_cli(&a(&["tessella", "x", "-V"])), Cli::Version);
+        assert_eq!(parse_cli(&a(&["tessella", "--gtk-debug=all", "a.md"])), Cli::Gui);
+        assert_eq!(parse_cli(&a(&["tessella", "--", "-odd name.md"])), Cli::Gui);
+        assert_eq!(parse_cli(&a(&["tessella", "--frobnicate"])), Cli::Unknown("--frobnicate".into()));
+    }
 
     #[test]
     fn vault_location() {
