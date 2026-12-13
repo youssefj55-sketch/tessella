@@ -6,9 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-site.mjs",
+    "build:site": "node scripts/build-site.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests e2e",
+    "lint": "eslint src tests e2e scripts",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "e2e": "node e2e/run.mjs"

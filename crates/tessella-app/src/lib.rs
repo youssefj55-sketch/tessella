@@ -1,8 +1,12 @@
 //! Tessella desktop application (Tauri 2). The commands below are thin
 //! wrappers over [`service::Workspace`]; the web interface lives in `ui/`.
 
+pub mod publish_cli;
 pub mod service;
 pub mod settings;
+mod site_assets {
+    include!(concat!(env!("OUT_DIR"), "/site_assets.rs"));
+}
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -439,6 +443,53 @@ async fn graph(
     .await
 }
 
+/// The notes an export would publish, shown before it runs.
+#[tauri::command]
+async fn publish_plan(
+    state: State<'_, AppState>,
+    options: tessella_core::publish::PublishOptions,
+) -> Res<tessella_core::publish::Plan> {
+    let ws = state.ws.clone();
+    blocking(move || {
+        let guard = ws.lock().map_err(err)?;
+        let w = guard
+            .as_ref()
+            .ok_or_else(|| "no vault is open".to_string())?;
+        tessella_core::publish::plan(&w.index, &options).map_err(err)
+    })
+    .await
+}
+
+/// Exports the chosen notes as a static site into `out_dir`.
+#[tauri::command]
+async fn publish_site(
+    state: State<'_, AppState>,
+    options: tessella_core::publish::PublishOptions,
+    out_dir: String,
+    utc_offset_min: i32,
+) -> Res<tessella_core::publish::Report> {
+    if site_assets::SITE_ASSETS.is_empty() {
+        return Err("this build of Tessella has no site scripts".into());
+    }
+    let ws = state.ws.clone();
+    blocking(move || {
+        let guard = ws.lock().map_err(err)?;
+        let w = guard
+            .as_ref()
+            .ok_or_else(|| "no vault is open".to_string())?;
+        tessella_core::publish::export(
+            &w.index,
+            &options,
+            &publish_cli::assets(site_assets::SITE_ASSETS),
+            Path::new(&out_dir),
+            tessella_core::history::now_ms() as i64,
+            utc_offset_min.clamp(-16 * 60, 16 * 60),
+        )
+        .map_err(err)
+    })
+    .await
+}
+
 /// Decodes `%XX` escapes (as written by `encodeURIComponent`).
 fn percent_decode(s: &str) -> Result<String, String> {
     let b = s.as_bytes();
@@ -721,6 +772,7 @@ fn file_arg(args: &[String], cwd: &Path) -> Option<PathBuf> {
 /// What the command line asks for before any window opens.
 #[derive(Debug, PartialEq, Eq)]
 enum Cli {
+    Publish(Vec<String>),
     Help,
     Version,
     Unknown(String),
@@ -728,6 +780,9 @@ enum Cli {
 }
 
 fn parse_cli(args: &[String]) -> Cli {
+    if args.get(1).map(String::as_str) == Some("publish") {
+        return Cli::Publish(args[2..].to_vec());
+    }
     for a in args.iter().skip(1) {
         match a.as_str() {
             "-h" | "--help" => return Cli::Help,
@@ -743,6 +798,7 @@ fn parse_cli(args: &[String]) -> Cli {
 }
 
 const HELP: &str = "Usage: tessella [OPTION]... [FILE|FOLDER]
+       tessella publish [OPTION]... VAULT OUT
 
 Open a vault of Markdown notes. With a FILE, open the vault that contains it
 (the nearest folder holding .tessella or .obsidian, otherwise the file's folder)
@@ -750,6 +806,9 @@ and show that note. With a FOLDER, open it as a vault.
 
   -h, --help       show this help and exit
   -V, --version    show the version and exit
+
+'tessella publish' exports notes as a static web site without opening a
+window; see 'tessella publish --help'.
 
 Tessella never sends anything over the network and keeps its cache and the
 note history outside the vault, in $XDG_CACHE_HOME and $XDG_DATA_HOME.
@@ -771,6 +830,26 @@ pub fn run() {
             eprintln!("tessella: unknown option '{o}'\nTry 'tessella --help'.");
             std::process::exit(2);
         }
+        Cli::Publish(words) => match publish_cli::parse(&words) {
+            publish_cli::Parsed::Help => {
+                print!("{}", publish_cli::HELP);
+                return;
+            }
+            publish_cli::Parsed::Error(e) => {
+                eprintln!("tessella publish: {e}\nTry 'tessella publish --help'.");
+                std::process::exit(2);
+            }
+            publish_cli::Parsed::Run(a) => match publish_cli::run(&a, site_assets::SITE_ASSETS) {
+                Ok(r) => {
+                    println!("{}", publish_cli::describe(&r));
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("tessella publish: {e}");
+                    std::process::exit(1);
+                }
+            },
+        },
         Cli::Gui => {}
     }
     let settings = Settings::default_file()
@@ -822,6 +901,8 @@ pub fn run() {
             set_property,
             views_of,
             graph,
+            publish_plan,
+            publish_site,
             attach,
             rename_property_key,
             search,
@@ -870,6 +951,10 @@ mod tests {
     fn command_line() {
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(parse_cli(&a(&["tessella"])), Cli::Gui);
+        assert_eq!(
+            parse_cli(&a(&["tessella", "publish", "--all", "v", "o"])),
+            Cli::Publish(a(&["--all", "v", "o"]))
+        );
         assert_eq!(parse_cli(&a(&["tessella", "notes/a.md"])), Cli::Gui);
         assert_eq!(parse_cli(&a(&["tessella", "--help"])), Cli::Help);
         assert_eq!(parse_cli(&a(&["tessella", "x", "-V"])), Cli::Version);

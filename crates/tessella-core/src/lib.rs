@@ -21,6 +21,7 @@ pub mod parse;
 pub mod periodic;
 pub mod propedit;
 pub mod props;
+pub mod publish;
 pub mod query;
 pub mod refactor;
 pub mod render;

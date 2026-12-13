@@ -6,3 +6,4 @@ crates/tessella-app/gen/
 node_modules/
 ui/coverage/
 ui/dist/
+ui/dist-site/

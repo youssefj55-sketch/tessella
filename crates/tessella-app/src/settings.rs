@@ -124,6 +124,9 @@ pub struct VaultSettings {
     pub templates: tessella_core::template::TemplateSettings,
     pub attachments: tessella_core::attach::AttachSettings,
     pub graph: GraphPrefs,
+    /// Last options of the static site export, and where it went.
+    pub publish: tessella_core::publish::PublishOptions,
+    pub publish_dir: String,
 }
 
 /// How the graph view of a vault is set up (filters, groups, forces, display).
