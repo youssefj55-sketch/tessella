@@ -15,6 +15,7 @@ use crate::history::{History, Reason};
 use crate::index::{better_candidate, name_keys, name_matches, normalize_join, target_key, Index};
 use crate::normalize::fold;
 use crate::parse::{self, LinkKind};
+use crate::props::PropValue;
 use crate::vault::{self, FileKind};
 use crate::watch::OwnWrites;
 use crate::Error;
@@ -34,6 +35,17 @@ pub struct FileEdit {
     #[serde(skip)]
     expected: [u8; 32],
     pub edits: Vec<TextEdit>,
+    /// A few changed lines, before and after, for a preview (vault-wide replace).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<ReplaceSample>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ReplaceSample {
+    /// 0-based line.
+    pub line: usize,
+    pub before: String,
+    pub after: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -52,6 +64,13 @@ pub struct Plan {
     pub files: Vec<FileEdit>,
     pub links_updated: usize,
     pub skipped: Vec<Skipped>,
+    /// A note merged into another, to delete once the plan is applied. Its
+    /// content is checked like the edited files' before anything is written.
+    pub merged_away: Option<String>,
+    #[serde(skip)]
+    merged_expected: [u8; 32],
+    /// Set for a vault-wide replace, which can be undone as a whole.
+    pub undoable: bool,
 }
 
 /// The set of files after the planned moves, able to resolve links like the index.
@@ -279,7 +298,6 @@ fn check_new_path(idx: &Index, from: &str, to: &str) -> Result<(), Error> {
 /// Plan moving/renaming files. Links pointing at them (and relative links
 /// written inside them) are rewritten so they keep pointing at the same files.
 pub fn plan_moves(idx: &Index, moves: &[(String, String)]) -> Result<Plan, Error> {
-    let mut moved: HashMap<String, String> = HashMap::new();
     let mut targets: HashSet<&str> = HashSet::new();
     for (from, to) in moves {
         if idx.file(from).is_none() {
@@ -291,8 +309,13 @@ pub fn plan_moves(idx: &Index, moves: &[(String, String)]) -> Result<Plan, Error
         if !moves.iter().any(|(f, _)| f == to) {
             check_new_path(idx, from, to)?;
         }
-        moved.insert(from.clone(), to.clone());
     }
+    plan_link_moves(idx, moves)
+}
+
+/// Link edits for files taking the places of others; `moves` is checked by the caller.
+fn plan_link_moves(idx: &Index, moves: &[(String, String)]) -> Result<Plan, Error> {
+    let moved: HashMap<String, String> = moves.iter().cloned().collect();
     let world = World::new(idx, &moved);
     let new_of = |p: &str| moved.get(p).cloned().unwrap_or_else(|| p.to_string());
 
@@ -414,15 +437,311 @@ pub fn plan_moves(idx: &Index, moves: &[(String, String)]) -> Result<Plan, Error
                 new_path: src_new,
                 expected: hash(text.as_bytes()),
                 edits,
+                samples: Vec::new(),
+            });
+        }
+    }
+    // Canvas files point at notes and attachments by their vault path.
+    for f in idx.files() {
+        if f.kind != vault::FileKind::Canvas {
+            continue;
+        }
+        let Ok(text) = String::from_utf8(idx.vault.read(&f.path)?) else {
+            continue;
+        };
+        let edits = canvas_file_edits(&text, &moved);
+        if !edits.is_empty() {
+            plan.links_updated += edits.len();
+            plan.files.push(FileEdit {
+                path: f.path.clone(),
+                new_path: new_of(&f.path),
+                expected: hash(text.as_bytes()),
+                edits,
+                samples: Vec::new(),
             });
         }
     }
     Ok(plan)
 }
 
+/// Edits that point the `"file"` values of a JSON Canvas at the new paths.
+/// Only the string itself changes, so the rest of the file stays byte for
+/// byte as it was (key order, spacing, unknown keys).
+pub fn canvas_file_edits(text: &str, moved: &HashMap<String, String>) -> Vec<TextEdit> {
+    let b = text.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    // The string token that was just read, if it was the key "file".
+    let mut after_file_key = false;
+    let mut want_value = false;
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                let start = i;
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+                i = (i + 1).min(b.len());
+                let token = &text[start..i];
+                if want_value {
+                    want_value = false;
+                    if let Ok(old) = serde_json::from_str::<String>(token) {
+                        if let Some(new) = moved.get(&old) {
+                            if let Ok(json) = serde_json::to_string(new) {
+                                out.push(TextEdit {
+                                    range: start..i,
+                                    text: json,
+                                });
+                            }
+                        }
+                    }
+                } else {
+                    after_file_key =
+                        serde_json::from_str::<String>(token).is_ok_and(|k| k == "file");
+                }
+                continue;
+            }
+            b':' if after_file_key => {
+                after_file_key = false;
+                want_value = true;
+            }
+            c if c.is_ascii_whitespace() => {}
+            _ => {
+                after_file_key = false;
+                want_value = false;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
 /// Plan renaming one file (`from` → `to`, both vault paths).
 pub fn plan_rename(idx: &Index, from: &str, to: &str) -> Result<Plan, Error> {
     plan_moves(idx, &[(from.to_string(), to.to_string())])
+}
+
+/// Plan merging note `from` into note `into` (F53): its body is added at the
+/// end of `into`, its properties join those of `into` (lists are combined; a
+/// different single value keeps the one of `into` and is reported), links to
+/// `from` now point at `into`, and `from` is deleted once the plan is applied.
+pub fn plan_merge(idx: &Index, from: &str, into: &str) -> Result<Plan, Error> {
+    if from == into {
+        return Err(Error::Other("a note cannot be merged into itself".into()));
+    }
+    for p in [from, into] {
+        if idx.note(p).is_none() {
+            return Err(Error::NotFound(p.to_string()));
+        }
+    }
+    let src_bytes = idx.vault.read(from)?;
+    let src = String::from_utf8(src_bytes.clone())
+        .map_err(|_| Error::Other(format!("{from} is not UTF-8")))?;
+    let dst = idx.vault.read_text(into)?;
+    let mut plan = plan_link_moves(idx, &[(from.to_string(), into.to_string())])?;
+    plan.moves.clear();
+    // Links written inside `from`, rewritten for the place of `into`.
+    let src_edits: Vec<TextEdit> = plan
+        .files
+        .iter()
+        .filter(|f| f.path == from)
+        .flat_map(|f| f.edits.clone())
+        .collect();
+    let src = apply_edits(&src, &src_edits)?;
+    let dst_edits: Vec<TextEdit> = plan
+        .files
+        .iter()
+        .filter(|f| f.path == into)
+        .flat_map(|f| f.edits.clone())
+        .collect();
+    plan.files.retain(|f| f.path != from && f.path != into);
+    let mut merged = apply_edits(&dst, &dst_edits)?;
+
+    let src_doc = parse::parse(&src);
+    let body_start = src_doc.frontmatter.as_ref().map_or(0, |f| f.range.end);
+    if let Some(fm) = &src_doc.frontmatter {
+        if fm.error.is_some() {
+            return Err(Error::Other(format!(
+                "the properties of {from} cannot be read; fix them first"
+            )));
+        }
+        for (key, value) in &fm.props {
+            let have = parse::parse(&merged).frontmatter.and_then(|f| {
+                f.props
+                    .into_iter()
+                    .find(|(k, _)| k.eq_ignore_ascii_case(key))
+            });
+            let next = match (have, value) {
+                (None, v) => Some(v.clone()),
+                (Some((_, PropValue::List(a))), PropValue::List(b)) => {
+                    let mut all = a.clone();
+                    for v in b {
+                        if !all.contains(v) {
+                            all.push(v.clone());
+                        }
+                    }
+                    (all != a).then_some(PropValue::List(all))
+                }
+                (Some((_, PropValue::List(a))), v) if !matches!(v, PropValue::Map(_)) => {
+                    (!a.contains(v)).then(|| PropValue::List([a.clone(), vec![v.clone()]].concat()))
+                }
+                (Some((_, a)), b) if a == *b => None,
+                (Some(_), _) => {
+                    plan.skipped.push(Skipped {
+                        path: from.to_string(),
+                        line: 0,
+                        reason: format!("property {key:?}: the value of {into} is kept"),
+                    });
+                    None
+                }
+            };
+            if let Some(v) = next {
+                merged = crate::propedit::set_property(&merged, key, Some(&v))?;
+            }
+        }
+    }
+    let body = src[body_start..].trim_start_matches(['\n', '\r']);
+    if !body.trim().is_empty() {
+        let trimmed = merged.trim_end_matches(['\n', '\r']).len();
+        merged.truncate(trimmed);
+        if !merged.is_empty() {
+            merged.push_str("\n\n");
+        }
+        merged.push_str(body);
+        if !merged.ends_with('\n') {
+            merged.push('\n');
+        }
+    }
+    let links_inside = src_edits.len() + dst_edits.len();
+    plan.links_updated = plan.links_updated.saturating_sub(links_inside);
+    plan.files.push(FileEdit {
+        path: into.to_string(),
+        new_path: into.to_string(),
+        expected: hash(dst.as_bytes()),
+        edits: vec![minimal_edit(&dst, &merged)],
+        samples: Vec::new(),
+    });
+    plan.files.sort_by(|a, b| a.path.cmp(&b.path));
+    plan.merged_away = Some(from.to_string());
+    plan.merged_expected = hash(&src_bytes);
+    Ok(plan)
+}
+
+/// What a vault-wide replace looks for.
+#[derive(Debug, Clone, Default)]
+pub struct ReplaceQuery {
+    pub find: String,
+    pub replacement: String,
+    /// `find` is a regular expression and `replacement` may use $1, ${name}.
+    pub regex: bool,
+    pub case_sensitive: bool,
+    /// Only notes in this folder (and below); "" for the whole vault.
+    pub folder: String,
+}
+
+/// Plan replacing text in every note (F81). Each note changed is kept in the
+/// history before and after, and the whole replace can be undone.
+pub fn plan_replace(idx: &Index, q: &ReplaceQuery) -> Result<Plan, Error> {
+    if q.find.is_empty() {
+        return Err(Error::Other("type the text to find".into()));
+    }
+    let pattern = if q.regex {
+        q.find.clone()
+    } else {
+        regex::escape(&q.find)
+    };
+    let re = regex::RegexBuilder::new(&pattern)
+        .case_insensitive(!q.case_sensitive)
+        .multi_line(true)
+        .size_limit(1 << 22)
+        .build()
+        .map_err(|e| Error::Other(format!("invalid regular expression: {e}")))?;
+    if re.is_match("") {
+        return Err(Error::Other(
+            "the expression also matches empty text; make it match at least one character".into(),
+        ));
+    }
+    let folder = q.folder.trim_matches('/');
+    let prefix = format!("{folder}/");
+    let mut paths: Vec<String> = idx
+        .files()
+        .filter(|f| f.kind == FileKind::Note && (folder.is_empty() || f.path.starts_with(&prefix)))
+        .map(|f| f.path.clone())
+        .collect();
+    paths.sort();
+    let mut plan = Plan {
+        undoable: true,
+        ..Default::default()
+    };
+    for path in paths {
+        let bytes = idx.vault.read(&path)?;
+        let text = match String::from_utf8(bytes) {
+            Ok(text) => text,
+            Err(e) => {
+                if re.is_match(&String::from_utf8_lossy(e.as_bytes())) {
+                    plan.skipped.push(not_utf8(&path));
+                }
+                continue;
+            }
+        };
+        let mut edits = Vec::new();
+        for caps in re.captures_iter(&text) {
+            let m = caps.get(0).expect("group 0");
+            let mut out = String::new();
+            if q.regex {
+                caps.expand(&q.replacement, &mut out);
+            } else {
+                out.push_str(&q.replacement);
+            }
+            if out != m.as_str() {
+                edits.push(TextEdit {
+                    range: m.range(),
+                    text: out,
+                });
+            }
+        }
+        if edits.is_empty() {
+            continue;
+        }
+        let mut samples: Vec<ReplaceSample> = Vec::new();
+        for e in &edits {
+            let line = text[..e.range.start].matches('\n').count();
+            if samples.iter().any(|s| s.line == line) {
+                continue;
+            }
+            if samples.len() == 3 {
+                break;
+            }
+            let start = text[..e.range.start].rfind('\n').map_or(0, |i| i + 1);
+            let end = text[e.range.end..]
+                .find('\n')
+                .map_or(text.len(), |i| e.range.end + i);
+            let local: Vec<TextEdit> = edits
+                .iter()
+                .filter(|x| x.range.start >= start && x.range.end <= end)
+                .map(|x| TextEdit {
+                    range: x.range.start - start..x.range.end - start,
+                    text: x.text.clone(),
+                })
+                .collect();
+            let before = &text[start..end];
+            samples.push(ReplaceSample {
+                line,
+                before: before.to_string(),
+                after: apply_edits(before, &local)?,
+            });
+        }
+        plan.links_updated += edits.len();
+        plan.files.push(FileEdit {
+            path: path.clone(),
+            new_path: path,
+            expected: hash(text.as_bytes()),
+            edits,
+            samples,
+        });
+    }
+    Ok(plan)
 }
 
 /// Plan moving a folder with everything in it.
@@ -574,6 +893,7 @@ fn plan_subpath_rename(
                 new_path: src.clone(),
                 expected: hash(text.as_bytes()),
                 edits,
+                samples: Vec::new(),
             });
         }
     }
@@ -717,6 +1037,7 @@ pub fn plan_set_property(
             new_path: path.to_string(),
             expected: hash(text.as_bytes()),
             edits: vec![minimal_edit(&text, &new)],
+            samples: Vec::new(),
         });
     }
     Ok(plan)
@@ -743,6 +1064,7 @@ pub fn plan_rename_property(idx: &Index, old: &str, new: &str) -> Result<Plan, E
                 new_path: path.clone(),
                 expected: hash(text.as_bytes()),
                 edits: vec![minimal_edit(&text, &out)],
+                samples: Vec::new(),
             }),
             Ok(_) => {}
             Err(e) => plan.skipped.push(Skipped {
@@ -797,6 +1119,13 @@ pub fn apply(
             return Err(Error::Conflict(format!(
                 "{} changed since the preview; please try again",
                 f.path
+            )));
+        }
+    }
+    if let Some(src) = &plan.merged_away {
+        if hash(&idx.vault.read(src)?) != plan.merged_expected {
+            return Err(Error::Conflict(format!(
+                "{src} changed since the preview; please try again"
             )));
         }
     }
@@ -871,6 +1200,148 @@ mod tests {
 
     fn read(d: &tempfile::TempDir, p: &str) -> String {
         fs::read_to_string(d.path().join(p)).unwrap()
+    }
+
+    #[test]
+    fn replace_across_the_vault() {
+        let (d, mut idx) = setup(&[
+            ("a.md", "Foo and foo.\nNothing\nfoo bar\n"),
+            ("sub/b.md", "x foo-1 foo-22\n"),
+            ("c.txt", "foo\n"),
+            ("latin.md", "foo \u{0}"),
+        ]);
+        fs::write(d.path().join("bin.md"), b"foo \xff\n").unwrap();
+        let idx2 = Index::build(Vault::open(d.path()).unwrap()).unwrap();
+        let q = ReplaceQuery {
+            find: "foo".into(),
+            replacement: "baz".into(),
+            ..Default::default()
+        };
+        let plan = plan_replace(&idx2, &q).unwrap();
+        let paths: Vec<_> = plan.files.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, ["a.md", "latin.md", "sub/b.md"]);
+        assert_eq!(plan.skipped.len(), 1);
+        assert_eq!(plan.skipped[0].path, "bin.md");
+        assert_eq!(plan.links_updated, 6);
+        let a = &plan.files[0];
+        assert_eq!(a.samples.len(), 2);
+        assert_eq!(a.samples[0].after, "baz and baz.");
+        assert_eq!(a.samples[1].line, 2);
+
+        let cased = ReplaceQuery {
+            case_sensitive: true,
+            ..q.clone()
+        };
+        assert_eq!(plan_replace(&idx, &cased).unwrap().links_updated, 5);
+        let re = ReplaceQuery {
+            find: r"foo-(\d+)".into(),
+            replacement: "n=$1".into(),
+            regex: true,
+            folder: "sub".into(),
+            ..Default::default()
+        };
+        let plan = plan_replace(&idx, &re).unwrap();
+        apply(&mut idx, &plan, None, None).unwrap();
+        assert_eq!(read(&d, "sub/b.md"), "x n=1 n=22\n");
+        assert_eq!(read(&d, "a.md"), "Foo and foo.\nNothing\nfoo bar\n");
+        // Literal text is not a pattern.
+        let lit = ReplaceQuery {
+            find: "n=$1".into(),
+            replacement: "$0".into(),
+            ..Default::default()
+        };
+        let plan = plan_replace(&idx, &lit).unwrap();
+        assert_eq!(plan.links_updated, 0);
+        assert!(plan_replace(
+            &idx,
+            &ReplaceQuery {
+                find: "x*".into(),
+                regex: true,
+                ..Default::default()
+            }
+        )
+        .is_err());
+        assert!(plan_replace(
+            &idx,
+            &ReplaceQuery {
+                find: "(".into(),
+                regex: true,
+                ..Default::default()
+            }
+        )
+        .is_err());
+        assert!(plan_replace(&idx, &ReplaceQuery::default()).is_err());
+    }
+
+    #[test]
+    fn renaming_updates_canvas_files() {
+        let canvas = "{\"nodes\":[{\"id\":\"n\",\"type\":\"file\",\"file\":\"a/Note.md\",\"x\":0,\"y\":0,\"width\":10,\"height\":10,\"custom\":{\"k\":1}}],\"edges\":[],\"extra\":1}";
+        let (d, mut idx) = setup(&[("a/Note.md", "hi\n"), ("board.canvas", canvas)]);
+        let plan = plan_rename(&idx, "a/Note.md", "b/Renamed.md").unwrap();
+        assert!(
+            plan.files.iter().any(|f| f.path == "board.canvas"),
+            "{:?}",
+            plan.files
+        );
+        apply(&mut idx, &plan, None, None).unwrap();
+        assert_eq!(
+            read(&d, "board.canvas"),
+            canvas.replace("a/Note.md", "b/Renamed.md")
+        );
+    }
+
+    #[test]
+    fn merge_moves_body_properties_and_links() {
+        let (d, mut idx) = setup(&[
+            (
+                "a/Src.md",
+                "---\ntags: [x, y]\nstatus: draft\nextra: 1\n---\n# Src\nSee [up](../Top.md) and [[Dst]].\n",
+            ),
+            ("Dst.md", "---\ntags: [y]\nstatus: done\n---\nDst body, see [[Src]].\n"),
+            ("Top.md", "Links: [[Src]], [s](a/Src.md), [[Src#Src]], [[Dst]].\n"),
+        ]);
+        let plan = plan_merge(&idx, "a/Src.md", "Dst.md").unwrap();
+        assert_eq!(plan.merged_away.as_deref(), Some("a/Src.md"));
+        assert!(plan.moves.is_empty());
+        assert_eq!(plan.skipped.len(), 1, "{:?}", plan.skipped);
+        assert!(plan.skipped[0].reason.contains("status"));
+        apply(&mut idx, &plan, None, None).unwrap();
+        let dst = read(&d, "Dst.md");
+        assert!(dst.contains("status: done"), "{dst}");
+        assert!(dst.contains("extra: 1"), "{dst}");
+        let tags = parse::parse(&dst).frontmatter.unwrap().props;
+        let tags = tags.iter().find(|(k, _)| k == "tags").unwrap();
+        assert_eq!(
+            tags.1,
+            PropValue::List(vec![
+                PropValue::Text("y".into()),
+                PropValue::Text("x".into())
+            ])
+        );
+        assert!(
+            dst.ends_with("Dst body, see [[Dst]].\n\n# Src\nSee [up](Top.md) and [[Dst]].\n"),
+            "{dst}"
+        );
+        assert_eq!(
+            read(&d, "Top.md"),
+            "Links: [[Dst]], [s](Dst.md), [[Dst#Src]], [[Dst]].\n"
+        );
+        // The source itself is left to the caller to delete, after the edits.
+        assert!(d.path().join("a/Src.md").exists());
+    }
+
+    #[test]
+    fn merge_refuses_a_changed_source_and_itself() {
+        let (d, mut idx) = setup(&[("A.md", "a\n"), ("B.md", "b\n")]);
+        assert!(plan_merge(&idx, "A.md", "A.md").is_err());
+        assert!(plan_merge(&idx, "A.md", "Missing.md").is_err());
+        let plan = plan_merge(&idx, "A.md", "B.md").unwrap();
+        fs::write(d.path().join("A.md"), "changed\n").unwrap();
+        assert!(matches!(
+            apply(&mut idx, &plan, None, None),
+            Err(Error::Conflict(_))
+        ));
+        assert_eq!(read(&d, "B.md"), "b\n");
     }
 
     #[test]
@@ -1097,5 +1568,27 @@ mod tests {
             ]
         )
         .is_err());
+    }
+}
+
+#[cfg(test)]
+mod canvas_tests {
+    use super::*;
+
+    #[test]
+    fn canvas_file_values_follow_a_move() {
+        let text = "{\n\t\"nodes\":[\n\t\t{\"id\":\"a\",\"type\":\"file\",\"file\" : \"old/a.md\",\"x\":0,\"y\":0,\"width\":1,\"height\":1,\"zz\":true},\n\t\t{\"id\":\"b\",\"type\":\"text\",\"text\":\"\\\"file\\\": \\\"old/a.md\\\"\",\"x\":0,\"y\":0,\"width\":1,\"height\":1},\n\t\t{\"id\":\"c\",\"type\":\"file\",\"file\":\"other.md\",\"x\":0,\"y\":0,\"width\":1,\"height\":1}\n\t],\n\t\"edges\":[]\n}\n";
+        let moved: HashMap<String, String> =
+            [("old/a.md".to_string(), "new/é \"q\".md".to_string())].into();
+        let edits = canvas_file_edits(text, &moved);
+        assert_eq!(edits.len(), 1);
+        let mut out = text.to_string();
+        out.replace_range(edits[0].range.clone(), &edits[0].text);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["nodes"][0]["file"], "new/é \"q\".md");
+        assert_eq!(v["nodes"][1]["text"], "\"file\": \"old/a.md\"");
+        assert_eq!(v["nodes"][0]["zz"], true);
+        // Everything but the value is as it was.
+        assert_eq!(out.replace("\"new/é \\\"q\\\".md\"", "\"old/a.md\""), text);
     }
 }
