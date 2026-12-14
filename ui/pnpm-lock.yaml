@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@lezer/markdown@1.8.3':
+    hash: 6bab8e76e5215f3e36caee9328d935a15ecda872a15d9c668573cdca2d2227cb
+    path: patches/@lezer__markdown@1.8.3.patch
+
 importers:
 
   .:
@@ -37,7 +42,7 @@ importers:
         version: 1.2.5
       '@lezer/markdown':
         specifier: ^1.8.3
-        version: 1.8.3
+        version: 1.8.3(patch_hash=6bab8e76e5215f3e36caee9328d935a15ecda872a15d9c668573cdca2d2227cb)
       '@replit/codemirror-vim':
         specifier: ^6.4.0
         version: 6.4.0(@codemirror/commands@6.11.2)(@codemirror/language@6.13.1)(@codemirror/search@6.7.3)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)
@@ -60,6 +65,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0)
+      '@lezer/common':
+        specifier: ^1.5.7
+        version: 1.5.7
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
@@ -1766,7 +1774,7 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.3
       '@lezer/common': 1.5.7
-      '@lezer/markdown': 1.8.3
+      '@lezer/markdown': 1.8.3(patch_hash=6bab8e76e5215f3e36caee9328d935a15ecda872a15d9c668573cdca2d2227cb)
 
   '@codemirror/lang-php@6.0.2':
     dependencies:
@@ -2037,7 +2045,7 @@ snapshots:
     dependencies:
       '@lezer/common': 1.5.7
 
-  '@lezer/markdown@1.8.3':
+  '@lezer/markdown@1.8.3(patch_hash=6bab8e76e5215f3e36caee9328d935a15ecda872a15d9c668573cdca2d2227cb)':
     dependencies:
       '@lezer/common': 1.5.7
       '@lezer/highlight': 1.2.5

@@ -13,6 +13,11 @@ grammars) and the packages they bundle, in their `_site/` folder, with the
 licence text of every bundled package in `_site/LICENSES.txt` (written by
 `ui/scripts/build-site.mjs`). They are listed below as runtime (UI).
 
+One dependency is patched: @lezer/markdown 1.8.3 (MIT), by
+`ui/patches/@lezer__markdown@1.8.3.patch`, so that an edit reuses the tree up
+to the last heading before it (ADR 0020). The patch is under the MIT licence of
+the package it changes.
+
 | Component | Version | Licence | Used for | Source |
 |---|---|---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | runtime | crates.io |
@@ -494,6 +499,7 @@ licence text of every bundled package in `_site/LICENSES.txt` (written by
 | @jridgewell/trace-mapping | 0.3.31 | MIT | build/tests (UI) | npm |
 | @keyv/bigmap | 1.3.1 | MIT | build/tests (UI) | npm |
 | @keyv/serialize | 1.1.1 | MIT | build/tests (UI) | npm |
+| @lezer/common | 1.5.7 | MIT | build/tests (UI) | npm |
 | @lezer/common | 1.5.7 | MIT | runtime (UI) | npm |
 | @lezer/cpp | 1.1.6 | MIT | runtime (UI) | npm |
 | @lezer/css | 1.3.9 | MIT | runtime (UI) | npm |
@@ -766,4 +772,4 @@ licence text of every bundled package in `_site/LICENSES.txt` (written by
 | xmlchars | 2.2.0 | MIT | build/tests (UI) | npm |
 | yocto-queue | 0.1.0 | MIT | build/tests (UI) | npm |
 
-750 components.
+751 components.

@@ -1,0 +1,70 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 5b8b87c9ee9f464f01857175bdbf296a63263459..05dbad2bd64758ef0d16ea61845847d4d68206a9 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -1870,6 +1870,21 @@ function injectMarks(elements, marks) {
+     }
+     return elts;
+ }
++// (Tessella patch) A line that starts, in its first column, with an ATX
++// heading marker ends any block before it, as a blank line does, and its
++// marker lies inside the unchanged fragment. Notes written without blank
++// lines (`text` then `## Heading`) can then reuse the tree before an edit
++// instead of reparsing from the start of the document on every keystroke.
++function startsATXHeading(pos, to, input) {
++    let text = input.read(pos, Math.min(to, pos + 8));
++    let n = 0;
++    while (n < text.length && n < 7 && text.charCodeAt(n) == 35 /* '#' */)
++        n++;
++    if (n < 1 || n > 6 || n >= text.length)
++        return false;
++    let next = text.charCodeAt(n);
++    return next == 32 || next == 9 || next == 10 || next == 13;
++}
+ function findBlankLine(from, to, input) {
+     for (let pos = to, inBlank = false; pos > from;) {
+         let start = Math.max(from, pos - 256);
+@@ -1877,7 +1892,7 @@ function findBlankLine(from, to, input) {
+         for (let i = chunk.length - 1; i >= 0; i--) {
+             let ch = chunk.charCodeAt(i);
+             if (ch == 10) {
+-                if (inBlank)
++                if (inBlank || startsATXHeading(start + i + 1, to, input))
+                     return start + i;
+                 inBlank = true;
+             }
+diff --git a/dist/index.js b/dist/index.js
+index 43211968c960a31ca710f2afbe7772343d855572..15900e91cc1e6a4201766e9bde18a7921d4c6d4d 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1868,6 +1868,21 @@ function injectMarks(elements, marks) {
+     }
+     return elts;
+ }
++// (Tessella patch) A line that starts, in its first column, with an ATX
++// heading marker ends any block before it, as a blank line does, and its
++// marker lies inside the unchanged fragment. Notes written without blank
++// lines (`text` then `## Heading`) can then reuse the tree before an edit
++// instead of reparsing from the start of the document on every keystroke.
++function startsATXHeading(pos, to, input) {
++    let text = input.read(pos, Math.min(to, pos + 8));
++    let n = 0;
++    while (n < text.length && n < 7 && text.charCodeAt(n) == 35 /* '#' */)
++        n++;
++    if (n < 1 || n > 6 || n >= text.length)
++        return false;
++    let next = text.charCodeAt(n);
++    return next == 32 || next == 9 || next == 10 || next == 13;
++}
+ function findBlankLine(from, to, input) {
+     for (let pos = to, inBlank = false; pos > from;) {
+         let start = Math.max(from, pos - 256);
+@@ -1875,7 +1890,7 @@ function findBlankLine(from, to, input) {
+         for (let i = chunk.length - 1; i >= 0; i--) {
+             let ch = chunk.charCodeAt(i);
+             if (ch == 10) {
+-                if (inBlank)
++                if (inBlank || startsATXHeading(start + i + 1, to, input))
+                     return start + i;
+                 inBlank = true;
+             }

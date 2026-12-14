@@ -155,6 +155,11 @@ def render(deps):
         "licence text of every bundled package in `_site/LICENSES.txt` (written by",
         "`ui/scripts/build-site.mjs`). They are listed below as runtime (UI).",
         "",
+        "One dependency is patched: @lezer/markdown 1.8.3 (MIT), by",
+        "`ui/patches/@lezer__markdown@1.8.3.patch`, so that an edit reuses the tree up",
+        "to the last heading before it (ADR 0020). The patch is under the MIT licence of",
+        "the package it changes.",
+        "",
         "| Component | Version | Licence | Used for | Source |",
         "|---|---|---|---|---|",
     ]
