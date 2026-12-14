@@ -6,6 +6,7 @@ import { type EditorState, Facet, StateField, type Text } from "@codemirror/stat
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { t } from "../i18n";
 import { toggleTaskLine } from "../ui/tql";
+import { mapBlocks, structureKept } from "./blockmap";
 
 export interface BlockHost {
   /** HTML of a piece of Markdown, rendered for the note being edited. */
@@ -216,7 +217,11 @@ export const blockPreview = StateField.define<BlockState>({
   },
   update(value, tr) {
     if (!tr.docChanged && !tr.selection) return value;
-    const blocks = tr.docChanged ? findPreviewBlocks(tr.state.doc) : value.blocks;
+    const blocks = !tr.docChanged
+      ? value.blocks
+      : structureKept(tr)
+        ? mapBlocks(value.blocks, tr, (b, from, to) => ({ ...b, from, to, src: tr.state.doc.sliceString(from, to) }))
+        : findPreviewBlocks(tr.state.doc);
     return { blocks, deco: decorate(tr.state, blocks) };
   },
   provide: (f) => EditorView.decorations.from(f, (v) => v.deco),

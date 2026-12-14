@@ -8,6 +8,7 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemir
 import { t } from "../i18n";
 import { QUERY_LANGS, renderQueryBlock, type QueryHost } from "../ui/tql";
 import { isPluginLang } from "../plugins/blocks";
+import { mapBlocks, structureKept } from "./blockmap";
 
 export const queryHost = Facet.define<QueryHost, QueryHost | null>({ combine: (v) => v[0] ?? null });
 
@@ -21,7 +22,7 @@ export interface QueryBlock {
   src: string;
 }
 
-/** Finds the fenced query blocks of a document (lines are scanned once per change). */
+/** Finds the fenced query blocks of a document (the whole note is read; see blockmap.ts for edits). */
 export function findQueryBlocks(doc: Text): QueryBlock[] {
   const out: QueryBlock[] = [];
   let open: { fence: string; lang: string; from: number; body: string[]; quote: boolean } | null = null;
@@ -119,7 +120,19 @@ export const queryPreview = StateField.define<QueryState>({
     if (refresh) generation++;
     if (!tr.docChanged && !tr.selection && !refresh) return value;
     // A refresh also finds blocks of languages a plugin started drawing.
-    const blocks = tr.docChanged || refresh ? findQueryBlocks(tr.state.doc) : value.blocks;
+    const doc = tr.state.doc;
+    const blocks =
+      refresh || (tr.docChanged && !structureKept(tr))
+        ? findQueryBlocks(doc)
+        : tr.docChanged
+          ? mapBlocks(value.blocks, tr, (b, from, to) => {
+              const first = doc.lineAt(from).number;
+              const last = doc.lineAt(to).number;
+              const body: string[] = [];
+              for (let n = first + 1; n < last; n++) body.push(doc.line(n).text);
+              return { ...b, from, to, src: body.join("\n") };
+            })
+          : value.blocks;
     // Only the block holding the cursor shows its source.
     return { blocks, deco: decorate(tr.state, blocks) };
   },
