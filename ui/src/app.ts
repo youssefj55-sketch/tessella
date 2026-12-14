@@ -1,6 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
+import { countText } from "./ui/count";
 import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Bookmark, type Settings, type SwitchItem, type SyncStatus, type UriOutcome, type VaultSettings } from "./api";
 import * as commands from "./commands";
 import { rank } from "./fuzzy";
@@ -498,7 +499,20 @@ export class App implements NoteHost, PanelHost {
 
   changed(view: NoteView): void {
     if (this.side?.view instanceof MirrorView && this.side.view.path === view.path) this.side.view.update(view.text());
-    if (view === this.current()) this.updateStatus(t("status.editing"));
+    if (view !== this.current()) return;
+    // While typing, only the save state changes at once; the counts, which read
+    // the whole note, wait for a pause so that a keystroke stays cheap.
+    if (this.lastSaveState !== t("status.editing")) {
+      this.lastSaveState = t("status.editing");
+      const el = this.status.querySelector(".save-state");
+      if (el) el.textContent = this.lastSaveState;
+      else this.updateStatus(this.lastSaveState);
+    }
+    if (this.countTimer) clearTimeout(this.countTimer);
+    this.countTimer = setTimeout(() => {
+      this.countTimer = null;
+      this.updateStatus(this.lastSaveState);
+    }, 300);
   }
 
   saved(view: NoteView, out: SaveOutcome): void {
@@ -987,14 +1001,15 @@ export class App implements NoteHost, PanelHost {
     this.platform.setTitle(v ? `${viewTitle(v)} — ${vault} — Tessella` : vault ? `${vault} — Tessella` : "Tessella");
   }
 
+  private countTimer: ReturnType<typeof setTimeout> | null = null;
+
   private updateStatus(state: string): void {
     this.lastSaveState = state;
     const v = this.current();
     clear(this.status);
     if (v) {
-      const text = v.text();
-      const words = (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
-      this.status.append(h("span", {}, t("status.words", { n: words })), h("span", {}, t("status.chars", { n: [...text].length })));
+      const { words, chars } = countText(v.text());
+      this.status.append(h("span", {}, t("status.words", { n: words })), h("span", {}, t("status.chars", { n: chars })));
     }
     if (state) this.status.append(h("span", { class: "save-state" }, state));
     for (const item of this.plugins?.statusItems() ?? []) this.status.append(h("span", { class: "plugin-status", title: item.plugin }, item.text));
@@ -2239,3 +2254,4 @@ export class App implements NoteHost, PanelHost {
     this.activate(this.tabs[(i + step + this.tabs.length) % this.tabs.length]!);
   }
 }
+

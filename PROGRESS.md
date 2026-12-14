@@ -677,3 +677,40 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
 - Le test de synchronisation sur le réseau local a échoué une fois sous charge (tous les
   tests Rust en parallèle) puis est passé 4 fois de suite ; cause pas encore trouvée.
 - M11 : BENCHMARK_REPORT.md, README complet, audit de FEATURES.md.
+- Le test e2e Git (synchronisation avec un autre clone) a échoué une fois dans la suite
+  complète, puis est passé seul deux fois et dans la suite complète suivante ; cause pas
+  encore trouvée.
+
+## M11 — Rapport final : en cours, EN PAUSE (14 déc. 2026, 21 h 45, à la demande de l'utilisateur)
+
+### Fait
+
+- `scripts/bench/app.mjs` : mesures de l'application entière selon BENCHMARK_PROTOCOL.md
+  (démarrage à froid et à chaud jusqu'à la première note éditable, PSS de tous les
+  processus au repos et en charge, latence de frappe touche → deuxième image, dans une
+  note de 5 000 lignes). `TESSELLA_BENCH=1` fait écrire à l'application l'instant
+  « note éditable » ; sans cette variable, rien n'est écrit. `BENCH_DIAG=1` affiche le
+  détail du temps passé par touche.
+- Premier essai sur le vault de 1 000 notes (2 lancements, pas un résultat publiable) :
+  `bench-results/app-1000.json`.
+- Barre d'état : le décompte des mots et caractères relisait toute la note à chaque touche ;
+  il attend maintenant une pause de 300 ms.
+
+### Problème trouvé, à corriger en premier à la reprise
+
+Latence de frappe : environ 45 ms (médiane) dans une note de 5 000 lignes, contre 16 ms
+visés ; environ 10 ms jusqu'à la première image dans une note courte. Le détail
+(`BENCH_DIAG=1`) montre 23 ms de calcul de l'état de l'éditeur par modification : des
+champs d'état relisent toute la note à chaque touche (`findQueryBlocks`,
+`findPreviewBlocks`, `commentRanges`, peut-être d'autres). Il faut les rendre
+incrémentaux (ne relire que les lignes touchées, ou seulement la partie visible), puis
+remesurer.
+
+### Point de reprise (dans l'ordre)
+
+1. Corriger la latence de frappe ci-dessus, remesurer avec
+   `xvfb-run -a node scripts/bench/app.mjs --vault /tmp/vault-10000`.
+2. Mesures complètes sur 1 000, 10 000 et 100 000 notes (10 essais, 60 s au repos).
+3. Mesurer Obsidian en boîte noire (demander d'abord l'accord de l'utilisateur, car il
+   faut le télécharger et accepter ses conditions).
+4. BENCHMARK_REPORT.md, README complet, audit de FEATURES.md et PAIN_POINTS.md.

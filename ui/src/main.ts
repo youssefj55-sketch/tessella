@@ -65,6 +65,24 @@ async function boot(): Promise<void> {
   const settings = await api.settingsGet();
   const app = new App(root, settings, platform);
   await app.start();
+  void markEditable();
+}
+
+/**
+ * For the benchmarks (TESSELLA_BENCH=1 only, otherwise the call does
+ * nothing): reports the moment the first note is on screen and editable,
+ * i.e. two frames after its editor exists.
+ */
+async function markEditable(): Promise<void> {
+  const frame = () => new Promise<number>((r) => requestAnimationFrame(r));
+  const end = performance.now() + 60_000;
+  while (!document.querySelector(".note-view:not([hidden]) .cm-content[contenteditable=true]")) {
+    if (performance.now() > end) return;
+    await frame();
+  }
+  await frame();
+  await frame();
+  await api.benchMark("editable").catch(() => undefined);
 }
 
 boot().catch((e: unknown) => {

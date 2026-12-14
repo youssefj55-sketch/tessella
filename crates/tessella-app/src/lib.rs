@@ -244,6 +244,22 @@ fn take_pending_open(state: State<AppState>) -> Res<Option<(String, Option<Strin
     }))
 }
 
+/// For the benchmarks: with `TESSELLA_BENCH=1`, prints
+/// `tessella-bench <label> <unix ms>` on standard output (nothing otherwise).
+/// Only a fixed set of labels is accepted.
+#[tauri::command]
+fn bench_mark(label: String) {
+    if std::env::var_os("TESSELLA_BENCH").as_deref() != Some(std::ffi::OsStr::new("1")) {
+        return;
+    }
+    if matches!(label.as_str(), "editable") {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "tessella-bench {label} {}", now_ms());
+        let _ = out.flush();
+    }
+}
+
 /// The desktop's accent colour, for when the user has not chosen one.
 #[tauri::command]
 async fn system_accent() -> Option<String> {
@@ -1450,6 +1466,7 @@ pub fn run() {
             take_pending_open,
             take_pending_uri,
             system_accent,
+            bench_mark,
             audio_arm,
             settings_get,
             settings_set,

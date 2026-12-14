@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fuzzy, rank } from "../src/fuzzy";
+import { countText } from "../src/ui/count";
 import { keys, setLanguage, t } from "../src/i18n";
 import { accentPair, apply, contrast, DEFAULT_ACCENT, onAccent, resolveMode, setSystemAccent } from "../src/theme";
 import { keyLabel, keyName, register, run, all, clearAll, handleKey } from "../src/commands";
@@ -39,6 +40,13 @@ describe("i18n", () => {
     setLanguage("auto", "de-DE");
     expect(t("common.cancel")).toBe("Cancel");
     expect(t("no.such.key")).toBe("no.such.key");
+  });
+});
+
+describe("status counts", () => {
+  it("counts words and code points, not UTF-16 units", () => {
+    expect(countText("Un été 🙂 à Fès, l’an 2026.")).toEqual({ words: 6, chars: 26 });
+    expect(countText("")).toEqual({ words: 0, chars: 0 });
   });
 });
 

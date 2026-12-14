@@ -1,0 +1,348 @@
+// Whole-application measurements of Tessella, as BENCHMARK_PROTOCOL.md §3
+// describes them: start-up to the first editable note (cold and warm), memory
+// at rest and under load (PSS of every process of the app, WebKit included),
+// and typing latency (key event to the second painted frame).
+//
+//   xvfb-run -a node scripts/bench/app.mjs --vault /tmp/vault-10000 [--runs 10] [--idle 60]
+//
+// Needs the release build (target/release/tessella), tauri-driver and
+// WebKitWebDriver for the typing and load parts. Cold starts empty the page
+// cache, which needs root (directly or through sudo without a password);
+// without it they are skipped and the result says so. Results go to
+// bench-results/app-<notes>.json, raw numbers included.
+
+import { execFileSync, spawn } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpus, release, tmpdir, totalmem } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const vaultSrc = resolve(arg("vault", "/tmp/vault-10000"));
+const runs = Number(arg("runs", "10"));
+const idleSeconds = Number(arg("idle", "60"));
+const app = resolve(arg("app", join(repo, "target/release/tessella")));
+const keystrokes = Number(arg("keys", "1000"));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+if (!existsSync(join(vaultSrc, "manifest.json"))) throw new Error(`${vaultSrc} is not a vault made by tessella-bench gen`);
+const manifest = JSON.parse(readFileSync(join(vaultSrc, "manifest.json"), "utf8"));
+
+// The benchmark types into a note, so it works on a copy of the vault.
+const base = mkdtempSync(join(tmpdir(), "tessella-bench-app-"));
+const vault = join(base, basename(vaultSrc));
+cpSync(vaultSrc, vault, { recursive: true });
+const notes = [];
+(function walk(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith(".")) continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (e.name.endsWith(".md")) notes.push(p);
+  }
+})(vault);
+notes.sort();
+const first = notes[0];
+// A long note for the typing test: 5 000 lines.
+const long = join(vault, "Bench long note.md");
+writeFileSync(long, Array.from({ length: 5000 }, (_, i) => (i % 25 === 0 ? `## Section ${i / 25}` : `Line ${i}: the quick brown fox jumps over the lazy dog, [[${basename(notes[i % notes.length], ".md")}]].`)).join("\n") + "\n");
+
+const env = {
+  ...process.env,
+  XDG_CONFIG_HOME: join(base, "config"),
+  XDG_CACHE_HOME: join(base, "cache"),
+  XDG_DATA_HOME: join(base, "data"),
+  LANG: "C.UTF-8",
+  TESSELLA_BENCH: "1",
+};
+
+// ---------- statistics ----------
+function stats(xs) {
+  const s = [...xs].sort((a, b) => a - b);
+  if (!s.length) return null;
+  const q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+  const mean = s.reduce((a, b) => a + b, 0) / s.length;
+  const sd = Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / s.length);
+  const median = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+  const r = (x) => Math.round(x * 100) / 100;
+  return { n: s.length, median: r(median), min: r(s[0]), max: r(s[s.length - 1]), mean: r(mean), sd: r(sd), p95: r(q(0.95)), p99: r(q(0.99)) };
+}
+
+// ---------- memory ----------
+function children() {
+  const map = new Map();
+  for (const d of readdirSync("/proc")) {
+    if (!/^\d+$/.test(d)) continue;
+    try {
+      const stat = readFileSync(`/proc/${d}/stat`, "utf8");
+      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+      if (!map.has(ppid)) map.set(ppid, []);
+      map.get(ppid).push(Number(d));
+    } catch {
+      /* gone */
+    }
+  }
+  return map;
+}
+function tree(pid) {
+  const map = children();
+  const out = [];
+  const todo = [pid];
+  while (todo.length) {
+    const p = todo.pop();
+    out.push(p);
+    todo.push(...(map.get(p) ?? []));
+  }
+  return out;
+}
+/** Sum of the proportional set size of `pid` and all its descendants, in MiB. */
+function pss(pid) {
+  let kb = 0;
+  const procs = [];
+  for (const p of tree(pid)) {
+    try {
+      const m = /^Pss:\s+(\d+) kB/m.exec(readFileSync(`/proc/${p}/smaps_rollup`, "utf8"));
+      if (!m) continue;
+      kb += Number(m[1]);
+      procs.push({ pid: p, name: readFileSync(`/proc/${p}/comm`, "utf8").trim(), pssMiB: Math.round(Number(m[1]) / 10.24) / 100 });
+    } catch {
+      /* gone, or a kernel thread */
+    }
+  }
+  return { mib: Math.round(kb / 10.24) / 100, procs };
+}
+
+// ---------- start-up ----------
+let root = process.getuid?.() === 0;
+if (!root) {
+  try {
+    execFileSync("sudo", ["-n", "true"], { stdio: "ignore" });
+    root = "sudo";
+  } catch {
+    root = false;
+  }
+}
+function dropCaches() {
+  const cmd = "sync; echo 3 > /proc/sys/vm/drop_caches";
+  if (root === true) execFileSync("sh", ["-c", cmd]);
+  else execFileSync("sudo", ["-n", "sh", "-c", cmd]);
+}
+
+/** Launches the app on `file`; resolves when it reports an editable note. */
+function launch(file, keepFor = 0) {
+  return new Promise((resolveRun, reject) => {
+    const t0 = Date.now();
+    const child = spawn(app, [file], { env, stdio: ["ignore", "pipe", "ignore"] });
+    let out = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("no editable note after 120 s"));
+    }, 120_000);
+    child.stdout.on("data", async (b) => {
+      out += b;
+      const m = /tessella-bench editable (\d+)/.exec(out);
+      if (!m || timer._done) return;
+      timer._done = true;
+      clearTimeout(timer);
+      const ms = Number(m[1]) - t0;
+      let memory = null;
+      if (keepFor) {
+        await sleep(keepFor * 1000);
+        memory = pss(child.pid);
+      }
+      child.kill("SIGTERM");
+      await new Promise((r) => (child.exitCode !== null ? r() : child.once("exit", r)));
+      resolveRun({ ms, memory });
+    });
+    child.once("error", reject);
+  });
+}
+
+const result = {
+  date: new Date().toISOString(),
+  commit: execFileSync("git", ["-C", repo, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim(),
+  machine: { cpu: cpus()[0]?.model, cores: cpus().length, ramGiB: Math.round(totalmem() / 2 ** 30), kernel: release(), display: process.env.DISPLAY ? (process.env.WAYLAND_DISPLAY ? "wayland" : "x11") : "none" },
+  vault: { notes: manifest.notes ?? notes.length, links: manifest.links, bytes: manifest.bytes },
+  runs,
+};
+
+console.log(`vault: ${notes.length} notes; ${runs} runs`);
+// First launch: builds the index cache, as a user's first opening does.
+const firstOpen = await launch(first);
+result.firstOpenMs = firstOpen.ms;
+console.log(`first opening (index built): ${firstOpen.ms} ms`);
+
+const warm = [];
+for (let i = 0; i < runs; i++) warm.push((await launch(first)).ms);
+result.startWarmMs = { ...stats(warm), raw: warm };
+console.log("warm start:", result.startWarmMs);
+
+if (root) {
+  const cold = [];
+  const idle = [];
+  for (let i = 0; i < runs; i++) {
+    dropCaches();
+    const r = await launch(first, idleSeconds);
+    cold.push(r.ms);
+    idle.push(r.memory.mib);
+    if (i === 0) result.idleProcesses = r.memory.procs;
+  }
+  result.startColdMs = { ...stats(cold), raw: cold };
+  result.idlePssMiB = { ...stats(idle), raw: idle, afterSeconds: idleSeconds };
+  console.log("cold start:", result.startColdMs);
+  console.log(`memory at rest after ${idleSeconds} s:`, result.idlePssMiB);
+} else {
+  result.startColdMs = { skipped: "emptying the page cache needs root" };
+  const idle = [];
+  for (let i = 0; i < runs; i++) idle.push((await launch(first, idleSeconds)).memory.mib);
+  result.idlePssMiB = { ...stats(idle), raw: idle, afterSeconds: idleSeconds };
+}
+
+// ---------- typing latency and memory under load (WebDriver) ----------
+const driver = spawn("tauri-driver", ["--native-driver", "/usr/bin/WebKitWebDriver"], { env, stdio: ["ignore", "ignore", "ignore"] });
+const W = "http://127.0.0.1:4444";
+async function wd(method, path, body) {
+  const r = await fetch(`${W}${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`${method} ${path}: ${JSON.stringify(j.value)}`);
+  return j.value;
+}
+async function until(what, fn, ms = 30000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      const v = await fn();
+      if (v) return v;
+    } catch {
+      /* not yet */
+    }
+    await sleep(100);
+  }
+  throw new Error(`timed out: ${what}`);
+}
+let sid;
+const s = (p) => `/session/${sid}${p}`;
+const exec = (script, ...args) => wd("POST", s("/execute/sync"), { script, args });
+const CTRL = "";
+const ENTER = "";
+async function actions(list) {
+  await wd("POST", s("/actions"), { actions: [{ type: "key", id: "kb", actions: list }] });
+  await wd("DELETE", s("/actions"));
+}
+const text = (str) => [...str].flatMap((ch) => [{ type: "keyDown", value: ch }, { type: "keyUp", value: ch }]);
+const ctrl = (k) => [{ type: "keyDown", value: CTRL }, { type: "keyDown", value: k }, { type: "keyUp", value: k }, { type: "keyUp", value: CTRL }];
+
+try {
+  await until("tauri-driver", async () => (await fetch(`${W}/status`)).ok, 15000);
+  sid = (await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: app, args: [process.env.BENCH_NOTE === "short" ? first : long] } } } })).sessionId;
+  await wd("POST", s("/window/rect"), { width: 1280, height: 800 }).catch(() => undefined);
+  await until("long note", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content') !== null && (arguments[0] || document.querySelector('.title-input')?.value === 'Bench long note')", process.env.BENCH_NOTE === "short"));
+  // Cursor in the middle of the note.
+  await exec("const c = document.querySelector('.note-view:not([hidden]) .cm-content'); c.focus(); return true;");
+  await actions(ctrl("\uE011"));
+  for (let i = 0; i < 2500; i += 100) await actions(Array.from({ length: 100 }, () => [{ type: "keyDown", value: "" }, { type: "keyUp", value: "" }]).flat());
+  await actions([{ type: "keyDown", value: "" }, { type: "keyUp", value: "" }]);
+  // Key event to the second frame after it: the frame that shows the character.
+  await exec(`
+    window.__lat = [];
+    window.__parts = [];
+    document.addEventListener("keydown", (e) => {
+      const t = e.timeStamp;
+      const seen = performance.now();
+      requestAnimationFrame((f1) => {
+        const r1 = performance.now();
+        requestAnimationFrame(() => {
+          const r2 = performance.now();
+          window.__lat.push(r2 - t);
+          window.__parts.push([seen - t, r1 - t, r2 - t]);
+        });
+      });
+    }, true);
+    return true;`);
+  if (process.env.BENCH_DIAG) {
+    if (process.env.BENCH_MODE === "blank") await exec("document.activeElement.blur(); const d = document.createElement('div'); d.tabIndex = 0; document.body.append(d); d.focus(); return true;");
+    else if (process.env.BENCH_MODE) await exec("[...document.querySelectorAll('.note-view:not([hidden]) button, .view-header button')].find((b) => b.textContent === arguments[0])?.click(); return true;", process.env.BENCH_MODE);
+    await sleep(500);
+    await exec(`
+      const v = document.querySelector('.note-view:not([hidden]) .cm-content')?.cmTile?.root?.view;
+      window.__upd = [];
+      window.__st = []; window.__pl = {};
+      if (v) {
+        const u = v.update.bind(v);
+        v.update = (trs) => { const t = performance.now(); for (const tr of trs) tr.state; const t1 = performance.now(); u(trs); window.__st.push(t1 - t); window.__upd.push(performance.now() - t); window.__kinds = window.__kinds || []; window.__kinds.push([trs.some((x) => x.docChanged) ? "doc" : trs.some((x) => x.selection) ? "sel" : "other", Math.round(t1 - t), Math.round(performance.now() - t1)]); };
+        for (const pi of v.plugins ?? []) {
+          const val = pi.value; if (!val || typeof val.update !== "function") continue;
+          const name = (val.constructor?.name || "anon") + ":" + (pi.spec?.id ?? "");
+          const f = val.update.bind(val);
+          val.update = (up) => { const t = performance.now(); f(up); (window.__pl[name] ??= []).push(performance.now() - t); };
+        }
+      }
+      window.__hasView = !!v;
+      return true;`);
+  }
+  const sample = "the quick brown fox jumps over the lazy dog ";
+  // About ten characters a second, like a fast typist: each key is measured alone.
+  for (let i = 0; i < keystrokes; i += 50) {
+    const chunk = [...sample.repeat(3)].slice(0, Math.min(50, keystrokes - i));
+    await actions(chunk.flatMap((ch) => [{ type: "keyDown", value: ch }, { type: "keyUp", value: ch }, { type: "pause", duration: 100 }]));
+  }
+  await sleep(500);
+  const lat = await exec("return window.__lat");
+  result.typingMs = { ...stats(lat), keystrokes: lat.length, method: "keydown event timeStamp to the second requestAnimationFrame, in the page; keys sent by WebDriver at 10 per second into a 5 000-line note" };
+  result.typingRaw = lat.map((x) => Math.round(x * 100) / 100);
+  console.log("typing:", result.typingMs);
+  if (process.env.BENCH_DIAG) {
+    const parts = await exec("return window.__parts");
+    console.log("view", await exec("return window.__hasView"), "update", stats(await exec("return window.__upd")), "state", stats(await exec("return window.__st")));
+    const kinds = await exec("return window.__kinds");
+    for (const k of ["doc", "sel", "other"]) { const xs = kinds.filter((x) => x[0] === k); console.log("KIND", k, xs.length, "state", JSON.stringify(stats(xs.map((x) => x[1]))), "rest", JSON.stringify(stats(xs.map((x) => x[2])))); }
+    const pl = await exec("return window.__pl");
+    for (const [k, xs] of Object.entries(pl)) { const st = stats(xs); if (st.median > 0.3) console.log("plugin", k, st.median, st.p95); }
+    console.log("queue", stats(parts.map((p) => p[0])), "frame1", stats(parts.map((p) => p[1])), "frame2", stats(parts.map((p) => p[2])));
+    driver.kill();
+    process.exit(0);
+  }
+
+  // Load: 20 notes in tabs, a search, the global graph.
+  for (const p of notes.slice(1, 21)) {
+    const name = basename(p, ".md");
+    await actions(ctrl("o"));
+    await actions(text(name));
+    await until(`switcher ${name}`, () => exec("return document.querySelector('[role=option]')?.textContent.includes(arguments[0])", name));
+    await actions([{ type: "keyDown", value: CTRL }, { type: "keyDown", value: ENTER }, { type: "keyUp", value: ENTER }, { type: "keyUp", value: CTRL }]);
+    await sleep(150);
+  }
+  const tabs = await exec("return document.querySelectorAll('.tabbar [role=tab]').length");
+  const palette = async (name) => {
+    await actions(ctrl("p"));
+    await actions(text(name));
+    await until(`palette ${name}`, () => exec("return document.querySelector('[role=option]')?.textContent.includes(arguments[0])", name));
+    await actions([{ type: "keyDown", value: ENTER }, { type: "keyUp", value: ENTER }]);
+  };
+  await palette("Search the vault");
+  await sleep(300);
+  await actions(text("fox"));
+  await sleep(1500);
+  await palette("Open the graph");
+  await until("graph", () => exec("return document.querySelector('canvas') !== null"));
+  await sleep(10_000);
+  const pid = Number(execFileSync("pgrep", ["-n", "-f", `^${app}`], { encoding: "utf8" }).trim());
+  const load = pss(pid);
+  result.loadPssMiB = { mib: load.mib, tabs, actions: "20 notes opened in tabs, a search, the global graph; measured 10 s later", processes: load.procs };
+  console.log("memory under load:", load.mib, "MiB");
+} finally {
+  if (sid) await wd("DELETE", `/session/${sid}`).catch(() => undefined);
+  driver.kill();
+  const out = join(repo, `bench-results/app-${result.vault.notes}.json`);
+  writeFileSync(out, JSON.stringify(result, null, 2) + "\n");
+  console.log(`written: ${out}`);
+  try {
+    rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    /* a WebKit helper may still be writing its cache: leave the temporary folder */
+  }
+}

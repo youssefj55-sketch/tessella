@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-14T21:31:12.070Z",
+  "commit": "1649c5a",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "ramGiB": 16,
+    "kernel": "6.18.44-fc-v1607",
+    "display": "x11"
+  },
+  "vault": {
+    "notes": 1000,
+    "links": 5905,
+    "bytes": 3718430
+  },
+  "runs": 1,
+  "firstOpenMs": 1956,
+  "startWarmMs": {
+    "n": 1,
+    "median": 1128,
+    "min": 1128,
+    "max": 1128,
+    "mean": 1128,
+    "sd": 0,
+    "p95": 1128,
+    "p99": 1128,
+    "raw": [
+      1128
+    ]
+  },
+  "idleProcesses": [
+    {
+      "pid": 16207,
+      "name": "tessella",
+      "pssMiB": 103.43
+    },
+    {
+      "pid": 16249,
+      "name": "WebKitWebProces",
+      "pssMiB": 292.09
+    },
+    {
+      "pid": 16221,
+      "name": "WebKitNetworkPr",
+      "pssMiB": 20.6
+    }
+  ],
+  "startColdMs": {
+    "n": 1,
+    "median": 1252,
+    "min": 1252,
+    "max": 1252,
+    "mean": 1252,
+    "sd": 0,
+    "p95": 1252,
+    "p99": 1252,
+    "raw": [
+      1252
+    ]
+  },
+  "idlePssMiB": {
+    "n": 1,
+    "median": 416.12,
+    "min": 416.12,
+    "max": 416.12,
+    "mean": 416.12,
+    "sd": 0,
+    "p95": 416.12,
+    "p99": 416.12,
+    "raw": [
+      416.12
+    ],
+    "afterSeconds": 1
+  }
+}

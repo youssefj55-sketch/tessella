@@ -356,6 +356,7 @@ export const api = {
   audioArm: (on: boolean) => c<null>("audio_arm", { on }).then(() => undefined),
   takePendingUri: () => c<UriOutcome | null>("take_pending_uri"),
   systemAccent: () => c<string | null>("system_accent"),
+  benchMark: (label: string) => c<null>("bench_mark", { label }),
   takePendingOpen: () => c<[string, string | null] | null>("take_pending_open"),
   settingsGet: () => c<Settings>("settings_get"),
   settingsSet: (settings: Settings) => c<Settings>("settings_set", { settings }),
