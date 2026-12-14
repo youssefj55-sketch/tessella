@@ -127,9 +127,9 @@ thème sombre en français.
 
 ### Limites connues (traitées aux jalons indiqués)
 
-- Commentaires `%%…%%` sur plusieurs lignes masqués dans l'aperçu en direct : M10.
-- Couleur d'accent du système lue depuis GNOME : M10.
-- Canvas : M10.
+- ~~Commentaires `%%…%%` sur plusieurs lignes masqués dans l'aperçu en direct~~ : fait en M10.
+- ~~Couleur d'accent du système lue depuis GNOME~~ : fait en M10.
+- ~~Canvas~~ : fait en M10.
 - Mesures de l'application entière (démarrage à froid, RAM au repos, latence de frappe)
   et comparaison avec Obsidian : M11, dans BENCHMARK_REPORT.md.
 
@@ -310,7 +310,7 @@ faits en M1/M2. Ajouts de M4 :
 
 ### Reste après M5
 
-Zoom, taille et déplacement des diagrammes Mermaid (F45, « meilleur ») : M10.
+~~Zoom et déplacement des diagrammes Mermaid (F45, « meilleur »)~~ : fait en M10.
 
 ## M6 — Graphe global et local : terminé (ADR 0015, docs/GRAPH.md)
 
@@ -615,3 +615,65 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
 - Une extension ne peut pas ajouter de panneau ni de vue.
 - Une extension qui consomme beaucoup de mémoire tout en répondant aux « pings » n'est
   pas arrêtée.
+
+## M10 — Parité des fonctions courantes : terminé (ADR 0019, docs/URI.md)
+
+### Fait
+
+- Éditeur : mode Vim (F48, `@replit/codemirror-vim`), commandes slash `/` (F49), aperçu
+  au survol des liens (F19), notes de bas de page avec leur vue (F47, F52), commentaires
+  `%%…%%` masqués en aperçu en direct sauf sur la ligne du curseur.
+- Notes : signets de notes, titres, recherches et dossiers (F66), note aléatoire (F68),
+  note unique horodatée (F69), extraire une sélection vers une note, fusionner deux notes.
+- Rechercher et remplacer dans tout le vault (F81) : aperçu par fichier avant d'écrire,
+  casse, expressions régulières, limite à un dossier, annulation par l'historique.
+- Canvas JSON Canvas 1.0 (F87) : cartes texte, notes et liens, flèches, déplacement et
+  zoom, clés inconnues gardées, liens mis à jour au renommage.
+- Diapositives depuis une note (F88) et export PDF par l'impression (F102).
+- Snippets CSS hors du vault, rechargés à chaud (F97).
+- Second volet à côté de la note et fenêtres multiples sur le même vault.
+- Raccourcis personnalisables (F65) : capture d'une touche, conflits signalés avec choix
+  de reprendre la touche, réinitialisation, export et import.
+- Dispositions enregistrées (F67) : onglets, volet latéral et barres latérales par vault.
+- Liens `tessella://` (F110) : application en un seul exemplaire, schéma déclaré dans le
+  `.desktop` et vérifié dans le conteneur d'installation ; seuls les vaults récents sont
+  joignables, et une note créée par un lien est montrée avant d'être écrite.
+- Diagrammes Mermaid zoomables et déplaçables à la souris et au clavier (F45).
+- Enregistreur audio (F89) : le micro n'est accordé que pendant 10 secondes après un clic
+  sur « Enregistrer », audio seul ; tout autre accès caméra, micro ou écran est refusé.
+- Couleur d'accent du système (GNOME 47 et plus, ou thème Yaru d'Ubuntu 24.04), relue
+  quand la fenêtre revient au premier plan ; le choix de l'utilisateur reste prioritaire.
+- Accessibilité (F114) : test axe-core (WCAG 2.1 A et AA) sur cinq états de l'application.
+  Corrigés en route : contrastes des tags, du code et des résultats de recherche, champs
+  de réglages sans étiquette, bouton imbriqué dans les onglets (fermeture au clavier par
+  Suppr), focus perdu dans l'éditeur de raccourcis, Échap qui ne fermait pas toujours les
+  diapositives.
+
+### Tests
+
+- Rust : 19 nouveaux tests (liens `tessella://`, snippets, plans de fusion et de
+  remplacement, canvas au renommage, micro accordé une seule fois, couleur d'accent).
+- UI : 15 nouveaux fichiers vitest (56 tests) ; 176 tests au total.
+- e2e application dans le vrai WebKit : 38 sur 39, 1 ignoré. Nouveaux : remplacement
+  avec aperçu, snippet, canvas, diapositives, second volet, seconde fenêtre, raccourci
+  changé puis réinitialisé, disposition restaurée, liens `tessella://` vers la fenêtre
+  ouverte, axe-core.
+- Ignoré : l'enregistreur audio. Le WebKitGTK 2.52 du conteneur de test ne déclare aucun
+  format d'enregistrement (`MediaRecorder.isTypeSupported` faux pour WebM, Ogg et MP4,
+  et un enregistrement sans format ne produit rien), alors que les greffons GStreamer sont
+  installés et que le micro de test fonctionne. Le test vérifie que l'application le dit
+  clairement ; l'enregistrement lui-même reste à vérifier sur un bureau Ubuntu réel.
+
+### Mesures
+
+| Mesure | Résultat |
+|---|---|
+| Violations axe-core graves ou critiques (5 états) | 0 (`bench-results/a11y.json`) |
+| Remplacement dans 2 notes, aperçu puis écriture (e2e) | 617 ms, clics compris |
+
+### Ce qui reste
+
+- Enregistreur audio : à essayer sur un bureau réel (voir ci-dessus).
+- Le test de synchronisation sur le réseau local a échoué une fois sous charge (tous les
+  tests Rust en parallèle) puis est passé 4 fois de suite ; cause pas encore trouvée.
+- M11 : BENCHMARK_REPORT.md, README complet, audit de FEATURES.md.

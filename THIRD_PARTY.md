@@ -349,6 +349,7 @@ licence text of every bundled package in `_site/LICENSES.txt` (written by
 | tauri-plugin-dialog | 2.9.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | tauri-plugin-fs | 2.8.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | tauri-plugin-opener | 2.7.3 | Apache-2.0 OR MIT | runtime | crates.io |
+| tauri-plugin-single-instance | 2.5.5 | Apache-2.0 OR MIT | runtime | crates.io |
 | tauri-runtime | 2.13.1 | Apache-2.0 OR MIT | runtime | crates.io |
 | tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT | runtime | crates.io |
 | tauri-utils | 2.11.1 | Apache-2.0 OR MIT | runtime | crates.io |
@@ -513,6 +514,8 @@ licence text of every bundled package in `_site/LICENSES.txt` (written by
 | @marijn/find-cluster-break | 1.0.4 | MIT | runtime (UI) | npm |
 | @mermaid-js/parser | 2.0.1 | MIT | runtime (UI) | npm |
 | @oxc-project/types | 0.161.0 | MIT | build/tests (UI) | npm |
+| @replit/codemirror-vim | 6.4.0 | MIT | runtime (UI) | npm |
+| @replit/codemirror-vim-core | 0.1.0 | MIT | runtime (UI) | npm |
 | @rolldown/pluginutils | 1.1.2 | MIT | build/tests (UI) | npm |
 | @tauri-apps/api | 2.13.0 | Apache-2.0 OR MIT | runtime (UI) | npm |
 | @tauri-apps/plugin-dialog | 2.9.0 | MIT OR Apache-2.0 | runtime (UI) | npm |
@@ -575,6 +578,7 @@ licence text of every bundled package in `_site/LICENSES.txt` (written by
 | ajv | 6.15.0 | MIT | build/tests (UI) | npm |
 | assertion-error | 2.0.1 | MIT | build/tests (UI) | npm |
 | ast-v8-to-istanbul | 1.1.1 | MIT | build/tests (UI) | npm |
+| axe-core | 4.14.1 | MPL-2.0 | build/tests (UI) | npm |
 | balanced-match | 4.0.4 | MIT | build/tests (UI) | npm |
 | bcp-47 | 3.0.1 | MIT | build/tests (UI) | npm |
 | bcp-47-match | 3.0.0 | MIT | build/tests (UI) | npm |
@@ -762,4 +766,4 @@ licence text of every bundled package in `_site/LICENSES.txt` (written by
 | xmlchars | 2.2.0 | MIT | build/tests (UI) | npm |
 | yocto-queue | 0.1.0 | MIT | build/tests (UI) | npm |
 
-746 components.
+750 components.

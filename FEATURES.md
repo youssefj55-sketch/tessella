@@ -68,7 +68,7 @@ pas ici : ce fichier décrit la cible.
 | F42 | Mode lecture | parité | Rendu HTML depuis le cœur Rust (pulldown-cmark), le même que l'export et la publication. |
 | F43 | Callouts `> [!note] Titre`, repliables `+/-` | parité | **Fait** : dessinés en mode lecture et en aperçu en direct (source affichée sous le curseur), repliables à la souris et au clavier, cases à cocher et liens actifs. |
 | F44 | Maths LaTeX `$…$` et `$$…$$` | parité | KaTeX (MIT). |
-| F45 | Diagrammes Mermaid | meilleur | Dessinés en mode lecture et en aperçu en direct (fait). Reste pour « meilleur » : taille, alignement, zoom et déplacement (demandes forum 51 et 19 réponses), prévu en M10. |
+| F45 | Diagrammes Mermaid | meilleur | Dessinés en mode lecture et en aperçu en direct, avec zoom (Ctrl+molette, boutons, clavier) et déplacement par glisser ou flèches, sans extension (demandes forum de 51 et 19 réponses). |
 | F46 | Coloration syntaxique du code | parité | |
 | F47 | Tableaux, listes de tâches, notes de bas de page, surlignage `==…==`, commentaires `%%…%%` | parité | |
 | F48 | Mode Vim | parité | `@replit/codemirror-vim` (MIT). |
@@ -124,7 +124,7 @@ pas ici : ce fichier décrit la cible.
 |---|---|---|---|
 | F95 | Thèmes clair/sombre | meilleur | Suit le thème et la couleur d'accent d'Ubuntu (portail `org.freedesktop.appearance`) en direct. |
 | F96 | Thèmes communautaires | parité (format propre) | Thèmes = un fichier CSS de variables documentées. Les thèmes Obsidian ne sont pas compatibles : leur CSS cible un DOM différent. |
-| F97 | Snippets CSS | parité | Dossier `.tessella/snippets`, rechargement à chaud. |
+| F97 | Snippets CSS | parité | Dossier `$XDG_CONFIG_HOME/tessella/snippets` (hors du vault, ADR 0013), activés un par un, rechargés à chaud ; règles qui chargent des ressources distantes retirées. |
 | F98 | Plugins communautaires | meilleur | **Fait** (ADR 0018, docs/PLUGINS.md). Plugins isolés (Web Worker sans DOM, aucune API Node), permissions explicites (lecture/écriture fichiers, réseau par domaine) affichées avant activation, API TypeScript typée, extension arrêtée si elle cesse de répondre. Les plugins Obsidian ne sont pas compatibles (API différente). |
 
 ## 10. Synchronisation, publication, export
@@ -140,11 +140,11 @@ pas ici : ce fichier décrit la cible.
 
 | # | Fonction | Cible | Comment faire mieux |
 |---|---|---|---|
-| F110 | URI `obsidian://` | parité (schéma propre) | `tessella://open?vault=…&file=…`, `tessella://new`, `tessella://search`. |
+| F110 | URI `obsidian://` | parité (schéma propre) | `tessella://open`, `tessella://new`, `tessella://search` (docs/URI.md) ; seulement vers un vault récent, et `new` montre la note avant de la créer. |
 | F111 | Ouvrir un `.md` depuis le gestionnaire de fichiers | meilleur | Type MIME `text/markdown` déclaré dans le `.desktop`. |
 | F112 | Wayland / X11 / HiDPI | meilleur | WebKitGTK natif, pas d'Electron. |
 | F113 | Notifications natives | meilleur | libnotify via Tauri. |
-| F114 | Lecteur d'écran et clavier | meilleur | Rôles ARIA sur tous les composants, tous les panneaux accessibles au clavier, test d'accessibilité automatisé (axe-core). |
+| F114 | Lecteur d'écran et clavier | meilleur | Rôles ARIA sur tous les composants, tous les panneaux accessibles au clavier, test automatisé axe-core (WCAG 2.1 A et AA) dans le vrai WebKit, à zéro violation grave. |
 | F115 | Traduction | parité | Français et anglais complets ; fichiers de traduction JSON. |
 | F116 | Télémétrie | meilleur | Aucune. Aucune requête réseau sauf sync/plugins explicitement autorisés. |
 
