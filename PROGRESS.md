@@ -681,7 +681,7 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
   complète, puis est passé seul deux fois et dans la suite complète suivante ; cause pas
   encore trouvée.
 
-## M11 — Rapport final : en cours, EN PAUSE (14 déc. 2026, 21 h 45, à la demande de l'utilisateur)
+## M11 — Rapport final : en cours, EN PAUSE (14 déc. 2026, 22 h 35, à la demande de l'utilisateur ; première pause à 21 h 45, reprise à 22 h 05)
 
 ### Fait
 
@@ -696,21 +696,37 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
 - Barre d'état : le décompte des mots et caractères relisait toute la note à chaque touche ;
   il attend maintenant une pause de 300 ms.
 
-### Problème trouvé, à corriger en premier à la reprise
+### Latence de frappe : cause trouvée et corrigée (reprise du 14 déc., 22 h 05)
 
-Latence de frappe : environ 45 ms (médiane) dans une note de 5 000 lignes, contre 16 ms
-visés ; environ 10 ms jusqu'à la première image dans une note courte. Le détail
-(`BENCH_DIAG=1`) montre 23 ms de calcul de l'état de l'éditeur par modification : des
-champs d'état relisent toute la note à chaque touche (`findQueryBlocks`,
-`findPreviewBlocks`, `commentRanges`, peut-être d'autres). Il faut les rendre
-incrémentaux (ne relire que les lignes touchées, ou seulement la partie visible), puis
-remesurer.
+- La cause n'était pas d'abord dans Tessella : en chronométrant chaque champ d'état dans
+  WebKit, 21 des 23 ms venaient de l'analyse Markdown. @lezer/markdown ne réutilise l'arbre
+  d'avant une modification que jusqu'à la dernière ligne vide ; une note sans lignes vides
+  (`texte` puis `## Titre`) était réanalysée depuis son début à chaque touche. Correctif
+  de la dépendance par pnpm (`ui/patches/@lezer__markdown@1.8.3.patch`, ADR 0020) : un titre
+  ATX en première colonne compte comme une ligne vide pour cette recherche. Vérifié par
+  `ui/tests/mdreuse.test.ts` (arbre incrémental = analyse complète ; 300 × 8 modifications
+  en CI, 6 000 × 8 à la main ; le test échoue si l'on réutilise sans limite).
+- Encadrés, diagrammes, blocs de requête (`ui/src/editor/blockmap.ts`) et commentaires `%%`
+  ne relisent plus la note quand la modification ne touche aucune ligne qui ouvre, ferme
+  ou prolonge un bloc (ou aucun `%`). Vérifié par `ui/tests/blockmap.test.ts` (fuzz contre
+  une relecture complète ; échoue si l'on saute la relecture à tort).
+- Mesure dans l'application (vault de 1 000 notes, note de 5 000 lignes, 300 touches,
+  `BENCH_DIAG=1`, un seul lancement, pas encore publiable) : calcul par touche 23 ms → 2 ms,
+  travail total par touche environ 4 ms ; touche → image qui dessine le caractère
+  13 ms (médiane), 21 ms (p95) ; touche → image suivante (borne haute) 28 ms (médiane),
+  40 ms (p95), contre 45 à 51 ms avant. Le reste est l'attente des images à 60 par seconde,
+  pas du calcul. Le rapport devra donner les deux mesures, pour Tessella comme pour Obsidian.
+- Tests au moment de la pause : vitest 180 réussis, tsc et eslint propres, e2e 38/39
+  (1 sauté : l'enregistreur audio, faute d'encodeur dans le conteneur), THIRD_PARTY à jour
+  (751 dépendances compatibles). Rust inchangé depuis la pause précédente.
 
 ### Point de reprise (dans l'ordre)
 
-1. Corriger la latence de frappe ci-dessus, remesurer avec
-   `xvfb-run -a node scripts/bench/app.mjs --vault /tmp/vault-10000`.
-2. Mesures complètes sur 1 000, 10 000 et 100 000 notes (10 essais, 60 s au repos).
-3. Mesurer Obsidian en boîte noire (demander d'abord l'accord de l'utilisateur, car il
+1. Mesures complètes sur 1 000, 10 000 et 100 000 notes (10 essais, 60 s au repos) :
+   `xvfb-run -a node scripts/bench/app.mjs --vault /tmp/vault-10000` (vaults à recréer
+   avec `tessella-bench` s'ils n'existent plus) ; donner les deux mesures de frappe.
+2. Mesurer Obsidian en boîte noire (demander d'abord l'accord de l'utilisateur, car il
    faut le télécharger et accepter ses conditions).
-4. BENCHMARK_REPORT.md, README complet, audit de FEATURES.md et PAIN_POINTS.md.
+3. BENCHMARK_REPORT.md, README complet, audit de FEATURES.md et PAIN_POINTS.md.
+4. Proposer le correctif de @lezer/markdown en amont seulement avec l'accord de
+   l'utilisateur (publication).

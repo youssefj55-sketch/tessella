@@ -282,6 +282,30 @@ try {
         }
       }
       window.__hasView = !!v;
+      // How fast this page runs plain JavaScript, to compare with Node on the same machine.
+      let t0 = performance.now(), acc = 0;
+      for (let i = 0; i < 5e6; i++) acc = (acc + i * 7) % 1000003;
+      window.__probe = { loopMs: performance.now() - t0, acc };
+      // Cost of computing the next state alone (no drawing), 20 times.
+      if (v) {
+        const xs = [];
+        for (let i = 0; i < 20; i++) { const s = v.state, p = s.selection.main.head; t0 = performance.now(); void s.update({ changes: { from: p, insert: "x" } }).state; xs.push(performance.now() - t0); }
+        window.__probe.stateOnly = xs;
+        // CodeMirror internals, read by name: how far the syntax tree reaches.
+        const ls = (v.state.values ?? []).find((x) => x && x.context && typeof x.context.treeLen === "number");
+        window.__probe.tree = ls ? [ls.context.treeLen, v.state.doc.length, v.viewport.from, v.viewport.to] : null;
+        // Time each state slot (fields and computed facets) on its own; the
+        // value held in a slot tells which extension it is.
+        const cfg = v.state.config, per = {};
+        (cfg.dynamicSlots ?? []).forEach((o, k) => {
+          const up = o && o.update; if (typeof up !== "function") return;
+          o.update = (st, tr) => { const a = performance.now(); const r = up.call(o, st, tr); (per[k] ??= []).push(performance.now() - a); return r; };
+        });
+        for (let i = 0; i < 10; i++) { const s = v.state, p = s.selection.main.head; void s.update({ changes: { from: p, insert: "x" } }).state; }
+        window.__probe.per = Object.entries(per)
+          .map(([k, xs]) => { const x = v.state.values[k]; return [xs.reduce((a, b) => a + b, 0) / xs.length, k, x && typeof x === "object" ? Object.keys(x).slice(0, 4).join(",") : typeof x]; })
+          .filter(([m]) => m > 0.3);
+      }
       return true;`);
   }
   const sample = "the quick brown fox jumps over the lazy dog ";
@@ -297,6 +321,9 @@ try {
   console.log("typing:", result.typingMs);
   if (process.env.BENCH_DIAG) {
     const parts = await exec("return window.__parts");
+    const probe = await exec("return window.__probe");
+    console.log("probe loop", probe.loopMs.toFixed(1), "ms; state only", probe.stateOnly ? JSON.stringify(stats(probe.stateOnly)) : "-", "syntax tree [length, doc, viewport]", JSON.stringify(probe.tree));
+    for (const [m, k, what] of probe.per ?? []) console.log("slot", k, m.toFixed(2), "ms", what);
     console.log("view", await exec("return window.__hasView"), "update", stats(await exec("return window.__upd")), "state", stats(await exec("return window.__st")));
     const kinds = await exec("return window.__kinds");
     for (const k of ["doc", "sel", "other"]) { const xs = kinds.filter((x) => x[0] === k); console.log("KIND", k, xs.length, "state", JSON.stringify(stats(xs.map((x) => x[1]))), "rest", JSON.stringify(stats(xs.map((x) => x[2])))); }
