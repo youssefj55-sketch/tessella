@@ -19,7 +19,7 @@ mkdirSync(shots, { recursive: true });
 
 const base = mkdtempSync(join(tmpdir(), "tessella-e2e-"));
 const vault = join(base, "vault");
-for (const d of ["vault/Suivi", "vault/Modèles", "vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
+for (const d of ["vault/Remplacer", "vault/Suivi", "vault/Modèles", "vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
 const write = (p, s) => writeFileSync(join(vault, p), s);
 write(
   "Bienvenue.md",
@@ -51,6 +51,9 @@ write(
   "Encadrés.md",
   "# Encadrés\n\n> [!warning]- Avant de partir\n> - [ ] fermer le gaz\n> Voir [[Idées]].\n\nEntre les deux.\n\n```mermaid\ngraph LR; A-->B\n```\n\nFin.\n",
 );
+write("Remplacer/A.md", "Un chat noir.\n");
+write("Remplacer/B.md", "Le chat dort. Chat ?\n");
+write("Diapos.md", "# Une\n\nPremière.\n\n---\n\n# Deux\n\nSeconde.\n");
 write("Idées.md", "# Idées\n\nUne idée liée à [[Bienvenue]]. Tessella est rapide.\n");
 write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n\nMentionne Bienvenue sans lien.\n");
 write("Projets/Plan.md", "# Plan\n\n## Étape un\n\nDétails.\n\nPoint clé ^cle\n");
@@ -77,6 +80,8 @@ const env = {
   XDG_CACHE_HOME: join(base, "cache"),
   XDG_DATA_HOME: join(base, "data"),
   WEBKIT_DISABLE_COMPOSITING_MODE: "1",
+  // WebKit's test microphone, for the audio recorder (there is no sound card here).
+  TESSELLA_MOCK_MEDIA: "1",
   LANG: "C.UTF-8",
   // Git: an identity for commits, and none of the host's configuration.
   GIT_CONFIG_GLOBAL: join(base, "gitconfig"),
@@ -179,13 +184,22 @@ async function probe(css, request) {
   return answer.out;
 }
 const results = [];
+// E2E_ONLY=regex runs the first test (which opens the vault) and the matching ones.
+const only = process.env.E2E_ONLY ? new RegExp(process.env.E2E_ONLY) : null;
+class Skip extends Error {}
 async function test(name, fn) {
+  if (only && results.length > 0 && !only.test(name)) return;
   const t0 = Date.now();
   try {
     await fn();
     results.push({ name, ok: true, ms: Date.now() - t0 });
     console.log(`  ok   ${name} (${Date.now() - t0} ms)`);
   } catch (e) {
+    if (e instanceof Skip) {
+      results.push({ name, ok: true, skipped: e.message });
+      console.log(`  skip ${name}\n       ${e.message}`);
+      return;
+    }
     results.push({ name, ok: false, error: String(e) });
     console.log(`  FAIL ${name}\n       ${e instanceof Error ? e.message : e}`);
     await shot(`../../target/e2e-failure-${name.replace(/\W+/g, "-")}`).catch(() => undefined);
@@ -826,6 +840,227 @@ try {
     await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
   });
 
+
+  // ---------- M10: features added for parity ----------
+  const palette = async (name) => {
+    await keys("^p", name);
+    await until(`palette ${name}`, () => exec("const o = document.querySelector('[role=option][aria-selected=true]') ?? document.querySelector('[role=option]'); return o?.textContent.includes(arguments[0])", name));
+    await keys(ENTER);
+  };
+  const openNote = async (name) => {
+    await keys("^o", name);
+    await until(`switcher ${name}`, () => exec("return document.querySelector('[role=option]')?.textContent.includes(arguments[0])", name));
+    await keys(ENTER);
+    await until(`open ${name}`, () => exec("return document.querySelector('.title-input')?.value === arguments[0]", name));
+  };
+  const noModal = () => until("dialog closed", () => exec("return document.querySelector('.modal') === null"));
+
+  await test("find and replace in all notes, with preview and undo", async () => {
+    await palette("Find and replace in all notes");
+    await until("dialog", () => exec("return document.querySelector('.replace-form') !== null"));
+    await exec("const [f, r] = document.querySelectorAll('.replace-form .modal-input'); f.value = 'chat'; r.value = 'chien'; f.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('input')); const c = document.querySelectorAll('.replace-options input[type=checkbox]')[1]; c.checked = true; c.dispatchEvent(new Event('change')); return true;");
+    await clickOnce(".replace-form .primary");
+    const files = await until("preview", () => exec("const l = [...document.querySelectorAll('.replace-files > li > strong')].map((e) => e.textContent); return l.length ? l : false"));
+    if (files.join() !== "Remplacer/A.md,Remplacer/B.md") throw new Error(files.join());
+    if (read("Remplacer/A.md") !== "Un chat noir.\n") throw new Error("changed before confirming");
+    await shot("replace-preview");
+    await clickOnce(".replace-form .danger");
+    await until("replaced", () => read("Remplacer/A.md") === "Un chien noir.\n" && read("Remplacer/B.md") === "Le chien dort. Chat ?\n");
+    await noModal();
+    await palette("Undo the last replace in all notes");
+    await until("undone", () => read("Remplacer/A.md") === "Un chat noir.\n" && read("Remplacer/B.md") === "Le chat dort. Chat ?\n");
+  });
+
+  await test("a CSS snippet applies when switched on, and reloads when edited", async () => {
+    const dir = join(base, "config/tessella/snippets");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "e2e.css"), "body { --e2e-snippet: one; }\n");
+    await keys("^,");
+    const box = await until("snippet row", () => exec("const l = [...document.querySelectorAll('.snippet label')].find((x) => x.textContent.includes('e2e')); return l ? true : (document.querySelector('.settings-snippets .small:nth-of-type(2)')?.click(), false)"), 10000);
+    if (!box) throw new Error("no snippet row");
+    await exec("const l = [...document.querySelectorAll('.snippet label')].find((x) => x.textContent.includes('e2e')); l.querySelector('input').click(); return true;");
+    await until("applied", () => exec("return getComputedStyle(document.body).getPropertyValue('--e2e-snippet').trim() === 'one'"));
+    await keys("");
+    writeFileSync(join(dir, "e2e.css"), "body { --e2e-snippet: two; }\n");
+    await until("reloaded", () => exec("return getComputedStyle(document.body).getPropertyValue('--e2e-snippet').trim() === 'two'"), 10000);
+    if (readdirSync(vault).some((f) => f.endsWith(".css"))) throw new Error("snippet written in the vault");
+  });
+
+  await test("a new canvas takes a text card and saves JSON Canvas", async () => {
+    await palette("New canvas");
+    await until("canvas", () => exec("return document.querySelector('.canvas-view:not([hidden]) .canvas-bar') !== null"));
+    await exec("[...document.querySelectorAll('.canvas-bar button')].find((b) => b.getAttribute('aria-label') === 'Add a text card' || b.title === 'Add a text card').click(); return true;");
+    const file = await until("saved", () => {
+      const f = readdirSync(vault).find((x) => x.endsWith(".canvas"));
+      if (!f) return false;
+      const j = JSON.parse(read(f));
+      return j.nodes.length === 1 && j.nodes[0].type === "text" ? f : false;
+    }, 10000);
+    await keys("");
+    await shot("canvas");
+    const j = JSON.parse(read(file));
+    if (!/^[0-9a-f]{16}$/.test(j.nodes[0].id)) throw new Error(JSON.stringify(j));
+  });
+
+  await test("a note is presented as slides", async () => {
+    await openNote("Diapos");
+    await palette("Present the note as slides");
+    await until("slides", () => exec("return document.querySelector('.presentation') !== null"));
+    const first = await exec("return document.querySelector('.presentation h1')?.textContent");
+    await keys(RIGHT);
+    await until("second slide", () => exec("return document.querySelector('.presentation h1')?.textContent === 'Deux'"));
+    await shot("slides");
+    await keys("");
+    await until("closed", () => exec("return document.querySelector('.presentation') === null"));
+    if (first !== "Une") throw new Error(first);
+  });
+
+  await test("the side pane mirrors the note being edited", async () => {
+    await openNote("Idées vives");
+    await palette("Open note to the side");
+    await until("side pane", () => exec("return document.querySelector('.pane-side .mirror-view') !== null"));
+    await click(".note-view:not([hidden]) .cm-content");
+    await keys("^", " Miroir");
+    await until("mirror updated", () => exec("return document.querySelector('.pane-side .mirror-view').textContent.includes('Miroir')"), 5000);
+    await shot("side-pane");
+    await palette("Close the side pane");
+    await until("closed", () => exec("return document.querySelector('.pane-side') === null"));
+    await until("saved", () => read("Idées vives.md").includes("Miroir"));
+  });
+
+  await test("a second window opens on the same vault", async () => {
+    const before = await wd("GET", s("/window/handles"));
+    const main = await wd("GET", s("/window"));
+    await palette("Open a new window");
+    const handles = await until("window", async () => {
+      const h = await wd("GET", s("/window/handles"));
+      return h.length > before.length ? h : false;
+    }, 15000);
+    const other = handles.find((h) => !before.includes(h));
+    await wd("POST", s("/window"), { handle: other });
+    await until("listing", () => exec("return document.querySelector('.tree [data-path=\"Idées vives.md\"]') !== null"), 15000);
+    await wd("DELETE", s("/window"));
+    await wd("POST", s("/window"), { handle: main });
+    await until("main back", () => exec("return document.querySelector('.tree') !== null || document.querySelector('.sidebar') !== null"));
+  });
+
+  await test("a shortcut can be rebound, and reset", async () => {
+    await palette("Customize keyboard shortcuts");
+    await until("editor", () => exec("return document.querySelector('.keys-editor') !== null"));
+    await exec("const i = document.querySelector('.keys-editor input[type=search]'); i.value = 'slides'; i.dispatchEvent(new Event('input')); return true;");
+    await until("row", () => exec("return document.querySelectorAll('.keys-row').length === 1"));
+    await clickOnce(".keys-row .keys-add");
+    await chord([ALT, SHIFT], "y");
+    await until("bound", () => exec("return document.querySelector('.keys-row kbd')?.textContent === 'Alt+Shift+Y'"));
+    const saved = JSON.parse(readFileSync(join(base, "config/tessella/settings.json"), "utf8"));
+    if (JSON.stringify(saved.keys) !== '{"note:slides":["Alt+Shift+Y"]}') throw new Error(JSON.stringify(saved.keys));
+    await shot("shortcuts");
+    await keys("");
+    await openNote("Diapos");
+    await chord([ALT, SHIFT], "y");
+    await until("slides by the new key", () => exec("return document.querySelector('.presentation') !== null"));
+    await keys("");
+    await palette("Customize keyboard shortcuts");
+    await until("editor", () => exec("return document.querySelector('.keys-editor') !== null"));
+    await exec("[...document.querySelectorAll('.keys-tools button')].find((b) => b.classList.contains('danger')).click(); return true;");
+    await until("reset", () => JSON.parse(readFileSync(join(base, "config/tessella/settings.json"), "utf8")).keys && Object.keys(JSON.parse(readFileSync(join(base, "config/tessella/settings.json"), "utf8")).keys).length === 0);
+    await keys("");
+  });
+
+  await test("a named layout brings tabs back", async () => {
+    await openNote("Courses");
+    await keys("^o", "Diapos");
+    await until("switcher Diapos", () => exec("return document.querySelector('[role=option]')?.textContent.includes('Diapos')"));
+    await chord([CTRL], ENTER);
+    await until("two tabs", () => exec("return document.querySelectorAll('.tabbar [role=tab]').length >= 2"));
+    const want = await exec("return [...document.querySelectorAll('.tabbar [role=tab]')].map((t) => t.textContent.trim())");
+    await palette("Save layout as");
+    await until("prompt", () => exec("return document.querySelector('.modal .modal-input') !== null"));
+    await exec("document.querySelector('.modal .modal-input').value = 'Écriture'; return true;");
+    await clickOnce(".modal .primary");
+    await noModal();
+    await until("closed tabs", async () => {
+      const n = await exec("return document.querySelectorAll('.tabbar [role=tab]').length");
+      if (n > 0) await keys("^w");
+      return n === 0;
+    });
+    await palette("Open a saved layout");
+    await until("list", () => exec("return document.querySelector('[role=option]')?.textContent.includes('Écriture')"));
+    await keys(ENTER);
+    await until("restored", async () => JSON.stringify(await exec("return [...document.querySelectorAll('.tabbar [role=tab]')].map((t) => t.textContent.trim())")) === JSON.stringify(want));
+  });
+
+  await test("tessella:// links reach the running window", async () => {
+    if (!process.env.DBUS_SESSION_BUS_ADDRESS) throw new Error("no D-Bus session: run under dbus-run-session");
+    const launch = (link) => execFileSync(app, [link], { env, timeout: 20000, stdio: "ignore" });
+    launch("tessella://search?vault=vault&query=chat");
+    await until("search", () => exec("return document.querySelector('.search-panel input, .sidebar input[type=search]')?.value === 'chat'"), 10000);
+    launch("tessella://new?vault=vault&name=Liens/Depuis%20un%20lien&content=Bonjour+%5B%5BId%C3%A9es%5D%5D");
+    const body = await until("asks first", () => exec("return document.querySelector('.modal-body')?.textContent"), 10000);
+    if (!body.includes("Liens/Depuis un lien.md") || existsSync(join(vault, "Liens"))) throw new Error(body);
+    await shot("uri-confirm");
+    await clickOnce(".modal .primary");
+    await until("created", () => existsSync(join(vault, "Liens/Depuis un lien.md")) && read("Liens/Depuis un lien.md") === "Bonjour [[Idées]]");
+    launch("tessella://open?vault=/nowhere&file=a.md");
+    await until("refused", () => exec("return [...document.querySelectorAll('.notice')].some((n) => /did not follow the link/.test(n.textContent))"), 10000);
+  });
+
+  await test("the audio recorder saves a recording and links it", async () => {
+    await openNote("Courses");
+    await click(".note-view:not([hidden]) .cm-content");
+    await keys("^");
+    const encoders = await exec("return typeof MediaRecorder !== 'undefined' && ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4'].some((t) => MediaRecorder.isTypeSupported(t))");
+    await exec("window.__seen = []; new MutationObserver(() => document.querySelectorAll('.notice').forEach((n) => window.__seen.push(n.textContent))).observe(document.body, { subtree: true, childList: true }); return true;");
+    await palette("Record audio into this note");
+    if (!encoders) {
+      // This WebKit build has no audio encoder: the app must say so plainly.
+      await until("explains", () => exec("return window.__seen.some((t) => /cannot record audio/.test(t))"), 10000);
+      throw new Skip("WebKit here has no audio encoder: the recorder said so; recording itself not exercised");
+    }
+    await until("recording", () => exec("return document.querySelector('.recorder') !== null || [...new Set(window.__seen)].join('|') + '#'").then((v) => (typeof v === "string" ? Promise.reject(new Error(v)) : v)), 10000);
+    await sleep(2500);
+    await shot("recorder");
+    await clickOnce(".recorder .primary");
+    const name = await until("linked", () => /Recording [0-9-]+ [0-9]+\.(webm|ogg|m4a)/.exec(read("Courses.md"))?.[0], 15000);
+    const found = execFileSync("find", [vault, "-name", name], { encoding: "utf8" }).trim();
+    if (!found) throw new Error(`${name} not in the vault`);
+    const size = readFileSync(found).length;
+    if (size < 1000) throw new Error(`${name}: ${size} bytes`);
+  });
+
+
+  await test("automated accessibility check (axe-core, WCAG 2.1 A and AA)", async () => {
+    await exec(readFileSync(join(repo, "ui/node_modules/axe-core/axe.min.js"), "utf8") + "; return true;");
+    const report = {};
+    const check = async (name) => {
+      const res = await wd("POST", s("/execute/async"), {
+        script: "const done = arguments[arguments.length - 1]; axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] }).then((r) => done(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 5) }))), (e) => done({ error: String(e) }));",
+        args: [],
+      });
+      if (!Array.isArray(res)) throw new Error(`${name}: ${JSON.stringify(res)}`);
+      report[name] = res;
+    };
+    await openNote("Bienvenue");
+    await check("note, live preview");
+    await keys("^e");
+    await sleep(500);
+    await check("note, reading view");
+    await keys("^e");
+    await keys("^,");
+    await until("settings", () => exec("return document.querySelector('.settings') !== null"));
+    await check("settings");
+    await keys("");
+    await palette("Customize keyboard shortcuts");
+    await until("editor", () => exec("return document.querySelector('.keys-editor') !== null"));
+    await check("shortcut editor");
+    await keys("");
+    await openNote("Encadrés");
+    await check("callouts and diagram");
+    writeFileSync(join(repo, "bench-results/a11y.json"), JSON.stringify({ date: new Date().toISOString(), axe: "4.14.1", report }, null, 2));
+    const bad = Object.entries(report).flatMap(([where, list]) => list.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${where}: ${v.id} (${v.impact}) ${v.nodes.join(", ")}`));
+    if (bad.length) throw new Error(bad.join("\n"));
+  });
+
   await test("settings switch the language and the theme", async () => {
     await keys("^,");
     await until("settings", () => exec("return document.querySelector('.settings') !== null"));
@@ -858,7 +1093,8 @@ try {
   driver.kill();
   const failed = results.filter((r) => !r.ok);
   writeFileSync(join(repo, "bench-results/e2e.json"), JSON.stringify({ date: new Date().toISOString(), results }, null, 2));
-  console.log(`\n${results.length - failed.length}/${results.length} end-to-end tests passed`);
+  const skipped = results.filter((r) => r.skipped).length;
+  console.log(`\n${results.length - failed.length - skipped}/${results.length} end-to-end tests passed${skipped ? `, ${skipped} skipped` : ""}`);
   rmSync(base, { recursive: true, force: true });
   process.exitCode = failed.length ? 1 : 0;
 }

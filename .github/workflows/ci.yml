@@ -67,7 +67,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-bin \
-            webkit2gtk-driver xvfb lintian dpkg-dev appstream desktop-file-utils
+            webkit2gtk-driver xvfb dbus-daemon lintian dpkg-dev appstream desktop-file-utils \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-base
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -87,7 +88,7 @@ jobs:
       - name: Sync server for the end-to-end sync test
         run: cargo build --release --locked -p tessella-sync --bin tessella-sync-server
       - name: End-to-end tests on the release binary
-        run: xvfb-run -a -s "-screen 0 1280x800x24" node ui/e2e/run.mjs
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" node ui/e2e/run.mjs
       - name: Metadata checks
         run: |
           desktop-file-validate packaging/linux/org.tessella.Tessella.desktop
