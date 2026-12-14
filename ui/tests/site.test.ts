@@ -11,7 +11,7 @@ vi.mock("../src/site/load", async (orig) => {
   };
 });
 
-import { fold, prepare, search, snippet, terms } from "../src/site/text";
+import { decodeIds, fold, prepare, search, shardFile, shardKey, snippet, terms, wordHits } from "../src/site/text";
 import { buildTree, setupNav } from "../src/site/nav";
 import { setupSearch } from "../src/site/searchui";
 import { GraphWidget, neighbourhood, setupGraphs } from "../src/site/sitegraph";
@@ -60,6 +60,22 @@ function page(body: string, attrs: Record<string, string> = {}): void {
   document.body.dataset.graph = attrs.graph ?? "true";
   document.body.className = "";
 }
+
+describe("word index of large sites", () => {
+  it("reads shard names and note numbers as the exporter writes them", () => {
+    expect(shardKey(terms("Été")[0]!)).toBe("et");
+    expect(shardKey("日本語")).toBe("日本");
+    expect(shardKey("a")).toBeNull();
+    expect(shardFile("el")).toBe("656c");
+    expect(shardFile("日本")).toBe("e697a5e69cac");
+    expect(decodeIds("0,1,10z")).toEqual([0, 1, 1332]);
+    expect([...wordHits({ elephant: "0", elephants: "1", elan: "5" }, "eleph")].sort()).toEqual([0, 1]);
+    const docs = prepare(RAW);
+    expect(search(docs, "zebre").total).toBe(0);
+    expect(search(docs, "zebre", 30, () => new Set([1])).hits.map((h) => h.doc.title)).toEqual(["Thé"]);
+    expect(search(docs, "café zebre", 30, (t) => (t === "zebre" ? new Set([0, 2]) : undefined)).hits.map((h) => h.doc.title)).toEqual(["Café"]);
+  });
+});
 
 describe("site navigation", () => {
   beforeEach(() => {
@@ -137,6 +153,30 @@ describe("site search box", () => {
     expect(document.activeElement).toBe(open);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
     expect(overlay.hidden).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("on large sites, finds words past the start of a note through the word index", async () => {
+    vi.mocked(loadScript).mockImplementation(async (name: string) => {
+      if (name === `words/${shardFile("gr")}.js`) window.TESSELLA_WORDS = { gr: { grenier: "2", grain: "0" } };
+      else if (name.startsWith("words/")) throw new Error("no such shard");
+    });
+    window.TESSELLA_SEARCH_WORDS = true;
+    page('<header><span class="site-search"></span></header>', { root: "./", page: "index.html" });
+    setupSearch();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true }));
+    await vi.runAllTimersAsync();
+    const input = document.querySelector<HTMLInputElement>(".search-input")!;
+    input.value = "gren";
+    input.dispatchEvent(new Event("input"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect([...document.querySelectorAll(".search-hit a")].map((a) => a.textContent)).toEqual(["Eau"]);
+    expect(vi.mocked(loadScript)).toHaveBeenCalledWith(`words/${shardFile("gr")}.js`);
+    input.value = "qq";
+    input.dispatchEvent(new Event("input"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(document.querySelector(".search-status")!.textContent).toBe("Aucune note ne correspond.");
+    window.TESSELLA_SEARCH_WORDS = undefined;
     vi.useRealTimers();
   });
 

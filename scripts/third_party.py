@@ -148,6 +148,13 @@ def render(deps):
         "",
         "No code from Obsidian or from its community plugins is used (see CLEANROOM.md).",
         "",
+        "Sites exported with `tessella publish` (or Publish as a static site) carry the",
+        "site script built from `ui/src/site` together with KaTeX, Mermaid, the",
+        "CodeMirror language packages (@codemirror/language-data and its @lezer",
+        "grammars) and the packages they bundle, in their `_site/` folder, with the",
+        "licence text of every bundled package in `_site/LICENSES.txt` (written by",
+        "`ui/scripts/build-site.mjs`). They are listed below as runtime (UI).",
+        "",
         "| Component | Version | Licence | Used for | Source |",
         "|---|---|---|---|---|",
     ]

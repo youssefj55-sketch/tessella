@@ -42,6 +42,8 @@ declare global {
   interface Window {
     TESSELLA_NAV?: [string, string][];
     TESSELLA_SEARCH?: [string, string, string, string][];
+    TESSELLA_SEARCH_WORDS?: boolean;
+    TESSELLA_WORDS?: Record<string, Record<string, string>>;
     TESSELLA_GRAPH?: { n: [string, string][]; e: number[] };
     TessellaKatex?: (els: HTMLElement[]) => void;
     TessellaMermaid?: (els: HTMLElement[], dark: boolean) => Promise<void>;

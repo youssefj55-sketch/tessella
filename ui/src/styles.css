@@ -2210,3 +2210,41 @@ button.calendar-week.has-note {
   position: absolute;
   inset: 0;
 }
+
+/* ---------- Publish dialog ---------- */
+
+.publish-form {
+  padding: 0 16px 16px;
+  overflow: auto;
+}
+.publish-form .setting.check {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.publish-form .setting.check label {
+  flex-direction: row;
+}
+.publish-form .setting input[type="text"],
+.publish-form .setting select {
+  min-width: 18em;
+}
+.publish-dir {
+  display: flex;
+  gap: 6px;
+  padding-top: 4px;
+}
+.publish-dir input {
+  flex: 1;
+}
+.publish-preview,
+.publish-result {
+  margin: 8px 0 0;
+}
+.publish-preview:empty,
+.publish-result:empty {
+  display: none;
+}
+.publish-preview.error,
+.publish-result.error {
+  color: var(--danger);
+}

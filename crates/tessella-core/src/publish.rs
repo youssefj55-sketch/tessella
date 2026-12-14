@@ -22,7 +22,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::index::{FileId, Index, NoteEntry, NO_FILE};
-use crate::normalize::fold;
+use crate::normalize::{fold, words as fold_words};
 use crate::parse::LinkKind;
 use crate::props::PropValue;
 use crate::render::{self, escape, RenderOptions, Resolver};
@@ -109,6 +109,8 @@ pub struct Report {
     pub unresolved_links: usize,
     pub query_blocks: usize,
     pub query_errors: usize,
+    /// Notes whose text the search covers only in part (very large sites).
+    pub search_cut: usize,
     pub out_dir: String,
 }
 
@@ -128,6 +130,27 @@ const RESERVED_FILES: &[&str] = &[
 const RESERVED_DIRS: &[&str] = &["_site/", "tags/"];
 /// Characters of plain text kept per note for the search.
 const SEARCH_TEXT_MAX: usize = 50_000;
+/// Characters of note text in the whole search data. The browser loads it in
+/// one piece when the search opens, so past this budget each note keeps only
+/// its start (titles and headings are always complete).
+const SEARCH_BUDGET: usize = 40_000_000;
+/// The least text kept per note when the budget is shared out.
+const SEARCH_TEXT_MIN: usize = 400;
+
+/// The start of `text`, at most `max` bytes, cut between words.
+fn cut_words(text: &str, max: usize) -> &str {
+    if text.len() <= max {
+        return text;
+    }
+    let mut end = max;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    match text[..end].rfind(' ') {
+        Some(i) => &text[..i],
+        None => &text[..end],
+    }
+}
 
 fn flag(idx: &Index, n: &NoteEntry) -> Option<bool> {
     match idx.prop(n, "publish")? {
@@ -351,7 +374,6 @@ struct Site<'a> {
     place: HashMap<String, String>,
     /// Attachments a page shows (copied at the end).
     used: Mutex<BTreeSet<String>>,
-    private_links: AtomicUsize,
     query_blocks: AtomicUsize,
     query_errors: AtomicUsize,
     now_ms: i64,
@@ -398,7 +420,6 @@ impl Resolver for PageResolver<'_, '_> {
                 if self.site.published.contains(p.as_str()) {
                     Some(p)
                 } else {
-                    self.site.private_links.fetch_add(1, Ordering::Relaxed);
                     None
                 }
             }
@@ -452,6 +473,16 @@ fn tag_re() -> &'static Regex {
 fn heading_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     re(&R, r#"<h([1-6])( data-heading="([^"]*)")>"#)
+}
+
+/// A link the resolver refused: to an unpublished note or to none. It becomes
+/// plain text, so the page keeps no trace of where it pointed.
+fn dead_link_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    re(
+        &R,
+        r#"(?s)<a class="internal-link unresolved"[^>]*>(.*?)</a>"#,
+    )
 }
 
 fn query_re() -> &'static Regex {
@@ -711,6 +742,8 @@ impl Site<'_> {
                 escape(&rel_url(page, &tag_page(&fold(&tag))))
             )
         });
+        let html =
+            dead_link_re().replace_all(&html, "<span class=\"internal-link unresolved\">$1</span>");
         let html = heading_re().replace_all(&html, |c: &regex::Captures| {
             format!("<h{} id=\"{}\"{}>", &c[1], &c[3], &c[2])
         });
@@ -790,14 +823,34 @@ impl Site<'_> {
                         .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
             })
             .collect();
-        let _ = write!(
+        let _ = writeln!(
             out,
-            "<main id=\"content\" class=\"site-main\"><article class=\"note{}{}\" data-path=\"{}\">\n<h1 class=\"note-title\">{}</h1>\n",
+            "<main id=\"content\" class=\"site-main\"><article class=\"note{}{}\" data-path=\"{}\">",
             if classes.is_empty() { "" } else { " " },
             classes.join(" "),
             escape(note),
-            escape(title_of(note))
         );
+        // A note that opens with its own top heading keeps it as the page's
+        // title; any other gets its name as one.
+        let (lead, body) = match body
+            .trim_start()
+            .starts_with("<h1")
+            .then(|| body.find("</h1>"))
+            .flatten()
+        {
+            Some(i) => body.split_at(i + "</h1>".len()),
+            None => ("", body),
+        };
+        if lead.is_empty() {
+            let _ = writeln!(
+                out,
+                "<h1 class=\"note-title\">{}</h1>",
+                escape(title_of(note))
+            );
+        } else {
+            out.push_str(lead.trim_start());
+            out.push('\n');
+        }
         if let Some(n) = entry {
             let tags: Vec<&str> = idx.tags_of(n).collect();
             if !tags.is_empty() {
@@ -937,6 +990,106 @@ impl Site<'_> {
     }
 }
 
+/// Longest word kept in the word index, in bytes.
+const WORD_MAX: usize = 48;
+
+/// Word index of a large site: for every word of two characters or more (as
+/// folded by the search) the notes that hold it, split into one file per
+/// first two characters so the browser loads only what a query needs.
+/// Note numbers are positions in the search data, written as base-36
+/// differences from the previous one.
+fn word_shards(texts: &[&str]) -> Vec<(String, Vec<u8>)> {
+    // The distinct words of each note are found in parallel, a few thousand
+    // notes at a time so that only the index itself stays in memory. Notes
+    // are merged in order, so each list of notes comes out sorted.
+    let mut postings: HashMap<String, Vec<u32>> = HashMap::new();
+    for (c, chunk) in texts.chunks(4096).enumerate() {
+        let per_note: Vec<Vec<String>> = chunk
+            .par_iter()
+            .map(|text| {
+                let folded = fold(text);
+                let mut seen: HashSet<&str> = HashSet::new();
+                fold_words(&folded)
+                    .filter(|w| w.len() <= WORD_MAX && w.chars().nth(1).is_some() && seen.insert(w))
+                    .map(str::to_string)
+                    .collect()
+            })
+            .collect();
+        for (i, words) in per_note.into_iter().enumerate() {
+            let id = (c * 4096 + i) as u32;
+            for w in words {
+                match postings.get_mut(w.as_str()) {
+                    Some(v) => v.push(id),
+                    None => {
+                        postings.insert(w, vec![id]);
+                    }
+                }
+            }
+        }
+    }
+    let mut words: Vec<(String, Vec<u32>)> = postings.into_iter().collect();
+    words.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    // (first two characters, [(word, notes)])
+    type Shard = (String, Vec<(String, Vec<u32>)>);
+    let mut shards: Vec<Shard> = Vec::new();
+    for (w, ids) in words {
+        let end = w
+            .char_indices()
+            .nth(1)
+            .map(|(j, c)| j + c.len_utf8())
+            .unwrap_or(w.len());
+        let key = &w[..end];
+        match shards.last_mut() {
+            Some((k, list)) if k == key => list.push((w, ids)),
+            _ => shards.push((key.to_string(), vec![(w, ids)])),
+        }
+    }
+    shards
+        .into_par_iter()
+        .map(|(key, words)| {
+            let enc: BTreeMap<String, String> = words
+                .into_iter()
+                .map(|(w, ids)| {
+                    let mut out = String::new();
+                    let mut prev = 0;
+                    for id in ids {
+                        if !out.is_empty() {
+                            out.push(',');
+                        }
+                        out.push_str(&base36(id - prev));
+                        prev = id;
+                    }
+                    (w, out)
+                })
+                .collect();
+            let mut data =
+                b"window.TESSELLA_WORDS=window.TESSELLA_WORDS||{};window.TESSELLA_WORDS[".to_vec();
+            serde_json::to_writer(&mut data, &key).expect("serializable");
+            data.extend_from_slice(b"]=");
+            serde_json::to_writer(&mut data, &enc).expect("serializable");
+            data.extend_from_slice(b";\n");
+            (format!("{ASSET_DIR}/words/{}.js", hex(&key)), data)
+        })
+        .collect()
+}
+
+fn base36(mut n: u32) -> String {
+    let mut d = Vec::new();
+    loop {
+        d.push(b"0123456789abcdefghijklmnopqrstuvwxyz"[(n % 36) as usize]);
+        n /= 36;
+        if n == 0 {
+            break;
+        }
+    }
+    d.reverse();
+    String::from_utf8(d).expect("ascii")
+}
+
+fn hex(s: &str) -> String {
+    s.bytes().map(|b| format!("{b:02x}")).collect()
+}
+
 fn js_data(var: &str, value: &impl Serialize) -> Vec<u8> {
     let mut out = format!("window.{var}=").into_bytes();
     serde_json::to_writer(&mut out, value).expect("serializable");
@@ -1004,6 +1157,28 @@ pub fn export(
     now_ms: i64,
     utc_offset_min: i32,
 ) -> Result<Report, Error> {
+    export_with(
+        idx,
+        opts,
+        assets,
+        out,
+        now_ms,
+        utc_offset_min,
+        SEARCH_BUDGET,
+    )
+}
+
+/// [`export`] with the search text budget given, so tests can reach the
+/// word index of large sites with a small vault.
+fn export_with(
+    idx: &Index,
+    opts: &PublishOptions,
+    assets: &[Asset],
+    out: &Path,
+    now_ms: i64,
+    utc_offset_min: i32,
+    search_budget: usize,
+) -> Result<Report, Error> {
     let target = check_out_dir(idx.vault.root(), out)?;
     let plan = plan(idx, opts)?;
     let title = if opts.title.trim().is_empty() {
@@ -1036,21 +1211,37 @@ pub fn export(
         published: plan.notes.iter().map(String::as_str).collect(),
         place,
         used: Mutex::new(BTreeSet::new()),
-        private_links: AtomicUsize::new(0),
         query_blocks: AtomicUsize::new(0),
         query_errors: AtomicUsize::new(0),
         now_ms,
         utc_offset_min,
     };
 
-    // Pages, rendered in parallel; the result is sorted, so the order of work does not matter.
+    // The site is written beside the target, then swapped in.
+    let parent = target.parent().expect("checked").to_path_buf();
+    let name = target
+        .file_name()
+        .expect("checked")
+        .to_string_lossy()
+        .to_string();
+    let pid = std::process::id();
+    let tmp = parent.join(format!(".{name}.tessella-new-{pid}"));
+    let old = parent.join(format!(".{name}.tessella-old-{pid}"));
+    if tmp.exists() {
+        fs::remove_dir_all(&tmp)?;
+    }
+    fs::create_dir_all(&tmp)?;
+
+    // Pages, rendered in parallel and written at once, so a large site is
+    // never held in memory; the list is sorted, so the order of work does
+    // not matter.
     struct Page {
         note: String,
         out: String,
-        html: String,
+        len: u64,
         text: String,
     }
-    let mut pages: Vec<Page> = plan
+    let rendered: Result<Vec<Page>, Error> = plan
         .notes
         .par_iter()
         .map(|note| {
@@ -1058,14 +1249,26 @@ pub fn export(
             let body = site.render_note(note, &out);
             let text = plain_text(&body);
             let html = site.note_page(note, &out, &body);
-            Page {
+            let to = tmp.join(&out);
+            if let Some(d) = to.parent() {
+                fs::create_dir_all(d)?;
+            }
+            fs::write(&to, &html)?;
+            Ok(Page {
                 note: note.clone(),
                 out,
-                html,
+                len: html.len() as u64,
                 text,
-            }
+            })
         })
         .collect();
+    let mut pages = match rendered {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(e);
+        }
+    };
     pages.sort_unstable_by(|a, b| a.note.cmp(&b.note));
 
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
@@ -1217,7 +1420,15 @@ pub fn export(
             js_data("TESSELLA_GRAPH", &data),
         ));
     }
+    let total_text: usize = pages.iter().map(|p| p.text.len()).sum();
+    let per_note = if total_text > search_budget {
+        (search_budget / pages.len().max(1)).max(SEARCH_TEXT_MIN)
+    } else {
+        SEARCH_TEXT_MAX
+    };
+    let mut search_cut = 0;
     if opts.search {
+        search_cut = pages.iter().filter(|p| p.text.len() > per_note).count();
         let data: Vec<(&str, &str, String, &str)> = pages
             .iter()
             .map(|p| {
@@ -1231,13 +1442,22 @@ pub fn export(
                             .join(" · ")
                     })
                     .unwrap_or_default();
-                (p.out.as_str(), title_of(&p.note), heads, p.text.as_str())
+                (
+                    p.out.as_str(),
+                    title_of(&p.note),
+                    heads,
+                    cut_words(&p.text, per_note),
+                )
             })
             .collect();
-        files.push((
-            format!("{ASSET_DIR}/search-data.js"),
-            js_data("TESSELLA_SEARCH", &data),
-        ));
+        let mut js = js_data("TESSELLA_SEARCH", &data);
+        if search_cut > 0 {
+            // The text past each note's start is found through the word index.
+            js.extend_from_slice(b"window.TESSELLA_SEARCH_WORDS=true;\n");
+            let texts: Vec<&str> = pages.iter().map(|p| p.text.as_str()).collect();
+            files.extend(word_shards(&texts));
+        }
+        files.push((format!("{ASSET_DIR}/search-data.js"), js));
     }
     let nav: Vec<(&str, &str)> = pages
         .iter()
@@ -1288,32 +1508,18 @@ pub fn export(
     for a in assets {
         let p = a.path.trim_start_matches('/');
         if p.split('/').any(|s| s == ".." || s.is_empty()) {
+            let _ = fs::remove_dir_all(&tmp);
             return Err(Error::Other(format!("bad asset path {}", a.path)));
         }
         files.push((format!("{ASSET_DIR}/{p}"), a.data.clone()));
     }
 
     let report_notes = pages.len();
-    for p in pages {
-        files.push((p.out, p.html.into_bytes()));
-    }
+    let page_bytes: u64 = pages.iter().map(|p| p.len).sum();
+    drop(pages);
 
-    // Write everything beside the target, then swap.
-    let parent = target.parent().expect("checked").to_path_buf();
-    let name = target
-        .file_name()
-        .expect("checked")
-        .to_string_lossy()
-        .to_string();
-    let pid = std::process::id();
-    let tmp = parent.join(format!(".{name}.tessella-new-{pid}"));
-    let old = parent.join(format!(".{name}.tessella-old-{pid}"));
-    if tmp.exists() {
-        fs::remove_dir_all(&tmp)?;
-    }
-    fs::create_dir_all(&tmp)?;
     let result = (|| -> Result<(usize, u64, usize), Error> {
-        let mut bytes = 0u64;
+        let mut bytes = page_bytes;
         let used: Vec<String> = site
             .used
             .lock()
@@ -1347,7 +1553,7 @@ pub fn export(
             .par_iter()
             .try_for_each(|(p, data)| fs::write(tmp.join(p), data))?;
         bytes += files.iter().map(|(_, d)| d.len() as u64).sum::<u64>();
-        Ok((attachments, bytes, files.len() + attachments))
+        Ok((attachments, bytes, files.len() + attachments + report_notes))
     })();
     let (attachments, bytes, file_count) = match result {
         Ok(v) => v,
@@ -1368,18 +1574,27 @@ pub fn export(
         fs::rename(&tmp, &target)?;
     }
 
-    let unresolved_links = plan
-        .notes
-        .iter()
-        .filter_map(|p| idx.note(p))
-        .map(|n| n.resolved.iter().filter(|&&f| f == NO_FILE).count())
-        .sum();
+    // Counted from the index, once per link written in a published note
+    // (rendering may resolve a link more than once).
+    let (mut unresolved_links, mut private_links) = (0, 0);
+    for n in plan.notes.iter().filter_map(|p| idx.note(p)) {
+        for &f in n.resolved.iter() {
+            if f == NO_FILE {
+                unresolved_links += 1;
+            } else if let Some(p) = idx.path_of(f) {
+                if FileKind::from_path(p) == FileKind::Note && !site.published.contains(p) {
+                    private_links += 1;
+                }
+            }
+        }
+    }
     Ok(Report {
         notes: report_notes,
+        search_cut,
         attachments,
         files: file_count,
         bytes,
-        private_links: site.private_links.load(Ordering::Relaxed),
+        private_links,
         unresolved_links,
         query_blocks: site.query_blocks.load(Ordering::Relaxed),
         query_errors: site.query_errors.load(Ordering::Relaxed),
@@ -1491,6 +1706,10 @@ mod tests {
         assert_eq!(places["README"], "README");
         assert_eq!(tag_page("#a/../b"), "tags/a/b.html");
         assert_eq!(plain_text("<p>a &amp; <b>b</b></p>\n<p>c</p>"), "a & b c");
+        assert_eq!(cut_words("un deux trois", 9), "un deux");
+        assert_eq!(cut_words("été", 4), "ét");
+        assert_eq!(cut_words("été", 1), "");
+        assert_eq!(cut_words("court", 50), "court");
     }
 
     #[test]
@@ -1506,7 +1725,7 @@ mod tests {
         assert_eq!(r.notes, 3);
         assert_eq!(r.attachments, 2, "pic.png and doc.pdf, not unused.png");
         assert!(
-            r.private_links >= 2,
+            r.private_links == 2,
             "Secret link and embed: {r:?} {}",
             read(&out, "docs/Guide.html")
         );
@@ -1536,7 +1755,13 @@ mod tests {
             home.contains("href=\"./docs/Guide.html#Install\""),
             "{home}"
         );
-        assert!(home.contains("class=\"internal-link unresolved\""));
+        assert!(home.contains("<span class=\"internal-link unresolved\">"));
+        assert!(!home.contains("data-href=\"Secret"), "{home}");
+        assert!(
+            !home.contains("note-title"),
+            "the note's own heading is the title"
+        );
+        assert!(home.find("<h1 id=\"Welcome\"").unwrap() < home.find("note-properties").unwrap());
         assert!(home.contains("src=\"./pic.png\""));
         assert!(home.contains("<h1 id=\"Welcome\" data-heading=\"Welcome\">"));
         assert!(home.contains("href=\"./tags/topic/sub.html\""));
@@ -1574,6 +1799,55 @@ mod tests {
         let graph = read(&out, "_site/graph-data.js");
         assert!(graph.contains("\"e\":[0,1]"), "{graph}");
         assert!(read(&out, "_site/nav-data.js").contains("docs/Guide"));
+    }
+
+    #[test]
+    fn large_sites_search_the_rest_of_each_note_through_a_word_index() {
+        let filler = "lorem ipsum ".repeat(60);
+        let (d, idx) = vault(&[
+            (
+                "A.md",
+                &format!("---\npublish: true\n---\n# A\n{filler} Éléphant final"),
+            ),
+            (
+                "B.md",
+                &format!("---\npublish: true\n---\n{filler} elephants z 日本語"),
+            ),
+            ("C.md", "---\npublish: true\n---\nshort"),
+        ]);
+        let out = d.path().join("site");
+        let opts = PublishOptions {
+            selection: Selection::All,
+            ..Default::default()
+        };
+        let r = export_with(&idx, &opts, &assets(), &out, 0, 0, 100).unwrap();
+        assert_eq!(r.search_cut, 2, "A and B are longer than their share");
+        let search = read(&out, "_site/search-data.js");
+        assert!(search.contains("window.TESSELLA_SEARCH_WORDS=true;"));
+        assert!(!search.contains("final"), "past the start of A");
+        // "el" holds both spellings; A is note 0 and B note 1 (sorted by path).
+        let el = read(&out, &format!("_site/words/{}.js", hex("el")));
+        assert!(
+            el.starts_with(
+                "window.TESSELLA_WORDS=window.TESSELLA_WORDS||{};window.TESSELLA_WORDS[\"el\"]="
+            ),
+            "{el}"
+        );
+        assert!(el.contains("\"elephant\":\"0\""), "{el}");
+        assert!(el.contains("\"elephants\":\"1\""), "{el}");
+        let lo = read(&out, &format!("_site/words/{}.js", hex("lo")));
+        assert!(lo.contains("\"lorem\":\"0,1\""), "{lo}");
+        assert!(out.join(format!("_site/words/{}.js", hex("日本"))).exists());
+        assert!(
+            !out.join(format!("_site/words/{}.js", hex("z"))).exists(),
+            "one-letter words are left out"
+        );
+        // A site under the budget has no word index.
+        let r = export_with(&idx, &opts, &assets(), &out, 0, 0, 1_000_000).unwrap();
+        assert_eq!(r.search_cut, 0);
+        assert!(!out.join("_site/words").exists());
+        assert_eq!(base36(0), "0");
+        assert_eq!(base36(36 * 36 + 35), "10z");
     }
 
     #[test]

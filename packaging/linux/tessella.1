@@ -4,6 +4,9 @@ tessella \- write and link Markdown notes
 .SH SYNOPSIS
 .B tessella
 [\fIOPTION\fR]... [\fIFILE\fR|\fIFOLDER\fR]
+.br
+.B tessella publish
+[\fIOPTION\fR]... \fIVAULT\fR \fIOUT\fR
 .SH DESCRIPTION
 .B tessella
 opens a vault: a folder of Markdown notes, possibly an existing Obsidian vault.
@@ -26,6 +29,43 @@ Show the version and exit.
 .B \-\-
 Treat every following argument as a file name, even one that starts with a
 dash.
+.SH PUBLISHING
+.B tessella publish
+exports the notes of \fIVAULT\fR chosen for publication as a static web site
+in the folder \fIOUT\fR, without opening a window. By default only notes with
+the property \fBpublish: true\fR are exported; links to other notes become
+plain text, and only the attachments that published pages show are copied.
+The site works from the file system as well as from any web server, and makes
+no request outside its own folder.
+.PP
+\fIOUT\fR must be outside the vault, and must not exist, be empty, or be a
+folder that an earlier export made (it holds a \fI.tessella\-site\fR file);
+it is then replaced as a whole.
+.TP
+.B \-\-all
+Export every note, except those with \fBpublish: false\fR.
+.TP
+.BI \-\-filter " QUERY"
+Export only the notes that match \fIQUERY\fR, in the syntax of the search.
+.TP
+.BI \-\-title " TEXT"
+Name of the site. The default is the vault's folder name.
+.TP
+.BI \-\-home " NOTE"
+Note shown as the home page.
+.TP
+.BR \-\-lang " " fr | en
+Language of the site's own words. The default is English.
+.TP
+.BI \-\-base\-url " URL"
+Public address of the site, used to write \fIsitemap.xml\fR.
+.TP
+.BI \-\-utc\-offset " MINUTES"
+Time zone used by \fBtoday()\fR in query blocks, in minutes east of UTC.
+.TP
+.BR \-\-no\-search ", " \-\-no\-graph ", " \-\-no\-backlinks ", " \-\-no\-properties
+Leave out the search box, the graph, the links to each note, or its
+properties.
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/tessella/settings.json
@@ -49,7 +89,7 @@ choose between English and French when the language setting is "system".
 Tessella has no account and sends nothing over the network. Images from the
 web inside notes are shown only if you turn that on in the settings.
 .SH EXIT STATUS
-0 on success, 2 for an unknown option.
+0 on success, 2 for an unknown option, 1 when an export fails.
 .SH EXAMPLES
 .TP
 .B tessella ~/Notes
@@ -57,6 +97,9 @@ Open the folder \fI~/Notes\fR as a vault.
 .TP
 .B tessella ~/Notes/Projects/plan.md
 Open the vault that contains \fIplan.md\fR and show that note.
+.TP
+.B tessella publish \-\-home Index ~/Notes ~/site
+Export the notes marked \fBpublish: true\fR to \fI~/site\fR.
 .SH COPYRIGHT
 Tessella is free software under the GNU General Public License, version 3 or
 later. There is NO WARRANTY, to the extent permitted by law.

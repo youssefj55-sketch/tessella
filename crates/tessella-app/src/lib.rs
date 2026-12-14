@@ -490,6 +490,28 @@ async fn publish_site(
     .await
 }
 
+/// Opens the home page of a site that Tessella exported, in the default
+/// browser. Only a folder holding the export marker is opened, so the page
+/// cannot be used to launch arbitrary files.
+#[tauri::command]
+async fn publish_open(app: tauri::AppHandle, out_dir: String) -> Res<()> {
+    let index = site_index(Path::new(&out_dir))?;
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(index.to_string_lossy(), None::<&str>)
+        .map_err(err)
+}
+
+/// The `index.html` of an exported site, refused when `dir` is not one.
+fn site_index(dir: &Path) -> Result<std::path::PathBuf, String> {
+    let marker = dir.join(tessella_core::publish::MARKER);
+    let index = dir.join("index.html");
+    if !dir.is_absolute() || !marker.is_file() || !index.is_file() {
+        return Err("this folder does not hold a site exported by Tessella".into());
+    }
+    Ok(index)
+}
+
 /// Decodes `%XX` escapes (as written by `encodeURIComponent`).
 fn percent_decode(s: &str) -> Result<String, String> {
     let b = s.as_bytes();
@@ -903,6 +925,7 @@ pub fn run() {
             graph,
             publish_plan,
             publish_site,
+            publish_open,
             attach,
             rename_property_key,
             search,
@@ -946,6 +969,18 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_exported_sites_are_opened() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        assert!(site_index(d).is_err());
+        std::fs::write(d.join("index.html"), "<p>x</p>").unwrap();
+        assert!(site_index(d).is_err(), "no marker");
+        std::fs::write(d.join(tessella_core::publish::MARKER), "").unwrap();
+        assert_eq!(site_index(d).unwrap(), d.join("index.html"));
+        assert!(site_index(Path::new("relative")).is_err());
+    }
 
     #[test]
     fn command_line() {

@@ -2,10 +2,33 @@
 // Ctrl+K, results update as one types, arrows and Enter pick one.
 
 import { loadScript, siteRoot } from "./load";
-import { prepare, search, snippet, terms, type Doc } from "./text";
+import { prepare, search, shardFile, shardKey, snippet, terms, wordHits, type Doc, type WordShard } from "./text";
 import { strings } from "./strings";
 
 let docs: Doc[] | null = null;
+const wordCache = new Map<string, Set<number>>();
+
+/**
+ * On large sites, the notes whose text past its start holds a word that
+ * starts with each query term; the shards are loaded as needed.
+ */
+async function moreHits(ts: string[]): Promise<(t: string) => Set<number> | undefined> {
+  if (!window.TESSELLA_SEARCH_WORDS) return () => undefined;
+  await Promise.all(
+    ts.map(async (t) => {
+      const key = shardKey(t);
+      if (!key || wordCache.has(t)) return;
+      try {
+        await loadScript(`words/${shardFile(key)}.js`);
+      } catch {
+        // No note has a word starting with these two characters.
+      }
+      const shard: WordShard | undefined = window.TESSELLA_WORDS?.[key];
+      wordCache.set(t, shard ? wordHits(shard, t) : new Set());
+    }),
+  );
+  return (t) => wordCache.get(t);
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -64,18 +87,22 @@ export function setupSearch(): void {
     input.setAttribute("aria-activedescendant", all[active]!.id);
     all[active]!.scrollIntoView?.({ block: "nearest" });
   };
-  const render = () => {
-    results.replaceChildren();
-    active = -1;
-    input.removeAttribute("aria-activedescendant");
+  let seq = 0;
+  const render = async () => {
+    const mine = ++seq;
     if (!docs) return;
     const q = input.value;
     const ts = terms(q);
+    const more = ts.length ? await moreHits(ts) : () => undefined;
+    if (mine !== seq) return;
+    results.replaceChildren();
+    active = -1;
+    input.removeAttribute("aria-activedescendant");
     if (!ts.length) {
       status.textContent = "";
       return;
     }
-    const { hits, total } = search(docs, q);
+    const { hits, total } = search(docs, q, 30, more);
     status.textContent = total ? s.results(total) : s.noResults;
     hits.forEach((h, i) => {
       const li = el("li", "search-hit");
@@ -108,7 +135,7 @@ export function setupSearch(): void {
         await loadScript("search-data.js");
         docs = prepare(window.TESSELLA_SEARCH ?? []);
         status.textContent = "";
-        render();
+        await render();
       } catch {
         status.textContent = s.loadFailed;
       }
@@ -126,7 +153,7 @@ export function setupSearch(): void {
   });
   input.addEventListener("input", () => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(render, docs && docs.length > 5000 ? 120 : 40);
+    timer = window.setTimeout(() => void render(), docs && docs.length > 5000 ? 120 : 40);
   });
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") {
@@ -136,10 +163,12 @@ export function setupSearch(): void {
       e.preventDefault();
       setActive(active - 1);
     } else if (e.key === "Enter") {
+      e.preventDefault();
       window.clearTimeout(timer);
-      if (active < 0) render();
-      const pick = items()[Math.max(active, 0)];
-      pick?.querySelector("a")?.click();
+      void (async () => {
+        if (active < 0) await render();
+        items()[Math.max(active, 0)]?.querySelector("a")?.click();
+      })();
     }
   });
   box.addEventListener("keydown", (e) => {

@@ -88,6 +88,39 @@ export interface VaultSettings {
   templates: { folder: string; dateFormat: string; timeFormat: string };
   attachments: { folder: string; linkStyle: "wiki" | "markdown" };
   graph: GraphPrefs;
+  publish?: Partial<PublishOptions>;
+  publishDir?: string;
+}
+
+export interface PublishOptions {
+  selection: "flagged" | "all";
+  filter: string;
+  title: string;
+  home: string;
+  lang: string;
+  baseUrl: string;
+  properties: boolean;
+  backlinks: boolean;
+  graph: boolean;
+  search: boolean;
+}
+
+export interface PublishPlan {
+  notes: string[];
+  leftOut: number;
+}
+
+export interface PublishReport {
+  notes: number;
+  attachments: number;
+  files: number;
+  bytes: number;
+  privateLinks: number;
+  unresolvedLinks: number;
+  queryBlocks: number;
+  queryErrors: number;
+  searchCut: number;
+  outDir: string;
 }
 
 export interface GroupRule {
@@ -239,6 +272,9 @@ export const api = {
   tql: (query: string, origin: string) => c<TqlResult>("tql", { query, origin, utcOffsetMin: -new Date().getTimezoneOffset() }),
   viewsOf: (path: string, text: string) => c<ViewSpec[]>("views_of", { path, text }),
   graph: (options: GraphOptions) => c<GraphData>("graph", { options }),
+  publishPlan: (options: PublishOptions) => c<PublishPlan>("publish_plan", { options }),
+  publishSite: (options: PublishOptions, outDir: string, utcOffsetMin: number) => c<PublishReport>("publish_site", { options, outDir, utcOffsetMin }),
+  publishOpen: (outDir: string) => c<null>("publish_open", { outDir }),
   /** Saves a pasted or dropped file for `note`; the bytes go as the raw body. */
   attach: (note: string, name: string, bytes: Uint8Array) =>
     c<Attached>("attach", { [RAW]: { body: bytes, headers: { "x-tessella-note": encodeURIComponent(note), "x-tessella-name": encodeURIComponent(name) } } }),

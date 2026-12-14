@@ -149,30 +149,51 @@ pub fn run(args: &Args, files: &[(&str, &[u8])]) -> Result<Report, Error> {
 }
 
 pub fn describe(r: &Report) -> String {
+    let n = |k: usize, one: &str, many: &str| format!("{k} {}", if k == 1 { one } else { many });
     let mut s = format!(
-        "Published {} notes and {} attachments to {} ({} files, {:.1} MB).",
-        r.notes,
-        r.attachments,
+        "Published {} and {} to {} ({}, {:.1} MB).",
+        n(r.notes, "note", "notes"),
+        n(r.attachments, "attachment", "attachments"),
         r.out_dir,
-        r.files,
+        n(r.files, "file", "files"),
         r.bytes as f64 / 1e6
     );
     if r.private_links > 0 {
         s.push_str(&format!(
-            "\n{} links to unpublished notes are shown as plain text.",
-            r.private_links
+            "\n{} shown as plain text.",
+            n(
+                r.private_links,
+                "link to an unpublished note is",
+                "links to unpublished notes are"
+            )
         ));
     }
     if r.unresolved_links > 0 {
         s.push_str(&format!(
-            "\n{} links point to notes that do not exist.",
-            r.unresolved_links
+            "\n{}.",
+            n(
+                r.unresolved_links,
+                "link points to a note that does not exist",
+                "links point to notes that do not exist"
+            )
         ));
     }
     if r.query_errors > 0 {
         s.push_str(&format!(
-            "\n{} of {} query blocks have errors.",
-            r.query_errors, r.query_blocks
+            "\n{} of {} query blocks {}.",
+            r.query_errors,
+            r.query_blocks,
+            if r.query_errors == 1 {
+                "has an error"
+            } else {
+                "have errors"
+            }
+        ));
+    }
+    if r.search_cut > 0 {
+        s.push_str(&format!(
+            "\nThe site is large: past the start of {}, the search finds words by their beginning.",
+            n(r.search_cut, "note", "notes")
         ));
     }
     s
@@ -254,8 +275,8 @@ mod tests {
         assert!(d.path().join("site/A.html").exists());
         assert!(d.path().join("site/_site/site.js").exists());
         let text = describe(&r);
-        assert!(text.contains("Published 1 notes"));
-        assert!(text.contains("1 links to unpublished notes"));
+        assert!(text.contains("Published 1 note and"));
+        assert!(text.contains("1 link to an unpublished note is shown as plain text."));
         // The vault was only read.
         let names: Vec<_> = std::fs::read_dir(&v)
             .unwrap()

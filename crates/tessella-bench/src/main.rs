@@ -432,6 +432,48 @@ fn main() {
             }
             println!("{}", serde_json::to_string_pretty(&rows).unwrap());
         }
+        "publish" => {
+            // Static site export of every note (`--all`), into a fresh folder each
+            // run. The site's own scripts are left out: copying them is a constant
+            // 7.5 MB that does not depend on the vault.
+            let (idx, _) = bench_index(Path::new(&args[2]));
+            let runs: usize = arg(&args, "--runs")
+                .and_then(|r| r.parse().ok())
+                .unwrap_or(3);
+            let base =
+                std::env::temp_dir().join(format!("tessella-bench-site-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&base);
+            fs::create_dir_all(&base).unwrap();
+            let opts = tessella_core::publish::PublishOptions {
+                selection: tessella_core::publish::Selection::All,
+                ..Default::default()
+            };
+            let t = Instant::now();
+            let plan = tessella_core::publish::plan(&idx, &opts).expect("plan");
+            let plan_ms = t.elapsed().as_secs_f64() * 1000.0;
+            let mut times = Vec::new();
+            let mut report = None;
+            for i in 0..runs {
+                let out = base.join(format!("site-{i}"));
+                let t = Instant::now();
+                let r =
+                    tessella_core::publish::export(&idx, &opts, &[], &out, 0, 0).expect("export");
+                times.push(t.elapsed().as_secs_f64() * 1000.0);
+                report = Some(r);
+            }
+            let _ = fs::remove_dir_all(&base);
+            let r = report.expect("at least one run");
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "notes": r.notes, "planned": plan.notes.len(), "plan_ms": plan_ms,
+                    "export_median_ms": median(&mut times), "runs": runs,
+                    "files": r.files, "bytes": r.bytes, "attachments": r.attachments,
+                    "query_blocks": r.query_blocks, "search_cut": r.search_cut, "rss_mb": rss_kb() as f64 / 1024.0,
+                }))
+                .unwrap()
+            );
+        }
         "save-cache" => {
             let (idx, mut iv) = bench_index(Path::new(&args[2]));
             let cf = PathBuf::from(arg(&args, "--cache").expect("--cache FILE"));
@@ -462,7 +504,7 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR | save-cache DIR --cache FILE | open DIR --cache FILE | graph DIR");
+            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR | save-cache DIR --cache FILE | open DIR --cache FILE | graph DIR | publish DIR [--runs N]");
             std::process::exit(2);
         }
     }

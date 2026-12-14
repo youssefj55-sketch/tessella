@@ -66,6 +66,7 @@ write("Suivi/Alpha.md", "---\nstatut: idée\néchéance: 2026-12-20\n---\nA\n");
 write("Suivi/Beta.md", "---\nstatut: en cours\n---\nB\n");
 write("Suivi.tql", "// view: kanban\n// name: Tableau\n// columns: idée, en cours, fini\nTABLE échéance FROM \"Suivi\" GROUP BY statut\n---\n// name: Liste\nTABLE statut, échéance FROM \"Suivi\" SORT file.name\n");
 write("Lectures.base", "filters:\n  and:\n    - file.inFolder(\"Suivi\")\nproperties:\n  statut:\n    displayName: État\nviews:\n  - type: cards\n    name: Cartes\n    order:\n      - file.name\n      - statut\n  - type: table\n    name: Récentes\n    filters: 'file.ctime > now()'\n");
+write("Publique.md", "---\npublish: true\n---\n# Page publique\n\nVoir [[Idées]] et [[Bienvenue]].\n");
 write("Latin1.md", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
 const latin1 = readFileSync(join(vault, "Latin1.md"));
 
@@ -638,6 +639,29 @@ try {
     await sleep(800);
     await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
     await shot("local-graph");
+  });
+
+  await test("publishing exports only the published notes as a site", async () => {
+    const out = join(base, "site");
+    await keys("^p", "static site");
+    await until("palette", () => exec("return document.querySelector('[role=option]')?.textContent.includes('static site')"));
+    await keys(ENTER);
+    await until("plan", () => exec("return /^1 note will be published/.test(document.querySelector('.publish-preview')?.textContent ?? '')"));
+    await exec("const i = document.querySelector('.publish-form input[id$=dir]'); i.value = arguments[0]; i.dispatchEvent(new Event('input')); return true;", out);
+    await until("enabled", () => exec("return document.querySelector('.publish-form .primary')?.disabled === false"));
+    await shot("publish");
+    await clickOnce(".publish-form .primary");
+    await until("report", () => exec("return /^Published 1 note/.test(document.querySelector('.publish-result')?.textContent ?? '')"), 20000);
+    for (const f of ["index.html", "Publique.html", ".tessella-site", "_site/site.js", "_site/search-data.js"]) if (!existsSync(join(out, f))) throw new Error(`missing ${f}`);
+    if (existsSync(join(out, "Idées.html")) || existsSync(join(out, "Bienvenue.html"))) throw new Error("an unpublished note was exported");
+    const page = readFileSync(join(out, "Publique.html"), "utf8");
+    if (page.includes("Idées.html") || !page.includes("Idées")) throw new Error("the private link is not plain text");
+    const unnamed = await exec(`return [...document.querySelectorAll('.publish-form button, .publish-form input, .publish-form select')].filter((el) => !(el.getAttribute('aria-label') || el.textContent.trim() || (el.id && document.querySelector('label[for="' + el.id + '"]')))).map((el) => el.outerHTML.slice(0, 80));`);
+    if (unnamed.length) throw new Error(unnamed.join("\n"));
+    const saved = await exec("return document.querySelector('.publish-form input[id$=dir]').value");
+    if (saved !== out) throw new Error(saved);
+    await keys("\uE00C");
+    await until("closed", () => exec("return document.querySelector('.publish-form') === null"));
   });
 
   await test("settings switch the language and the theme", async () => {

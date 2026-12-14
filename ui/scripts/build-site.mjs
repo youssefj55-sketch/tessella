@@ -3,7 +3,7 @@
 // from a folder. The application embeds these files when it is compiled.
 
 import { build } from "vite";
-import { rmSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,8 +17,29 @@ const entries = [
   ["mermaid", "src/site/mermaid.ts"],
   ["highlight", "src/site/highlight.ts"],
 ];
+// Every npm package that ends up in a bundle, found from the modules the
+// bundler read, so its licence can be shipped with the site.
+const packages = new Map();
+function packageOf(id) {
+  const m = /^(.*[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+)/.exec(id.replace(/^\0/, "").split("?")[0]);
+  return m ? m[1] : null;
+}
+const collect = {
+  name: "tessella-licences",
+  generateBundle(_, bundle) {
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== "chunk") continue;
+      for (const id of Object.keys(chunk.modules)) {
+        const dir = packageOf(id);
+        if (dir && !packages.has(dir)) packages.set(dir, JSON.parse(readFileSync(join(dir, "package.json"), "utf8")));
+      }
+    }
+  },
+};
+
 for (const [name, entry] of entries) {
   await build({
+    plugins: [collect],
     root: ui,
     configFile: false,
     logLevel: "warn",
@@ -51,6 +72,20 @@ writeFileSync(
   katexCss,
   readFileSync(katexCss, "utf8").replace(/,\s*url\(data:font\/(?:woff|ttf|truetype);base64,[^)]*\)\s*format\("(?:woff|truetype)"\)/g, ""),
 );
+
+// The licences of the bundled packages, in one file shipped in each site.
+const licenceFile = (dir) => readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f));
+const parts = [
+  "Tessella's site script is free software under the GNU General Public License,\nversion 3 or later. The files in this folder also contain the packages below,\neach under its own licence.\n",
+];
+for (const [dir, pkg] of [...packages].sort((a, b) => a[1].name.localeCompare(b[1].name) || a[1].version.localeCompare(b[1].version))) {
+  const f = licenceFile(dir);
+  const text = f ? readFileSync(join(dir, f), "utf8").trim() : `Licence: ${pkg.license ?? "see the package"} (no licence file in the package)`;
+  parts.push(`${"=".repeat(72)}\n${pkg.name} ${pkg.version} (${pkg.license ?? "licence in the text below"})\n${"=".repeat(72)}\n${text}\n`);
+}
+writeFileSync(join(out, "LICENSES.txt"), parts.join("\n"));
+if (!existsSync(join(out, "LICENSES.txt"))) throw new Error("no licence file");
+console.log(`LICENSES.txt: ${packages.size} packages`);
 
 let total = 0;
 const walk = (d) => {

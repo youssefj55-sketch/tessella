@@ -19,6 +19,7 @@ import { localDate, wantsDoneDate } from "./ui/tql";
 import { ViewFile, type ViewFileHost } from "./ui/views";
 import { GRAPH_PATH, type GraphHost, GraphView, LocalGraphPanel } from "./ui/graph";
 import { KIND_TAG, KIND_UNRESOLVED } from "./graph/view";
+import { openPublishDialog } from "./ui/publish";
 
 export interface Platform {
   pickFolder(title: string): Promise<string | null>;
@@ -867,6 +868,16 @@ export class App implements NoteHost, PanelHost {
     await this.open(GRAPH_PATH, { newTab: true });
   }
 
+  /** The dialog that exports the published notes as a static site. */
+  openPublish(): void {
+    openPublishDialog({
+      pickFolder: (title) => this.platform.pickFolder(title),
+      vaultSettings: () => this.vaultSet,
+      saveVaultSettings: (v) => this.applyVaultSettings(v),
+      noteNames: () => this.listing.files.filter((f) => f.kind === "note").map((f) => f.path.replace(/\.md$/, "")),
+    });
+  }
+
   searchFor(q: string): void {
     this.left.hidden = false;
     this.left.show("search");
@@ -1357,6 +1368,7 @@ export class App implements NoteHost, PanelHost {
       { id: "view:new", name: () => t("cmd.view-new"), when: vault, run: () => this.newView() },
       { id: "view:calendar", name: () => t("cmd.view-calendar"), when: vault, run: () => this.showRight("calendar") },
       { id: "graph:open", name: () => t("cmd.graph-open"), keys: ["Mod+G"], when: vault, run: () => this.openGraph() },
+      { id: "publish:site", name: () => t("cmd.publish"), when: vault, run: () => this.openPublish() },
       { id: "graph:local", name: () => t("cmd.graph-local"), keys: ["Mod+Shift+G"], when: vault, run: () => this.showRight("localgraph") },
       { id: "template:insert", name: () => t("cmd.template-insert"), keys: ["Alt+T"], when: note, run: () => this.insertTemplate() },
       { id: "template:new-note", name: () => t("cmd.template-new-note"), keys: ["Alt+N"], when: vault, run: () => this.newFromTemplate() },

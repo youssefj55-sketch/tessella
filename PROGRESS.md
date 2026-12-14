@@ -408,3 +408,70 @@ de 1,6 à 6,8 i/s.
   - disposition en Rust compilé en WebAssembly, ou en plusieurs workers ;
   - première position des nœuds par dossier ;
   - transfert binaire du graphe au lieu de JSON (10 Mo à 100 000 nœuds).
+
+## M7 — Publication en site statique : terminé (ADR 0016, docs/PUBLISH.md)
+
+### Fait
+
+- Export d'un vault en site HTML statique par le cœur Rust (`publish.rs`), sans
+  service payant ni compte : commande « Publier le site » dans l'application et
+  `tessella publish` en ligne de commande (page de manuel mise à jour).
+- Sélection : par défaut, seules les notes avec `publish: true` partent ; option
+  « toutes les notes » avec filtre. Un lien vers une note non publiée devient du texte
+  simple, sans nom de cible dans la page ; un lien mort aussi. Les requêtes TQL sont
+  exécutées au moment de l'export.
+- Contenu : liens résolus en chemins relatifs, encadrés repliables, KaTeX, coloration du
+  code, Mermaid, backlinks, propriétés, pages de tags, graphe, recherche côté client.
+  Le site marche ouvert depuis `file://` et sur tout hébergeur statique ; chaque page
+  porte une politique de sécurité (CSP) et ne charge rien hors du dossier.
+- Sortie atomique (dossier temporaire puis échange) et déterministe ; pages rendues en
+  parallèle et écrites au fil de l'eau.
+- Grands sites : au-delà de 40 Mo de texte, l'index de recherche garde le début de
+  chaque note et un index de mots par préfixe, chargé à la demande, couvre le reste.
+- Licences de toutes les bibliothèques embarquées (112 paquets) copiées dans
+  `_site/LICENSES.txt`.
+- Boîte de dialogue « Publier » : aperçu du nombre de notes, dossier de sortie, options,
+  bouton pour ouvrir le site exporté.
+
+### Tests
+
+- Cœur : 6 tests d'export (confidentialité des liens, h1 unique, index de mots,
+  coupe des textes aux limites de caractères). Couverture `publish.rs` 93,94 % des
+  lignes ; cœur 92,97 %.
+- Application : test d'ouverture limité aux sites exportés.
+- UI : tests vitest du dialogue et de la recherche du site.
+- e2e application : export depuis le dialogue (26/26).
+- e2e site (`ui/e2e/site.mjs`, MiniBrowser) : fichiers attendus, aucun texte privé,
+  liens, encadrés, maths, code, Mermaid, backlinks, recherche, graphe, aucune requête
+  hors du dossier.
+
+### Mesures
+
+Export par le cœur (`tessella-bench publish`, médiane) :
+
+| Vault | Export | Taille | Mémoire max |
+|---|---|---|---|
+| 1 000 notes | 125 ms | 12 Mo | 51 Mo |
+| 10 000 notes | 1,5 à 1,7 s | 130 Mo | 137 Mo |
+| 100 000 notes | 25,5 s | 1,08 Go | 1 014 Mo |
+
+Site ouvert dans MiniBrowser (rendu logiciel, `ui/e2e/site-bench.mjs`) :
+
+| Mesure | 10 000 notes | 100 000 notes |
+|---|---|---|
+| Page de note prête (DOMContentLoaded) | 7 ms | 8 ms |
+| Page de note chargée | 87 ms | 472 ms |
+| Ouverture de la recherche | 1,1 s | 1,6 s |
+| Requête (saisie comprise) | 191 à 216 ms | 344 à 410 ms |
+| Page du graphe | 0,4 s | 4,0 s |
+
+Les requêtes trouvent le bon nombre de notes (1, 10 et 100) aux deux tailles.
+
+### Ce qui reste
+
+- À 100 000 notes, l'export prend 25 s et 1 Go de mémoire ; les données de navigation
+  pèsent 5,3 Mo et retardent l'événement `load` (472 ms).
+- Au-delà de 40 Mo de texte, la recherche trouve les mots par leur début seulement,
+  hors du début de chaque note.
+- Un site minimal pèse 7,7 Mo à cause de KaTeX, Mermaid et des langages de code.
+- Pas encore de thème personnalisable pour le site.

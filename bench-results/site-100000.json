@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-13T05:25:03.514Z",
+  "notes": 100000,
+  "cli_export_ms": 38457,
+  "cli_report": "Published 100000 notes and 0 attachments to /tmp/tessella-site-bench-JtX9Fy/site (100144 files, 1087.0 MB).\nThe site is large: past the start of 100000 notes, the search finds words by their beginning.",
+  "site_bytes": 1086972563,
+  "search_data_bytes": 50650232,
+  "nav_data_bytes": 5300023,
+  "graph_data_bytes": 11084087,
+  "note_page_ready_ms": 8,
+  "note_page_load_ms": 472,
+  "search_open_ms": 1644,
+  "search": [
+    {
+      "query": "zxqrareten",
+      "ms": 353,
+      "status": "10 notes"
+    },
+    {
+      "query": "zxqrarehundred",
+      "ms": 410,
+      "status": "100 notes"
+    },
+    {
+      "query": "zxqrareone",
+      "ms": 344,
+      "status": "1 note"
+    },
+    {
+      "query": "Note 033325",
+      "ms": 403,
+      "status": "6 notes"
+    }
+  ],
+  "graph_page_ms": 4013
+}

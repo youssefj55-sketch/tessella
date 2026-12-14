@@ -1,125 +1,130 @@
 {
-  "date": "2026-12-13T04:17:37.520Z",
+  "date": "2026-12-13T07:40:02.316Z",
   "results": [
     {
       "name": "opens the vault from a file argument",
       "ok": true,
-      "ms": 162
+      "ms": 186
     },
     {
       "name": "live preview draws links, tasks, math and properties",
       "ok": true,
-      "ms": 76
+      "ms": 123
     },
     {
       "name": "typing is saved to disk",
       "ok": true,
-      "ms": 917
+      "ms": 864
     },
     {
       "name": "ticking a task in live preview edits the file",
       "ok": true,
-      "ms": 631
+      "ms": 629
     },
     {
       "name": "quick switcher opens a note by fuzzy name (Ctrl+O)",
       "ok": true,
-      "ms": 190
+      "ms": 221
     },
     {
       "name": "clicking a wikilink follows it and back returns (Alt+←)",
       "ok": true,
-      "ms": 113
+      "ms": 112
     },
     {
       "name": "backlinks and unlinked mentions are listed",
       "ok": true,
-      "ms": 680
+      "ms": 594
     },
     {
       "name": "search finds text and shows the time",
       "ok": true,
-      "ms": 550
+      "ms": 972
     },
     {
       "name": "renaming from the title updates links in other notes",
       "ok": true,
-      "ms": 199
+      "ms": 180
     },
     {
       "name": "changes made by another program appear in the open note",
       "ok": true,
-      "ms": 284
+      "ms": 287
     },
     {
       "name": "an edit made while another program changed the file is merged",
       "ok": true,
-      "ms": 738
+      "ms": 728
     },
     {
       "name": "reading view renders math, callouts and code (Ctrl+E)",
       "ok": true,
-      "ms": 247
+      "ms": 176
     },
     {
       "name": "a file that is not UTF-8 opens read-only and is never rewritten",
       "ok": true,
-      "ms": 50
+      "ms": 44
     },
     {
       "name": "new note (Ctrl+N) and delete to the trash",
       "ok": true,
-      "ms": 1401
+      "ms": 1263
     },
     {
       "name": "history keeps versions outside the vault",
       "ok": true,
-      "ms": 215
+      "ms": 162
     },
     {
       "name": "renaming a heading or a block id updates the links to it",
       "ok": true,
-      "ms": 655
+      "ms": 659
     },
     {
       "name": "git: create a repository, commit, and synchronise with another clone",
       "ok": true,
-      "ms": 999
+      "ms": 969
     },
     {
       "name": "query blocks show live results and tick tasks in other notes",
       "ok": true,
-      "ms": 528
+      "ms": 578
     },
     {
       "name": "daily notes, calendar and templates",
       "ok": true,
-      "ms": 2402
+      "ms": 2352
     },
     {
       "name": "views: kanban moves, table edits and Bases files",
       "ok": true,
-      "ms": 685
+      "ms": 782
     },
     {
       "name": "pasted and dropped files are saved in the vault and linked",
       "ok": true,
-      "ms": 1661
+      "ms": 1580
     },
     {
       "name": "callouts and diagrams are drawn in live preview",
       "ok": true,
-      "ms": 1464
+      "ms": 1483
     },
     {
       "name": "graph: WebGL view of the vault, keyboard moves and the local graph",
       "ok": true,
-      "ms": 1861
+      "ms": 1885
+    },
+    {
+      "name": "publishing exports only the published notes as a site",
+      "ok": true,
+      "ms": 372
     },
     {
       "name": "settings switch the language and the theme",
       "ok": true,
-      "ms": 841
+      "ms": 724
     },
     {
       "name": "every control can be reached with the keyboard and has a name",

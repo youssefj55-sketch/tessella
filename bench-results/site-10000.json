@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-13T05:24:56.018Z",
+  "notes": 10000,
+  "cli_export_ms": 2704,
+  "cli_report": "Published 10000 notes and 0 attachments to /tmp/tessella-site-bench-XajVha/site (10065 files, 138.4 MB).",
+  "site_bytes": 138392223,
+  "search_data_bytes": 37103861,
+  "nav_data_bytes": 530023,
+  "graph_data_bytes": 980616,
+  "note_page_ready_ms": 7,
+  "note_page_load_ms": 87,
+  "search_open_ms": 1092,
+  "search": [
+    {
+      "query": "zxqrareten",
+      "ms": 216,
+      "status": "10 notes"
+    },
+    {
+      "query": "zxqrarehundred",
+      "ms": 214,
+      "status": "100 notes"
+    },
+    {
+      "query": "zxqrareone",
+      "ms": 199,
+      "status": "1 note"
+    },
+    {
+      "query": "Note 003306",
+      "ms": 191,
+      "status": "5 notes"
+    }
+  ],
+  "graph_page_ms": 422
+}
