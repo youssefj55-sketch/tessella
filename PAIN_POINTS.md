@@ -23,13 +23,13 @@ Décision : **natif** (fonction intégrée), **justifié** (non fait, avec raiso
 | P13 | Lier/intégrer une plage de titres ou de blocs (73 réponses) | forum | **natif** : `![[Note#A..C]]`. |
 | P14 | Export PDF sur mobile (111 réponses) | forum | **justifié** : Tessella cible le bureau Ubuntu ; pas d'app mobile en v1. |
 | P15 | Taille/alignement/zoom des diagrammes Mermaid (51 + 19 réponses) | forum | **natif**. |
-| P16 | Mises à jour automatiques des plugins | forum | **natif** : opt-in, avec affichage des permissions nouvelles avant mise à jour. |
+| P16 | Mises à jour automatiques des plugins | forum | **Résolu** (M9, docs/PLUGINS.md) : pas de mise à jour automatique ni de catalogue ; une mise à jour s'installe à la main, et une extension qui demande une permission de plus reste arrêtée jusqu'à ce que la nouvelle liste soit relue et acceptée. Un catalogue avec mises à jour en un clic n'est pas fait : il demanderait un serveur et une signature des extensions. |
 | P17 | Comparer les instantanés de récupération | forum | **natif** : diff entre deux versions quelconques. |
 | P18 | Désactiver la recherche floue / la ralentir (debounce) | forum | **natif** : réglage « correspondance exacte » ; recherche sans debounce nécessaire car < 50 ms. |
 | P19 | Pas d'assistance Markdown dans les maths | forum | **natif**. |
 | P20 | Gros vaults lents (démarrage, indexation) | articles, forum « performance » | **natif** : cœur Rust, cache d'index persistant, indexation parallèle. Mesuré dans BENCHMARK_REPORT.md. |
 | P21 | Consommation mémoire d'Electron | articles | **natif** : Tauri + WebKitGTK système, pas de Chromium embarqué. |
-| P22 | Plugins qui ont un accès total au disque et au réseau | articles sécurité | **natif** : sandbox + permissions. |
+| P22 | Plugins qui ont un accès total au disque et au réseau | articles sécurité | **Résolu** (M9, ADR 0018) : chaque extension tourne dans un Web Worker sans accès au réseau ni au stockage ; lecture, écriture, éditeur et chaque hôte réseau sont des permissions accordées coffre par coffre, vérifiées à chaque appel. |
 | P23 | Licence propriétaire, code fermé | articles | **natif** : GPL-3.0. |
 | P24 | Conflits de sync qui perdent des modifications | forum (sync) | **natif** : fusion à trois voies ; en cas de conflit non fusionnable, les deux versions sont gardées dans le fichier avec marqueurs lisibles et l'historique conserve tout. |
 | P25 | Paquet Linux : AppImage/Snap/Flatpak, intégration système moyenne | forum Linux | **natif** : `.deb` + dépôt APT signé, suit thème/accent Ubuntu. |

@@ -1,0 +1,9 @@
+{
+  "id": "wikipedia-summary",
+  "name": "Wikipedia summary",
+  "version": "1.0.0",
+  "description": "Replaces the selected title with the summary of its English Wikipedia article, as a quote with its source.",
+  "author": "Tessella",
+  "api": 1,
+  "permissions": ["editor", "network:en.wikipedia.org"]
+}

@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { h } from "./dom";
 import { show } from "./modal";
 import { clock } from "./periodic";
+import { pluginsSection, type PluginsPart } from "./pluginsettings";
 
 export interface VaultSettingsPart {
   settings: VaultSettings;
@@ -12,7 +13,7 @@ export interface VaultSettingsPart {
   apply: (v: VaultSettings) => Promise<void>;
 }
 
-export function settingsDialog(current: Settings, apply: (s: Settings) => Promise<void>, vault?: VaultSettingsPart): void {
+export function settingsDialog(current: Settings, apply: (s: Settings) => Promise<void>, vault?: VaultSettingsPart, plugins?: PluginsPart): void {
   let s = { ...current };
   const update = async (patch: Partial<Settings>) => {
     s = { ...s, ...patch };
@@ -75,6 +76,7 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     h("p", { class: "muted small" }, t("settings.noTelemetry")),
   );
   if (vault) body.append(vaultSection(vault, row, select, toggle));
+  if (plugins) body.append(pluginsSection(plugins));
   show(t("settings.title"), body);
 }
 

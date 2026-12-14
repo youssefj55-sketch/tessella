@@ -1125,13 +1125,14 @@ impl Workspace {
         }
     }
 
-    pub fn render(&self, path: &str, text: &str) -> String {
+    pub fn render(&self, path: &str, text: &str, remote_media: bool) -> String {
         let res = IndexResolver {
             idx: &self.index,
             asset_base: &self.asset_base,
         };
         let opts = RenderOptions {
             frame_prefixes: vec![self.asset_base.clone()],
+            remote_media,
             ..Default::default()
         };
         render::render(text, path, &res, &opts)
@@ -1645,7 +1646,7 @@ mod tests {
             ("pic.png", "p"),
             ("f/c.md", "c"),
         ]);
-        let html = w.render("a.md", &w.read("a.md").unwrap().text);
+        let html = w.render("a.md", &w.read("a.md").unwrap().text, true);
         assert!(
             html.contains("asset://localhost/") && html.contains("pic.png"),
             "{html}"

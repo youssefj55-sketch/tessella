@@ -67,6 +67,7 @@ write("Suivi/Beta.md", "---\nstatut: en cours\n---\nB\n");
 write("Suivi.tql", "// view: kanban\n// name: Tableau\n// columns: idée, en cours, fini\nTABLE échéance FROM \"Suivi\" GROUP BY statut\n---\n// name: Liste\nTABLE statut, échéance FROM \"Suivi\" SORT file.name\n");
 write("Lectures.base", "filters:\n  and:\n    - file.inFolder(\"Suivi\")\nproperties:\n  statut:\n    displayName: État\nviews:\n  - type: cards\n    name: Cartes\n    order:\n      - file.name\n      - statut\n  - type: table\n    name: Récentes\n    filters: 'file.ctime > now()'\n");
 write("Publique.md", "---\npublish: true\n---\n# Page publique\n\nVoir [[Idées]] et [[Bienvenue]].\n");
+write("Progrès.md", "# Progrès\n\n```progress\n3/4 Tâches\n1/2 Relire\n```\n\nFin.\n");
 write("Latin1.md", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
 const latin1 = readFileSync(join(vault, "Latin1.md"));
 
@@ -733,6 +734,96 @@ try {
     if (saved !== out) throw new Error(saved);
     await keys("\uE00C");
     await until("closed", () => exec("return document.querySelector('.publish-form') === null"));
+  });
+
+  await test("extensions: install with consent, sandbox, commands, code blocks, a hung one is stopped", async () => {
+    // Three plugins outside the vault: the progress example, a probe of the sandbox, one that hangs.
+    const src = join(base, "plugins-src");
+    const plugin = (id, permissions, main) => {
+      mkdirSync(join(src, id), { recursive: true });
+      writeFileSync(join(src, id, "manifest.json"), JSON.stringify({ id, name: id[0].toUpperCase() + id.slice(1), version: "1.0.0", api: 1, permissions }));
+      writeFileSync(join(src, id, "main.js"), main);
+    };
+    plugin("progress", [], readFileSync(join(repo, "examples/plugins/progress/main.js"), "utf8"));
+    plugin(
+      "probe",
+      ["vault:read"],
+      `tessella.commands.add({ id: "probe", name: "Probe the sandbox", run: async () => {
+        tessella.statusBar.set("probing");
+        const out = {};
+        for (const n of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts", "indexedDB", "caches", "Worker", "BroadcastChannel"]) out[n] = typeof self[n];
+        try { await tessella.net.fetch("https://example.org/"); out.net = "allowed"; } catch (e) { out.net = e.message; }
+        try { await tessella.vault.read(".obsidian/app.json"); out.hidden = "allowed"; } catch (e) { out.hidden = e.message; }
+        try { await tessella.vault.write("x.md", "x"); out.write = "allowed"; } catch (e) { out.write = e.message; }
+        try { (0, eval)("1"); out.eval = "allowed"; } catch (e) { out.eval = "blocked"; }
+        out.read = (await tessella.vault.read("Projets/Plan.md")).length;
+        const bad = Object.keys(out).filter((k) => out[k] !== "undefined" && !["net", "hidden", "write", "eval", "read"].includes(k));
+        if (!/no permission network:example.org/.test(out.net)) bad.push("net");
+        if (!/Not a path/.test(out.hidden)) bad.push("hidden");
+        if (!/no permission vault:write/.test(out.write)) bad.push("write");
+        if (out.eval !== "blocked") bad.push("eval");
+        if (!(out.read > 10)) bad.push("read");
+        tessella.statusBar.set(bad.length ? "probe FAIL " + bad.join(",") : "probe ok");
+        if (bad.length) tessella.notice(JSON.stringify(out));
+      }});`,
+    );
+    plugin("hang", [], `tessella.commands.add({ id: "hang", name: "Hang forever", run() { for (;;) {} } });`);
+    const install = async (id, consent) => {
+      await keys("^,");
+      await until("settings", () => exec("return document.querySelector('.settings-plugins input[type=text]') !== null"));
+      await exec("const i = document.querySelector('.settings-plugins input[type=text]'); i.value = arguments[0]; return true;", join(src, id));
+      await clickOnce(".settings-plugins .primary");
+      const text = await until("consent", () => exec("const q = document.querySelector('.plugin-consent'); return q && !q.hidden && q.textContent"));
+      if (!consent.test(text)) throw new Error(`consent: ${text}`);
+      await shot(`plugin-consent-${id}`);
+      await clickOnce(".plugin-consent .primary");
+      const state = await until(`${id} on`, () => exec("const t = document.querySelector(arguments[0])?.textContent; return /started in [0-9.]+ ms/.test(t) ? t : JSON.stringify({ t, notices: [...document.querySelectorAll('.notice')].map((n) => n.textContent) }) + '#'", `.plugin-row[data-plugin=${id}] .plugin-state`).then((v) => (v.endsWith("#") ? Promise.reject(new Error(v)) : v)), 15000);
+      await keys("\uE00C");
+      await until("closed", () => exec("return document.querySelector('.settings') === null"));
+      return Number(/started in ([0-9.]+) ms/.exec(state)[1]);
+    };
+    const runCommand = async (name) => {
+      await keys("^p", name);
+      await until("palette", () => exec("return document.querySelector('[role=option]')?.textContent.includes(arguments[0])", name));
+      await keys(ENTER);
+    };
+    const startMs = [await install("progress", /No access to your notes or to the network/), await install("probe", /Read every note of the vault/)];
+    for (const id of ["progress", "probe"]) if (!existsSync(join(base, "data/tessella/plugins", id, "manifest.json"))) throw new Error(`${id} not installed globally`);
+    if (readdirSync(vault).some((f) => /plugin/i.test(f))) throw new Error("plugin files were written in the vault");
+
+    // The sandbox: no network, no storage, no hidden files, no permission it was not given.
+    await runCommand("Probe the sandbox");
+    const probe = await until("probe", () => exec("const t = [...document.querySelectorAll('.plugin-status')].map((e) => e.textContent).find((t) => t.startsWith('probe ')); return t || JSON.stringify({ status: document.querySelector('.statusbar').textContent, notices: [...document.querySelectorAll('.notice')].map((n) => n.textContent) }) + '#'").then((v) => (v.endsWith("#") ? Promise.reject(new Error(v)) : v)));
+    if (probe !== "probe ok") throw new Error(`${probe}: ${await exec("return [...document.querySelectorAll('.notice')].map((n) => n.textContent).join(' | ')")}`);
+    if (existsSync(join(vault, "x.md"))) throw new Error("the probe wrote a note");
+
+    // A code block drawn by the plugin, in live preview and in the reading view.
+    await click(".tree [data-path='Progrès.md']");
+    await until("Progrès", () => exec("return document.querySelector('.title-input').value === 'Progrès'"));
+    const drawn = (css) => exec("return [...document.querySelectorAll(arguments[0])].map((e) => e.textContent).join(';')", css);
+    await until("live block", async () => {
+      if (/75 %.*Tâches.*50 %.*Relire/s.test(await drawn(".note-view:not([hidden]) .cm-query .plugin-block-body"))) return true;
+      throw new Error(await exec("return document.querySelector('.note-view:not([hidden]) .cm-content')?.innerHTML.slice(0, 600)"));
+    });
+    await shot("plugin-block");
+    await keys("^e");
+    await until("reading block", async () => /75 %.*Tâches/.test(await drawn(".note-view:not([hidden]) .reading .plugin-block-body")));
+    await keys("^e");
+
+    // A plugin stuck in a loop is stopped; the interface keeps working.
+    await install("hang", /No access/);
+    await runCommand("Hang forever");
+    await until("hang stopped", () => exec("return [...document.querySelectorAll('.notices .notice')].some((n) => /Hang stopped answering/.test(n.textContent))"), 30000);
+    await keys("^o", "Courses");
+    await until("switcher", () => exec("return document.querySelector('[role=option]')?.textContent.includes('Courses')"));
+    await keys(ENTER);
+    await until("Courses", () => exec("return document.querySelector('.title-input').value === 'Courses'"));
+    await keys("^,");
+    await until("settings", () => exec("return /stopped answering/.test(document.querySelector('.plugin-row[data-plugin=hang] .plugin-state')?.textContent)"));
+    await shot("extensions");
+    await keys("\uE00C");
+    writeFileSync(join(repo, "bench-results/plugins.json"), JSON.stringify({ date: new Date().toISOString(), startMs }, null, 2));
+    await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
   });
 
   await test("settings switch the language and the theme", async () => {

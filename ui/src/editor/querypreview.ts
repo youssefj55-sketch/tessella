@@ -1,11 +1,13 @@
 // Live preview of query blocks: a fenced ```tql``` (or ```query```,
 // ```dataview```) block is shown as its result until the cursor enters it,
 // like the properties block. Results are refreshed when the vault changes.
+// Code blocks of the languages that plugins draw are shown the same way.
 
 import { type EditorState, Facet, StateEffect, StateField, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { t } from "../i18n";
 import { QUERY_LANGS, renderQueryBlock, type QueryHost } from "../ui/tql";
+import { isPluginLang } from "../plugins/blocks";
 
 export const queryHost = Facet.define<QueryHost, QueryHost | null>({ combine: (v) => v[0] ?? null });
 
@@ -33,7 +35,7 @@ export function findQueryBlocks(doc: Text): QueryBlock[] {
     }
     const close = new RegExp(`^ {0,3}${open.fence[0] === "`" ? "`" : "~"}{${open.fence.length},}\\s*$`).exec(text);
     if (close) {
-      if (QUERY_LANGS.has(open.lang)) out.push({ from: open.from, to: line.to, lang: open.lang, src: open.body.join("\n") });
+      if (QUERY_LANGS.has(open.lang) || isPluginLang(open.lang)) out.push({ from: open.from, to: line.to, lang: open.lang, src: open.body.join("\n") });
       open = null;
     } else open.body.push(text);
   }
@@ -63,8 +65,9 @@ class QueryWidget extends WidgetType {
     edit.type = "button";
     edit.className = "cm-query-edit";
     edit.textContent = "</>";
-    edit.title = t("tql.edit");
-    edit.setAttribute("aria-label", t("tql.edit"));
+    const label = QUERY_LANGS.has(this.lang) ? t("tql.edit") : t("plugins.editBlock");
+    edit.title = label;
+    edit.setAttribute("aria-label", label);
     edit.addEventListener("mousedown", (e) => {
       e.preventDefault();
       // The widget may have moved; find this block again.
@@ -115,7 +118,8 @@ export const queryPreview = StateField.define<QueryState>({
     const refresh = tr.effects.some((e) => e.is(refreshQueries));
     if (refresh) generation++;
     if (!tr.docChanged && !tr.selection && !refresh) return value;
-    const blocks = tr.docChanged ? findQueryBlocks(tr.state.doc) : value.blocks;
+    // A refresh also finds blocks of languages a plugin started drawing.
+    const blocks = tr.docChanged || refresh ? findQueryBlocks(tr.state.doc) : value.blocks;
     // Only the block holding the cursor shows its source.
     return { blocks, deco: decorate(tr.state, blocks) };
   },

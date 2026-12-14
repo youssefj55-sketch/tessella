@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/build-site.mjs",
     "build:site": "node scripts/build-site.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p ../examples/plugins",
     "lint": "eslint src tests e2e scripts",
     "test": "vitest run",
     "coverage": "vitest run --coverage",

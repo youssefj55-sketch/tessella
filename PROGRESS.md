@@ -556,3 +556,62 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
 - Un renommage est une suppression suivie d'une création.
 - Le démarrage de systemd dans un conteneur Ubuntu 26.04 n'a pas pu être testé ici
   (limite du bac à sable : `RLIMIT_CORE`) ; la CI ne le lance que sur Ubuntu 24.04.
+
+## M9 — Extensions isolées et API typée : terminé (ADR 0018, docs/PLUGINS.md)
+
+### Fait
+
+- Côté Rust (`tessella-app/src/plugins.rs`) : manifeste vérifié, installation copiée de
+  façon atomique (fichiers ordinaires seulement, 16 Mio au plus), activation coffre par
+  coffre hors du coffre avec la liste exacte des permissions acceptées, données propres à
+  chaque extension (1 Mio), désactivation d'une mise à jour qui demande une permission de
+  plus.
+- Réseau des extensions (`plugin_fetch`) : `https://` vers un nom d'hôte de la liste,
+  sans redirection, adresses IP publiques seulement (résolveur qui refuse réseau local,
+  boucle locale et adresses réservées), en-têtes qui changent la cible refusés, réponse
+  coupée à 10 Mio.
+- Côté application : chaque extension dans son propre Web Worker (script d'amorçage qui
+  retire réseau et stockage, API figée), politique de sécurité `worker-src 'self' blob:`,
+  hôte qui vérifie chaque appel (permissions, chemins, types, limites), surveillance par
+  « ping » qui arrête une extension bloquée.
+- API 1 : commandes, barre d'état, notifications, blocs de code dessinés (dans l'aperçu
+  en direct et la vue lecture), coffre (liste, lecture, recherche, écriture, corbeille),
+  éditeur, événements (ouverture, enregistrement, changement du coffre), données, réseau.
+  Types publiés dans `examples/plugins/tessella.d.ts`.
+- Réglages → Extensions : installer depuis un dossier, permissions affichées en clair
+  avant l'activation, état (« démarrée en N ms », « a cessé de répondre »), revoir,
+  désactiver, retirer.
+- Trois exemples : barres de progression, temps de lecture, résumé Wikipédia ; leurs types
+  sont vérifiés par `npm run typecheck` (donc en CI).
+- Correction de vie privée trouvée en route : la vue lecture chargeait les images
+  distantes même quand le réglage « médias distants » était coupé. Une image distante y
+  devient maintenant un lien, et le nettoyage retire tout `src` distant ; le rendu d'une
+  extension n'affiche jamais de média distant.
+
+### Tests
+
+- Rust : 8 tests des extensions (manifeste, permissions, installation, activation, mise à
+  jour avec nouvelle permission, données, hôtes et adresses refusés, en-têtes) et 1 test
+  du rendu sans médias distants.
+- UI : 9 tests vitest (chemins et hôtes, langages de blocs, amorçage qui retire les
+  globales, API conforme au fichier de types, appels accordés et refusés, événements,
+  données, réseau, extension qui ne répond plus, rendu trop lent, erreur de syntaxe).
+- e2e application (28/28) dans le vrai WebKit : installation avec consentement depuis les
+  réglages, extension sonde qui vérifie que `fetch`, `XMLHttpRequest`, `WebSocket` et
+  `importScripts` sont absents, qu'`eval` est bloqué, que le réseau et l'écriture sans
+  permission sont refusés et que `.git/` est inaccessible ; commande lancée depuis la
+  palette ; bloc dessiné en aperçu en direct et en vue lecture ; extension bloquée arrêtée
+  pendant que l'application reste utilisable.
+
+### Mesures
+
+| Mesure | Résultat |
+|---|---|
+| Démarrage d'une extension (du chargement du script à « prête ») | 9 ms et 7 ms (e2e, build release sous Xvfb, `bench-results/plugins.json`) |
+
+### Ce qui reste
+
+- Pas de catalogue ni de mise à jour en un clic (voir PAIN_POINTS P16).
+- Une extension ne peut pas ajouter de panneau ni de vue.
+- Une extension qui consomme beaucoup de mémoire tout en répondant aux « pings » n'est
+  pas arrêtée.

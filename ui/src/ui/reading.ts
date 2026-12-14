@@ -6,13 +6,25 @@ import { LanguageDescription } from "@codemirror/language";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import { renderQueryBlock, type QueryHost } from "./tql";
 import { foldableCallouts } from "../editor/blockpreview";
+import { isPluginLang } from "../plugins/blocks";
 
 let mermaidId = 0;
 
 /** Runs (or re-runs) the query blocks of a reading view. */
 export function runQueries(root: HTMLElement, host: QueryHost): Promise<void>[] {
   const jobs: Promise<void>[] = [];
+  // Code blocks of a language a plugin draws become blocks like the query ones.
+  for (const code of root.querySelectorAll<HTMLElement>("pre > code[class*='language-']")) {
+    const lang = /(?:^|\s)language-([\w-]+)/.exec(code.className)?.[1]?.toLowerCase();
+    if (!lang || !isPluginLang(lang) || code.closest(".plugin-block-body")) continue;
+    const block = document.createElement("div");
+    block.className = "tql-block plugin-block";
+    block.dataset.lang = lang;
+    block.dataset.src = code.textContent ?? "";
+    code.parentElement!.replaceWith(block);
+  }
   for (const el of root.querySelectorAll<HTMLElement>(".tql-block[data-lang]")) {
+    if (el.parentElement?.closest(".plugin-block-body")) continue;
     const src = el.dataset.src ?? el.querySelector(".tql-src")?.textContent ?? "";
     el.dataset.src = src;
     jobs.push(renderQueryBlock(el, el.dataset.lang ?? "tql", src.replace(/\n$/, ""), host));

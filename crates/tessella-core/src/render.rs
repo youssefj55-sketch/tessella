@@ -35,6 +35,9 @@ pub struct RenderOptions {
     pub line_attrs: bool,
     /// URL prefixes allowed in `src` of embedded frames (PDF viewer).
     pub frame_prefixes: Vec<String>,
+    /// Load images, audio and video from web servers. When false, an
+    /// external image becomes a link and no `src` points outside.
+    pub remote_media: bool,
 }
 
 impl Default for RenderOptions {
@@ -43,6 +46,7 @@ impl Default for RenderOptions {
             embed_depth: 3,
             line_attrs: true,
             frame_prefixes: Vec::new(),
+            remote_media: true,
         }
     }
 }
@@ -191,6 +195,7 @@ struct Ctx<'r> {
     res: &'r dyn Resolver,
     /// Notes being embedded (cycle guard).
     stack: Vec<String>,
+    remote_media: bool,
 }
 
 impl Ctx<'_> {
@@ -721,6 +726,17 @@ impl Ctx<'_> {
         depth: u8,
         out: &mut String,
     ) {
+        if parse::is_external(dest) && !self.remote_media && is_remote_url(dest) {
+            // Shown as a link: nothing is fetched until it is followed.
+            let label = if alt.trim().is_empty() { dest } else { alt };
+            let _ = write!(
+                out,
+                "<a class=\"external-link remote-image\" href=\"{}\">{}</a>",
+                escape(dest),
+                escape(label)
+            );
+            return;
+        }
         if parse::is_external(dest) {
             let _ = write!(
                 out,
@@ -883,7 +899,15 @@ fn sanitizer(opts: &RenderOptions) -> ammonia::Builder<'static> {
     b.link_rel(Some("noopener noreferrer"));
     b.id_prefix(None);
     let frames = opts.frame_prefixes.clone();
+    let remote = opts.remote_media;
     b.attribute_filter(move |element, attribute, value| {
+        if !remote
+            && attribute == "src"
+            && matches!(element, "img" | "audio" | "video" | "source")
+            && is_remote_url(value)
+        {
+            return None;
+        }
         if element == "iframe"
             && attribute == "src"
             && !frames.iter().any(|p| value.starts_with(p.as_str()))
@@ -904,11 +928,18 @@ fn sanitizer(opts: &RenderOptions) -> ammonia::Builder<'static> {
     b
 }
 
+/// An address that the web view would fetch from a server.
+fn is_remote_url(v: &str) -> bool {
+    let v = v.trim_start().to_ascii_lowercase();
+    v.starts_with("http:") || v.starts_with("https:") || v.starts_with("//")
+}
+
 /// Render a note (or any Markdown text located at `path`) to safe HTML.
 pub fn render(text: &str, path: &str, res: &dyn Resolver, opts: &RenderOptions) -> String {
     let mut ctx = Ctx {
         res,
         stack: vec![path.to_string()],
+        remote_media: opts.remote_media,
     };
     let html = ctx.render_body(text, path, opts.embed_depth, opts.line_attrs);
     drop_empty_paragraphs(&sanitizer(opts).clean(&html).to_string())
@@ -1028,6 +1059,29 @@ mod tests {
             "{q}"
         );
         assert!(h.contains("visible") && !h.contains("hidden"));
+    }
+
+    #[test]
+    fn remote_media_can_be_kept_out() {
+        let src = "![cat](https://x.org/c.png) <img src=\"https://x.org/d.png\"> <video src=\"//x.org/v.mp4\"></video> ![[pic.png]]\n";
+        let on = render(src, "a.md", &Fake, &RenderOptions::default());
+        assert!(on.contains(r#"<img src="https://x.org/c.png""#));
+        let off = render(
+            src,
+            "a.md",
+            &Fake,
+            &RenderOptions {
+                remote_media: false,
+                ..Default::default()
+            },
+        );
+        assert!(!off.contains("src=\"https:"), "{off}");
+        assert!(!off.contains("src=\"//"), "{off}");
+        assert!(
+            off.contains(r#"class="external-link remote-image""#),
+            "{off}"
+        );
+        assert!(off.contains(">cat</a>"), "{off}");
     }
 
     #[test]

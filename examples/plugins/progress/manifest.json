@@ -1,0 +1,9 @@
+{
+  "id": "progress",
+  "name": "Progress bars",
+  "version": "1.0.0",
+  "description": "Draws ```progress``` blocks such as \"3/8 Chapters\" as a bar.",
+  "author": "Tessella",
+  "api": 1,
+  "permissions": []
+}

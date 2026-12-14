@@ -30,13 +30,18 @@ pub trait Remote {
 // ring rather than aws-lc: aws-lc-sys carries the OpenSSL licence, which is
 // not compatible with GPL-3.0. rustls marks ring's provider deprecated only
 // because it lacks post-quantum key exchange.
+/// TLS through rustls with ring and the system's certificate authorities.
 #[allow(deprecated)]
-fn agent(timeout: Duration) -> ureq::Agent {
-    let tls = ureq::tls::TlsConfig::builder()
+pub fn tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::Rustls)
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .build();
+        .build()
+}
+
+fn agent(timeout: Duration) -> ureq::Agent {
+    let tls = tls_config();
     ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .http_status_as_error(false)

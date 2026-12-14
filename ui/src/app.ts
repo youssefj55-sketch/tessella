@@ -21,6 +21,7 @@ import { ViewFile, type ViewFileHost } from "./ui/views";
 import { GRAPH_PATH, type GraphHost, GraphView, LocalGraphPanel } from "./ui/graph";
 import { KIND_TAG, KIND_UNRESOLVED } from "./graph/view";
 import { openPublishDialog } from "./ui/publish";
+import { PluginHost } from "./plugins/host";
 
 export interface Platform {
   pickFolder(title: string): Promise<string | null>;
@@ -150,6 +151,7 @@ export class App implements NoteHost, PanelHost {
   private vaultSet: VaultSettings | null = null;
   private calendarPanel!: CalendarPanel;
   private localGraph!: LocalGraphPanel;
+  readonly plugins: PluginHost;
 
   constructor(
     root: HTMLElement,
@@ -162,6 +164,33 @@ export class App implements NoteHost, PanelHost {
     theme.apply(settings);
     theme.watchSystem(() => theme.apply(this.settings));
     this.registerCommands();
+    this.plugins = new PluginHost({
+      activeEditor: () => {
+        const v = this.current();
+        if (!v) return null;
+        const ev = v.editor.view;
+        return {
+          path: v.path,
+          getText: () => ev.state.doc.toString(),
+          getSelection: () => ev.state.sliceDoc(ev.state.selection.main.from, ev.state.selection.main.to),
+          replaceSelection: (text) => ev.dispatch(ev.state.replaceSelection(text)),
+        };
+      },
+      openText: (p) => {
+        const v = this.tabs.find((x) => x.view instanceof NoteView && x.view.path === p)?.view;
+        return v instanceof NoteView ? v.text() : null;
+      },
+      files: () => this.listing.files,
+      writeNote: (p, text) => this.writeFromPlugin(p, text),
+      deleteFile: async (p) => {
+        await api.delete(p);
+        await this.reloadListing();
+        this.plugins.emit("vault-change", { paths: [p] });
+      },
+      statusChanged: () => this.updateStatus(this.lastSaveState),
+      blocksChanged: () => this.refreshAllQueries(0),
+      notice: (text, kind) => notice(text, kind, kind === "error" ? 8000 : 4000),
+    });
     document.addEventListener("keydown", (e) => {
       if (isModalOpen()) return;
       commands.handleKey(e);
@@ -356,7 +385,21 @@ export class App implements NoteHost, PanelHost {
       this.updateStatus(t("status.saved"));
       this.right.refresh();
     }
-    if (out.status !== "unchanged") this.refreshAllQueries(400);
+    if (out.status !== "unchanged") {
+      this.refreshAllQueries(400);
+      this.plugins.emit("note-save", { path: view.path });
+    }
+  }
+
+  /** A plugin writes a text file: open tabs are saved first, then reloaded from disk. */
+  private async writeFromPlugin(path: string, text: string): Promise<void> {
+    for (const tab of this.tabs) if (tab.view instanceof NoteView && tab.view.path === path) await tab.view.save();
+    if (this.listing.files.some((f) => f.path === path)) await api.save(path, text, null);
+    else {
+      await api.createNote(path, text);
+      await this.reloadListing();
+    }
+    await this.onExternalChange([path]);
   }
 
   failed(view: NoteView, e: unknown): void {
@@ -440,6 +483,7 @@ export class App implements NoteHost, PanelHost {
     if (!this.activeTab) this.renderEmpty();
     this.setTitle();
     this.scheduleGit();
+    void this.plugins.start();
   }
 
   async closeVault(): Promise<void> {
@@ -448,6 +492,7 @@ export class App implements NoteHost, PanelHost {
     this.gitTimer = null;
     await this.saveAll();
     this.saveWorkspace();
+    await this.plugins.stopAll();
     for (const tab of this.tabs) tab.view.destroy();
     this.tabs = [];
     this.activeTab = null;
@@ -520,6 +565,7 @@ export class App implements NoteHost, PanelHost {
     this.scheduleListing();
     this.refreshAllQueries(200);
     if (this.left.active === this.git) this.left.refresh();
+    this.plugins.emit("vault-change", { paths });
   }
 
   // ---------- Git ----------
@@ -626,6 +672,7 @@ export class App implements NoteHost, PanelHost {
       this.status.append(h("span", {}, t("status.words", { n: words })), h("span", {}, t("status.chars", { n: [...text].length })));
     }
     if (state) this.status.append(h("span", { class: "save-state" }, state));
+    for (const item of this.plugins?.statusItems() ?? []) this.status.append(h("span", { class: "plugin-status", title: item.plugin }, item.text));
     if (this.syncState?.configured && this.info) {
       const failed = !!this.syncState.last && !this.syncState.last.ok && !this.syncState.running;
       const b = h("button", { type: "button", class: `sync-indicator${failed ? " error" : ""}` }, statusLine(this.syncState));
@@ -766,6 +813,7 @@ export class App implements NoteHost, PanelHost {
     this.views.append(view.el);
     this.activate(tab, false, at.focus !== false);
     this.jump(view, at);
+    if (view instanceof NoteView) this.plugins.emit("note-open", { path });
   }
 
   private jump(view: View, at: { line?: number; sub?: string }): void {
@@ -1339,6 +1387,7 @@ export class App implements NoteHost, PanelHost {
             this.settings,
             (s) => this.applySettings(s),
             this.info && this.vaultSet ? { settings: this.vaultSet, templates: await api.templatesList(), apply: (v) => this.applyVaultSettings(v) } : undefined,
+            this.info ? { host: this.plugins, pickFolder: () => this.platform.pickFolder(t("plugins.pickFolder")) } : undefined,
           ),
       },
       { id: "app:shortcuts", name: () => t("cmd.app-shortcuts"), keys: ["F1"], run: () => this.shortcuts() },

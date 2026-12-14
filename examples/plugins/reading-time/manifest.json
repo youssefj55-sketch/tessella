@@ -1,0 +1,9 @@
+{
+  "id": "reading-time",
+  "name": "Reading time",
+  "version": "1.0.0",
+  "description": "Shows the reading time of the open note in the status bar, and counts the words of the selection.",
+  "author": "Tessella",
+  "api": 1,
+  "permissions": ["editor", "vault:read"]
+}

@@ -732,6 +732,7 @@ impl Site<'_> {
                 embed_depth: 3,
                 line_attrs: false,
                 frame_prefixes: vec!["./".into(), "../".into()],
+                remote_media: true,
             },
         );
         let html = tag_re().replace_all(&html, |c: &regex::Captures| {

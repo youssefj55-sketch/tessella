@@ -1,12 +1,14 @@
 // Draws the result of a ```tql``` query block (tables, lists, tasks) or a
 // ```query``` block (the search language) inside a note, in the reading view
 // and in live preview. Every value is set as text: nothing from a note is
-// inserted as markup.
+// inserted as markup. Code blocks of plugins are drawn here too, from HTML
+// that the Rust renderer sanitized.
 
 import { api, type SearchResult, type TqlResult, type TqlRow, type TqlValue } from "../api";
 import { t } from "../i18n";
 import { basename, h, highlightedBytes } from "./dom";
 import { runView, type ViewHost } from "./views";
+import { pluginBlock } from "../plugins/blocks";
 
 export interface QueryHost {
   /** The note holding the block. */
@@ -161,6 +163,7 @@ export function renderSearch(res: SearchResult, host: QueryHost): HTMLElement {
 
 /** Runs a block and draws its result into `el`, replacing what was there. */
 export async function renderQueryBlock(el: HTMLElement, lang: string, src: string, host: ViewHost): Promise<void> {
+  if (!QUERY_LANGS.has(lang)) return renderPluginBlock(el, lang, src, host.origin());
   el.setAttribute("aria-busy", "true");
   let content: HTMLElement;
   try {
@@ -178,6 +181,28 @@ export async function renderQueryBlock(el: HTMLElement, lang: string, src: strin
     content = h("div", { class: "tql-error", role: "alert" }, h("strong", {}, t("tql.error")), " ", e instanceof Error ? e.message : String(e));
   }
   el.replaceChildren(content);
+  el.removeAttribute("aria-busy");
+}
+
+/**
+ * A code block that a plugin renders. The plugin's Markdown goes through the
+ * same sanitizing renderer as notes; without the plugin, the source is shown.
+ */
+async function renderPluginBlock(el: HTMLElement, lang: string, src: string, origin: string): Promise<void> {
+  const render = pluginBlock(lang);
+  el.classList.add("plugin-block");
+  if (!render) {
+    el.replaceChildren(h("pre", {}, h("code", { class: `language-${lang}` }, src)));
+    return;
+  }
+  el.setAttribute("aria-busy", "true");
+  try {
+    const out = h("div", { class: "plugin-block-body" });
+    out.innerHTML = await render(src, origin);
+    el.replaceChildren(out);
+  } catch (e) {
+    el.replaceChildren(h("div", { class: "tql-error", role: "alert" }, h("strong", {}, t("plugins.blockError", { lang })), " ", e instanceof Error ? e.message : String(e)));
+  }
   el.removeAttribute("aria-busy");
 }
 

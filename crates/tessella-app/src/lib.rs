@@ -1,6 +1,7 @@
 //! Tessella desktop application (Tauri 2). The commands below are thin
 //! wrappers over [`service::Workspace`]; the web interface lives in `ui/`.
 
+pub mod plugins;
 pub mod publish_cli;
 pub mod service;
 pub mod settings;
@@ -766,9 +767,12 @@ fn outline(text: String) -> Vec<service::HeadingItem> {
     Workspace::outline(&text)
 }
 
+/// Renders Markdown to sanitized HTML. Media from web servers are loaded only
+/// when the settings allow it and the caller does not refuse them (plugins do).
 #[tauri::command]
-fn render(state: State<AppState>, path: String, text: String) -> Res<String> {
-    with_ws(&state, |w| Ok(w.render(&path, &text)))
+fn render(state: State<AppState>, path: String, text: String, remote: Option<bool>) -> Res<String> {
+    let allowed = state.settings.lock().map_err(err)?.remote_media && remote.unwrap_or(true);
+    with_ws(&state, |w| Ok(w.render(&path, &text, allowed)))
 }
 
 #[tauri::command]
@@ -938,6 +942,64 @@ fn sync_set_config(
 fn sync_now(state: State<AppState>, allow_mass_delete: Option<bool>) -> Result<(), SyncFailure> {
     state.sync.sync_now(allow_mass_delete.unwrap_or(false));
     Ok(())
+}
+
+fn plugins(state: &AppState) -> Res<plugins::Plugins> {
+    let root = vault_root(state)?;
+    let data = tessella_core::dirs::data_root().ok_or("no data directory")?;
+    Ok(plugins::Plugins::new(&data, &root))
+}
+
+#[tauri::command]
+fn plugins_list(state: State<AppState>) -> Res<Vec<plugins::PluginInfo>> {
+    Ok(plugins(&state)?.list())
+}
+
+#[tauri::command]
+fn plugin_install(state: State<AppState>, path: String) -> Res<plugins::Manifest> {
+    plugins(&state)?.install(Path::new(&path)).map_err(err)
+}
+
+#[tauri::command]
+fn plugin_enable(state: State<AppState>, id: String, permissions: Vec<String>) -> Res<()> {
+    plugins(&state)?.enable(&id, &permissions).map_err(err)
+}
+
+#[tauri::command]
+fn plugin_disable(state: State<AppState>, id: String) -> Res<()> {
+    plugins(&state)?.disable(&id).map_err(err)
+}
+
+#[tauri::command]
+fn plugin_uninstall(state: State<AppState>, id: String) -> Res<()> {
+    plugins(&state)?.uninstall(&id).map_err(err)
+}
+
+#[tauri::command]
+fn plugin_script(state: State<AppState>, id: String) -> Res<String> {
+    plugins(&state)?.script(&id).map_err(err)
+}
+
+#[tauri::command]
+fn plugin_data_get(state: State<AppState>, id: String) -> Res<Option<serde_json::Value>> {
+    plugins(&state)?.data_get(&id).map_err(err)
+}
+
+#[tauri::command]
+fn plugin_data_set(state: State<AppState>, id: String, value: serde_json::Value) -> Res<()> {
+    plugins(&state)?.data_set(&id, &value).map_err(err)
+}
+
+/// A plugin's network request. The permission is checked here, not only in
+/// the web view, and the request is made off the main thread.
+#[tauri::command]
+async fn plugin_fetch(
+    state: State<'_, AppState>,
+    id: String,
+    request: plugins::FetchRequest,
+) -> Res<plugins::FetchResponse> {
+    plugins(&state)?.check_url(&id, &request.url).map_err(err)?;
+    blocking(move || plugins::fetch(&request).map_err(err)).await
 }
 
 #[tauri::command(async)]
@@ -1178,7 +1240,16 @@ pub fn run() {
             sync_join,
             sync_set_config,
             sync_now,
-            sync_leave
+            sync_leave,
+            plugins_list,
+            plugin_install,
+            plugin_enable,
+            plugin_disable,
+            plugin_uninstall,
+            plugin_script,
+            plugin_data_get,
+            plugin_data_set,
+            plugin_fetch
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {

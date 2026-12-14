@@ -67,3 +67,8 @@ export function handleKey(e: KeyboardEvent): boolean {
 export function clearAll(): void {
   commands.clear();
 }
+
+/** Removes every command whose id starts with `prefix` (a plugin's, when it stops). */
+export function unregister(prefix: string): void {
+  for (const id of [...commands.keys()]) if (id.startsWith(prefix)) commands.delete(id);
+}

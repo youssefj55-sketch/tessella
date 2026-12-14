@@ -279,6 +279,20 @@ export function isSyncFailure(e: unknown): e is SyncFailure {
   return typeof e === "object" && e !== null && typeof (e as SyncFailure).code === "string";
 }
 
+export interface PluginManifest {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  api: number;
+  main: string;
+  permissions: string[];
+}
+export interface PluginInfo { manifest: PluginManifest; enabled: boolean; newPermissions: string[] }
+export interface PluginFetchRequest { url: string; method: string; headers: [string, string][]; body: string | null }
+export interface PluginFetchResponse { status: number; headers: [string, string][]; body: string }
+
 export const api = {
   vaultOpen: (path: string) => c<OpenInfo>("vault_open", { path }),
   vaultClose: () => c<null>("vault_close"),
@@ -332,7 +346,8 @@ export const api = {
   properties: () => c<PropertyInfo[]>("properties"),
   meta: (text: string) => c<NoteMeta>("meta", { text }),
   outline: (text: string) => c<HeadingItem[]>("outline", { text }),
-  render: (path: string, text: string) => c<string>("render", { path, text }),
+  /** `remote: false` keeps media from web servers out, whatever the settings say. */
+  render: (path: string, text: string, remote = true) => c<string>("render", { path, text, remote }),
   resolve: (target: string, from: string, markdown = false) => c<string | null>("resolve", { target, from, markdown }),
   fileUrl: (path: string) => c<string>("file_url", { path }),
   versions: (path: string) => c<Version[]>("versions", { path }),
@@ -353,6 +368,15 @@ export const api = {
   syncSetConfig: (config: SyncConfig) => c<SyncStatus>("sync_set_config", { config }),
   syncNow: (allowMassDelete = false) => c<null>("sync_now", { allowMassDelete }),
   syncLeave: () => c<SyncStatus>("sync_leave"),
+  pluginsList: () => c<PluginInfo[]>("plugins_list"),
+  pluginInstall: (path: string) => c<PluginManifest>("plugin_install", { path }),
+  pluginEnable: (id: string, permissions: string[]) => c<null>("plugin_enable", { id, permissions }),
+  pluginDisable: (id: string) => c<null>("plugin_disable", { id }),
+  pluginUninstall: (id: string) => c<null>("plugin_uninstall", { id }),
+  pluginScript: (id: string) => c<string>("plugin_script", { id }),
+  pluginDataGet: (id: string) => c<unknown>("plugin_data_get", { id }),
+  pluginDataSet: (id: string, value: unknown) => c<null>("plugin_data_set", { id, value }),
+  pluginFetch: (id: string, request: PluginFetchRequest) => c<PluginFetchResponse>("plugin_fetch", { id, request }),
 };
 
 export type Api = typeof api;

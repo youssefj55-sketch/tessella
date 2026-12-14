@@ -2328,3 +2328,72 @@ button.calendar-week.has-note {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---------- Extensions ---------- */
+
+.plugin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.plugin-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+}
+.plugin-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plugin-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.plugin-state {
+  color: var(--text-muted);
+}
+.plugin-state.error {
+  color: var(--danger);
+}
+.plugin-question {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin: 8px 0;
+  background: var(--bg-raised);
+}
+.plugin-question h4 {
+  margin: 0 0 6px;
+}
+.plugin-permissions li.added {
+  font-weight: 600;
+}
+.plugin-permissions .badge {
+  margin-left: 6px;
+  font-size: 0.8em;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+}
+.plugin-block-body > :first-child {
+  margin-top: 0;
+}
+.plugin-block-body > :last-child {
+  margin-bottom: 0;
+}
+.statusbar .plugin-status {
+  max-width: 24em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.remote-image::before {
+  content: "🖼 ";
+}
