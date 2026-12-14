@@ -10,7 +10,7 @@
 | M5 | TQL (tableaux, listes, tâches) **fait** ; notes quotidiennes/périodiques, calendrier, modèles **faits** ; kanban, vues tableau/cartes/liste/calendrier et lecture des `.base` **faits** ; fichiers joints collés/déposés, callouts et Mermaid en aperçu en direct **faits** — **M5 terminé** | tests verts |
 | M6 | Graphe WebGL global/local **fait** (ADR 0015, docs/GRAPH.md) — mesuré sans GPU : 32–35 i/s en zoom à 10 000 nœuds, 11,6 i/s à 100 000 ; 60 i/s à vérifier sur un vrai GPU (voir PROGRESS) | 60 i/s à 10 000 nœuds mesurés |
 | M7 | Export site statique **fait** (ADR 0016, docs/PUBLISH.md) — 10 000 notes exportées en 1,5 s, recherche du site 0,2 s ; 100 000 notes en 25,5 s (voir PROGRESS) | site généré testé |
-| M8 | Sync E2E : serveur + Docker, client, P2P LAN, fusion sans perte | tests d'intégration verts |
+| M8 | Sync E2E **fait** (ADR 0017, docs/SYNC.md) : serveur (.deb, Docker), client, P2P LAN, fusion sans perte — 10 000 notes : premier envoi 1,5 s, modification reçue par l'autre appareil en 85 ms (voir PROGRESS) | tests d'intégration verts |
 | M9 | Plugins isolés + API typée | tests verts |
 | M10 | Canvas, Vim, i18n FR/EN, accessibilité, thème/accent système, URI, panneaux divisés et fenêtres multiples, export PDF, diapositives, favoris, espaces de travail, raccourcis personnalisés, extraits CSS, rechercher/remplacer dans tout le vault, zoom des diagrammes Mermaid, commentaires `%%` multilignes masqués en aperçu en direct | tests verts |
 | M11 | BENCHMARK_REPORT.md, README complet, captures | critères de fin |

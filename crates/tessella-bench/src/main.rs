@@ -4,6 +4,7 @@
 //!   tessella-bench index /tmp/vault-10k
 //!   tessella-bench search /tmp/vault-10k [--runs 10]
 //!   tessella-bench all /tmp/vault-10k
+//!   tessella-bench sync /tmp/vault-10k [--runs 5]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -323,6 +324,131 @@ fn arg(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
+/// Sync of a whole vault through a server on this machine: first upload,
+/// first download on a new device, a no-change cycle, and how long one edit
+/// takes to reach the other device.
+fn bench_sync(dir: &Path, runs: usize) -> serde_json::Value {
+    use std::sync::Arc;
+    use tessella_sync::client::{HttpRemote, Remote};
+    use tessella_sync::device::{Device, NoHooks};
+    use tessella_sync::keys::{join_vault, new_vault, KdfParams};
+    use tessella_sync::server::{serve, Hub};
+
+    let work = std::env::temp_dir().join(format!("tessella-sync-bench-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(work.join("b-vault")).unwrap();
+    let hub = Arc::new(Hub::disk(work.join("server"), None).unwrap());
+    let server = serve(hub, "127.0.0.1:0", 4).unwrap();
+    let url = format!("http://{}", server.addr);
+    let pass = "a passphrase for the benchmark";
+    let t = Instant::now();
+    let (info, keys) = new_vault(pass, KdfParams::default()).unwrap();
+    let kdf_ms = t.elapsed().as_secs_f64() * 1000.0;
+    tessella_sync::client::create_vault(&url, &info, &keys, None).unwrap();
+    let kb = join_vault(pass, &info).unwrap();
+    let mut a = Device::create(&work.join("a"), info.clone(), keys, "a").unwrap();
+    let mut b = Device::create(&work.join("b"), info.clone(), kb, "b").unwrap();
+    let ra = HttpRemote::new(&url, &info.id, a.keys()).unwrap();
+    let rb = HttpRemote::new(&url, &info.id, b.keys()).unwrap();
+    let bvault = work.join("b-vault");
+    let cycle = |d: &mut Device, root: &Path, r: &HttpRemote| {
+        let t = Instant::now();
+        let rep = d
+            .sync(root, &[("server".into(), r as &dyn Remote)], &mut NoHooks)
+            .expect("sync");
+        assert!(rep.errors.is_empty(), "{:?}", rep.errors);
+        (t.elapsed().as_secs_f64() * 1000.0, rep)
+    };
+    let rss0 = rss_kb();
+    let (upload_ms, up) = cycle(&mut a, dir, &ra);
+    let (download_ms, down) = cycle(&mut b, &bvault, &rb);
+    let rss1 = rss_kb();
+    let mut idle = Vec::new();
+    for _ in 0..runs {
+        idle.push(cycle(&mut a, dir, &ra).0);
+    }
+    // One edit, from the save on A to the file on disk at B.
+    let note = walk_first_note(dir);
+    let original = fs::read(dir.join(&note)).unwrap();
+    let mut edit = Vec::new();
+    for i in 0..runs {
+        let mut text = original.clone();
+        text.extend_from_slice(format!("\nedit {i}\n").as_bytes());
+        fs::write(dir.join(&note), &text).unwrap();
+        let t = Instant::now();
+        cycle(&mut a, dir, &ra);
+        let (_, rep) = cycle(&mut b, &bvault, &rb);
+        edit.push(t.elapsed().as_secs_f64() * 1000.0);
+        assert_eq!(rep.written, vec![note.clone()]);
+        assert_eq!(fs::read(bvault.join(&note)).unwrap(), text);
+    }
+    fs::write(dir.join(&note), &original).unwrap();
+    cycle(&mut a, dir, &ra);
+    let size = |p: PathBuf| fs::metadata(p).map(|m| m.len()).unwrap_or(0) as f64 / 1e6;
+    let server_mb = walk_size(&work.join("server")) as f64 / 1e6;
+    let v = serde_json::json!({
+        "files": up.local_changes,
+        "kdf_ms": kdf_ms,
+        "first_upload_ms": upload_ms,
+        "first_download_ms": download_ms,
+        "downloaded_files": down.written.len(),
+        "idle_cycle_ms_median": median(&mut idle),
+        "edit_to_other_device_ms_median": median(&mut edit),
+        "server_mb": server_mb,
+        "device_log_mb": size(work.join("a/entries.log")),
+        "device_state_mb": size(work.join("a/state.json")),
+        "rss_mb_after_first_sync": rss1 as f64 / 1024.0,
+        "rss_delta_mb_first_sync": rss1.saturating_sub(rss0) as f64 / 1024.0,
+        "runs": runs,
+    });
+    server.stop();
+    let _ = fs::remove_dir_all(&work);
+    v
+}
+
+fn walk_first_note(dir: &Path) -> String {
+    let mut stack = vec![dir.to_path_buf()];
+    let mut best: Option<String> = None;
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).unwrap().flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                continue;
+            }
+            if p.is_dir() {
+                stack.push(p);
+            } else if name.ends_with(".md") {
+                let rel = p
+                    .strip_prefix(dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if best.as_ref().is_none_or(|b| rel < *b) {
+                    best = Some(rel);
+                }
+            }
+        }
+    }
+    best.expect("no note in the vault")
+}
+
+fn walk_size(dir: &Path) -> u64 {
+    let mut total = 0;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                total += e.metadata().map(|m| m.len()).unwrap_or(0);
+            }
+        }
+    }
+    total
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
@@ -340,6 +466,13 @@ fn main() {
             let m = generate(n, seed, &out).expect("generate");
             eprintln!("generated in {:.1}s", t.elapsed().as_secs_f64());
             println!("{}", serde_json::to_string_pretty(&m).unwrap());
+        }
+        "sync" => {
+            let runs: usize = arg(&args, "--runs")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(5);
+            let v = bench_sync(Path::new(&args[2]), runs);
+            println!("{}", serde_json::to_string_pretty(&v).unwrap());
         }
         "index" => {
             let (_, v) = bench_index(Path::new(&args[2]));

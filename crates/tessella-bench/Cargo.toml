@@ -7,4 +7,5 @@ license.workspace = true
 
 [dependencies]
 tessella-core = { workspace = true }
+tessella-sync = { path = "../tessella-sync" }
 serde_json = { workspace = true }

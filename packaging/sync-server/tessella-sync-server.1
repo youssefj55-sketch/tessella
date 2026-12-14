@@ -1,0 +1,73 @@
+.TH TESSELLA-SYNC-SERVER 1 "December 2026" "Tessella 0.1.0" "User Commands"
+.SH NAME
+tessella\-sync\-server \- end\-to\-end encrypted sync server for Tessella vaults
+.SH SYNOPSIS
+.B tessella\-sync\-server
+[\fB\-\-data\fR \fIDIR\fR] [\fB\-\-listen\fR \fIADDR\fR] [\fB\-\-workers\fR \fIN\fR]
+.br
+.B tessella\-sync\-server \-\-ping
+[\fB\-\-listen\fR \fIADDR\fR]
+.SH DESCRIPTION
+.B tessella\-sync\-server
+stores the encrypted entries of Tessella vaults so that their devices can sync
+through it. Devices encrypt everything before sending it, with a key that only
+they hold: the server never sees note contents, file names or passphrases, and
+holds no secret of its own. It checks that each request is signed by a device
+of the vault, keeps each vault in its own folder, and writes every entry to
+disk before it answers.
+.PP
+The server speaks plain HTTP. On a local network that is enough, since
+contents are encrypted and requests signed. When it is reached over the
+internet, put it behind a proxy that adds HTTPS, such as Caddy.
+.SH OPTIONS
+.TP
+.BI \-\-data " DIR"
+Folder where vaults are stored (default: \fI/var/lib/tessella\-sync\fR).
+.TP
+.BI \-\-listen " ADDR"
+Address and port to listen on (default: \fI0.0.0.0:8080\fR).
+.TP
+.BI \-\-workers " N"
+Number of threads that answer requests, 1 to 256 (default: 8).
+.TP
+.B \-\-ping
+Check that a server answers on the \fB\-\-listen\fR address, then exit with 0
+if it does and 1 if not. Meant for container health checks.
+.TP
+.BR \-h ", " \-\-help
+Show a short help and exit.
+.TP
+.BR \-V ", " \-\-version
+Show the version and exit.
+.SH ENVIRONMENT
+.TP
+.B TESSELLA_INVITE
+When set, creating a new vault on this server needs this invite code, which is
+entered once on the first device. Without it, anyone who can reach the server
+can create a vault on it. Joining an existing vault never needs it.
+.SH FILES
+.TP
+.I DIR/VAULT\-ID/vault.json
+Public description of one vault: its id, the salt and cost of its key
+derivation and the public key that signs its requests.
+.TP
+.I DIR/VAULT\-ID/entries.log
+The vault's encrypted entries, each with a checksum.
+.TP
+.I /etc/tessella\-sync/env
+Read by the systemd unit for \fBTESSELLA_INVITE\fR, as \fBTESSELLA_INVITE=...\fR.
+.SH SIGNALS
+SIGINT and SIGTERM stop the server once the requests under way are answered.
+.SH EXAMPLES
+.TP
+.B sudo systemctl enable \-\-now tessella\-sync\-server
+Run the server as a service on \fI127.0.0.1:8080\fR, with a dynamic user and
+its data in \fI/var/lib/tessella\-sync\fR.
+.TP
+.B TESSELLA_INVITE=secret tessella\-sync\-server \-\-data ~/sync \-\-listen 0.0.0.0:8080
+Run it by hand for the local network.
+.SH COPYRIGHT
+Tessella is free software under the GNU General Public License, version 3 or
+later. There is NO WARRANTY, to the extent permitted by law.
+.SH SEE ALSO
+.BR tessella (1).

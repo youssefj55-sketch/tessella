@@ -1,0 +1,15 @@
+{
+  "device_log_mb": 222.933125,
+  "device_state_mb": 17.599556,
+  "downloaded_files": 100001,
+  "edit_to_other_device_ms_median": 619.519907,
+  "files": 100001,
+  "first_download_ms": 62749.897459,
+  "first_upload_ms": 11846.31184,
+  "idle_cycle_ms_median": 311.591804,
+  "kdf_ms": 139.216969,
+  "rss_delta_mb_first_sync": 336.66796875,
+  "rss_mb_after_first_sync": 343.5390625,
+  "runs": 3,
+  "server_mb": 222.933356
+}

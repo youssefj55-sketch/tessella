@@ -4386,6 +4386,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tempfile",
  "tessella-core",
+ "tessella-sync",
  "thiserror 2.0.21",
  "trash",
 ]
@@ -4396,6 +4397,7 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "tessella-core",
+ "tessella-sync",
 ]
 
 [[package]]

@@ -61,6 +61,9 @@ struct Cursor {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct State {
     device: String,
+    /// Random, stable id of this device; names it on the local network.
+    #[serde(default)]
+    id: String,
     applied: HashMap<String, Applied>,
     remotes: HashMap<String, Cursor>,
 }
@@ -68,11 +71,15 @@ struct State {
 /// Called around every change the sync makes to the vault, so that the app
 /// can keep history and tell its watcher that the write is its own.
 pub trait Hooks {
-    /// Before `path` is overwritten or deleted; `old` is its current content.
-    fn before_change(&mut self, _path: &str, _old: &[u8]) {}
+    /// Before `path` is written or deleted: `old` is what is on disk now
+    /// (`None` for a new file), `new` what will be there (`None` to delete).
+    fn before_change(&mut self, _path: &str, _old: Option<&[u8]>, _new: Option<&[u8]>) {}
     /// After `path` was written (`Some`) or deleted (`None`).
     fn changed(&mut self, _path: &str, _new: Option<&[u8]>) {}
 }
+
+/// Plaintext held before new entries are sealed and stored.
+const SCAN_BATCH_BYTES: usize = 8 * 1024 * 1024;
 
 pub struct NoHooks;
 impl Hooks for NoHooks {}
@@ -136,6 +143,7 @@ impl Device {
         atomic_write(&dir.join("vault.json"), &bytes).map_err(core_err)?;
         let state = State {
             device: device_name.to_string(),
+            id: random_id(),
             ..State::default()
         };
         let s = serde_json::to_vec(&state).map_err(|e| Error::Protocol(e.to_string()))?;
@@ -149,11 +157,15 @@ impl Device {
             .map_err(|e| Error::Damaged(e.to_string()))?;
         let keys = Keys::from_bytes(&fs::read(dir.join("keys"))?)?;
         keys.check(&info)?;
-        let state: State = match fs::read(dir.join("state.json")) {
+        let mut state: State = match fs::read(dir.join("state.json")) {
             Ok(b) => serde_json::from_slice(&b).map_err(|e| Error::Damaged(e.to_string()))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => State::default(),
             Err(e) => return Err(e.into()),
         };
+        let new_id = state.id.is_empty();
+        if new_id {
+            state.id = random_id();
+        }
         let log = Log::open(&dir.join("entries.log"))?;
         let store = Arc::new(VaultStore::open(info.clone(), log)?);
         let mut d = Device {
@@ -166,7 +178,7 @@ impl Device {
             has_child: HashSet::new(),
             indexed: 0,
             state,
-            state_dirty: false,
+            state_dirty: new_id,
             touched: BTreeSet::new(),
             allow_mass_delete: false,
         };
@@ -187,6 +199,11 @@ impl Device {
 
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// Random id of this device, stable across restarts.
+    pub fn device_id(&self) -> &str {
+        &self.state.id
     }
 
     pub fn device_name(&self) -> &str {
@@ -354,10 +371,38 @@ impl Device {
     fn scan(&mut self, root: &Path, report: &mut Report) -> Result<(), Error> {
         let (files, unreadable) = walk(root);
         let mut new = Vec::new();
-        let mut seen = HashSet::new();
+        let mut pending = 0usize;
+        let seen: HashSet<&str> = files.iter().map(|(rel, _)| rel.as_str()).collect();
         let now = now_ms();
+        // Check for a mass deletion before anything is stored.
+        let gone: Vec<String> = self
+            .state
+            .applied
+            .keys()
+            .filter(|p| !seen.contains(p.as_str()))
+            .filter(|p| !unreadable.iter().any(|u| p.starts_with(u.as_str())))
+            .filter(|p| {
+                // Applied deletions are kept with an empty hash.
+                !self.state.applied[*p].hash.is_empty()
+            })
+            .cloned()
+            .collect();
+        let live = self
+            .state
+            .applied
+            .values()
+            .filter(|a| !a.hash.is_empty())
+            .count();
+        if !self.allow_mass_delete
+            && gone.len() >= MASS_DELETE_MIN
+            && gone.len() as f64 > live as f64 * MASS_DELETE
+        {
+            return Err(Error::MassDelete {
+                missing: gone.len(),
+                total: live,
+            });
+        }
         for (rel, md) in &files {
-            seen.insert(rel.clone());
             let applied = self.state.applied.get(rel).cloned();
             if let Some(a) = &applied {
                 if a.mtime == mtime_ms(md) && a.size == md.len() {
@@ -425,37 +470,17 @@ impl Device {
                         },
                     );
                     self.state_dirty = true;
+                    pending += e.content.len();
                     new.push(e);
+                    if pending >= SCAN_BATCH_BYTES {
+                        // Seal and store as it goes, so a first sync of a
+                        // large vault never holds the whole vault in memory.
+                        report.local_changes += new.len();
+                        self.add(std::mem::take(&mut new))?;
+                        pending = 0;
+                    }
                 }
             }
-        }
-        let gone: Vec<String> = self
-            .state
-            .applied
-            .keys()
-            .filter(|p| !seen.contains(*p))
-            .filter(|p| !unreadable.iter().any(|u| p.starts_with(u.as_str())))
-            .filter(|p| {
-                // Applied deletions are kept with an empty hash.
-                !self.state.applied[*p].hash.is_empty()
-            })
-            .cloned()
-            .collect();
-        let live = self
-            .state
-            .applied
-            .values()
-            .filter(|a| !a.hash.is_empty())
-            .count();
-        if !self.allow_mass_delete
-            && gone.len() >= MASS_DELETE_MIN
-            && gone.len() as f64 > live as f64 * MASS_DELETE
-        {
-            return Err(Error::Protocol(format!(
-                "{} of {} files are missing from the vault; sync stopped so that nothing is deleted by mistake",
-                gone.len(),
-                live
-            )));
         }
         for rel in gone {
             let a = self.state.applied[&rel].clone();
@@ -748,7 +773,7 @@ impl Device {
             }
             if meta.deleted {
                 if let Some(old) = &disk {
-                    hooks.before_change(&path, old);
+                    hooks.before_change(&path, Some(old), None);
                     fs::remove_file(&file)?;
                     hooks.changed(&path, None);
                     report.deleted.push(path.clone());
@@ -766,9 +791,7 @@ impl Device {
                 continue;
             }
             let content = self.content(&head)?;
-            if let Some(old) = &disk {
-                hooks.before_change(&path, old);
-            }
+            hooks.before_change(&path, disk.as_deref(), Some(&content));
             if let Some(parent) = file.parent() {
                 fs::create_dir_all(parent)?;
             }
@@ -936,4 +959,10 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     f.sync_all()?;
     fs::rename(&tmp, path)?;
     Ok(())
+}
+
+fn random_id() -> String {
+    let mut b = [0u8; 8];
+    rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut b);
+    crate::keys::hex(&b)
 }

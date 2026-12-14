@@ -45,7 +45,7 @@ export type Sort = "name-asc" | "name-desc" | "modified-desc" | "modified-asc";
 export interface BacklinkHit { source: string; line: number; context: string; subpath: string | null; embed: boolean }
 export interface MentionHit { source: string; line: number; context: string; start: number; end: number }
 export interface TagCount { tag: string; count: number }
-export type Reason = "edit" | "external" | "before-delete" | "rename" | "before-restore" | "restore" | "merge" | "before-refactor";
+export type Reason = "edit" | "external" | "before-delete" | "rename" | "before-restore" | "restore" | "merge" | "before-refactor" | "sync" | "before-sync";
 export interface Version { path: string; hash: string; size: number; time: number; reason: Reason; from?: string }
 export type DiffLine = { kind: "context" | "delete" | "insert"; text: string };
 export interface DiffHunk { old_start: number; old_len: number; new_start: number; new_len: number; lines: DiffLine[] }
@@ -247,6 +247,38 @@ function c<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   return call(cmd, args) as Promise<T>;
 }
 
+export interface SyncConfig { server: string | null; lan: boolean; intervalSecs: number; enabled: boolean }
+export interface SyncLastRun {
+  time: number;
+  ok: boolean;
+  errorCode: string | null;
+  error: string | null;
+  pulled: number;
+  pushed: number;
+  written: number;
+  deleted: number;
+  merged: string[];
+  conflicts: [string, string][];
+  remoteErrors: [string, string][];
+}
+export interface SyncStatus {
+  configured: boolean;
+  running: boolean;
+  vaultId: string;
+  joinCode: string;
+  deviceName: string;
+  config: SyncConfig | null;
+  peers: number;
+  entries: number;
+  last: SyncLastRun | null;
+}
+export interface SyncIntro { status: SyncStatus; deviceName: string; passphrase: string }
+/** How sync commands fail: `code` is stable (see tessella_sync::Error::code). */
+export interface SyncFailure { code: string; message: string }
+export function isSyncFailure(e: unknown): e is SyncFailure {
+  return typeof e === "object" && e !== null && typeof (e as SyncFailure).code === "string";
+}
+
 export const api = {
   vaultOpen: (path: string) => c<OpenInfo>("vault_open", { path }),
   vaultClose: () => c<null>("vault_close"),
@@ -314,6 +346,13 @@ export const api = {
   gitSync: () => c<SyncOutcome>("git_sync"),
   gitLog: (path: string | null, limit = 100) => c<Commit[]>("git_log", { path, limit }),
   gitShow: (rev: string, path: string) => c<string>("git_show", { rev, path }),
+  syncStatus: () => c<SyncIntro>("sync_status"),
+  syncCreate: (passphrase: string, deviceName: string, server: string | null, invite: string | null, lan: boolean) =>
+    c<SyncStatus>("sync_create", { passphrase, deviceName, server, invite, lan }),
+  syncJoin: (code: string, passphrase: string, deviceName: string, lan: boolean) => c<SyncStatus>("sync_join", { code, passphrase, deviceName, lan }),
+  syncSetConfig: (config: SyncConfig) => c<SyncStatus>("sync_set_config", { config }),
+  syncNow: (allowMassDelete = false) => c<null>("sync_now", { allowMassDelete }),
+  syncLeave: () => c<SyncStatus>("sync_leave"),
 };
 
 export type Api = typeof api;

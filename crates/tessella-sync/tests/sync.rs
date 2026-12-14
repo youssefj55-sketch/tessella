@@ -334,6 +334,10 @@ fn a_missing_vault_folder_does_not_delete_everything() {
     for i in 0..30 {
         fs::remove_file(a.vault.join(format!("n{i}.md"))).unwrap();
     }
+    // A new note in the same cycle is not stored either: the check comes
+    // before anything is written.
+    a.write("new.md", "new\n");
+    let before = a.device.entry_count();
     let remote = HttpRemote::new(&net.url, &net.info.id, a.device.keys()).unwrap();
     let err = a
         .device
@@ -343,14 +347,24 @@ fn a_missing_vault_folder_does_not_delete_everything() {
             &mut NoHooks,
         )
         .unwrap_err();
-    assert!(err.to_string().contains("30 of 30"), "{err}");
+    assert!(
+        matches!(
+            err,
+            Error::MassDelete {
+                missing: 30,
+                total: 30
+            }
+        ),
+        "{err}"
+    );
+    assert_eq!(a.device.entry_count(), before);
     b.sync(&net);
     assert_eq!(b.files().len(), 30);
     // When the user means it, the deletion goes through.
     a.device.allow_mass_delete = true;
     a.sync(&net);
     b.sync(&net);
-    assert!(b.files().is_empty());
+    assert_eq!(b.files().into_keys().collect::<Vec<_>>(), ["new.md"]);
     // A vault folder that does not exist at all is an error too.
     let gone = net.root.join("nowhere");
     assert!(a.device.sync(&gone, &[], &mut NoHooks).is_err());
@@ -360,7 +374,7 @@ fn a_missing_vault_folder_does_not_delete_everything() {
 fn a_file_changed_while_syncing_is_merged_next_time() {
     struct Racer(PathBuf);
     impl Hooks for Racer {
-        fn before_change(&mut self, path: &str, _old: &[u8]) {
+        fn before_change(&mut self, path: &str, _old: Option<&[u8]>, _new: Option<&[u8]>) {
             if path == "a.md" {
                 fs::write(self.0.join("b.md"), "b local\n").unwrap();
                 bump(&self.0.join("b.md"));
@@ -671,4 +685,21 @@ proptest::proptest! {
             proptest::prop_assert_eq!(r.local_changes + r.pulled + r.written.len() + r.merged.len(), 0, "{:?}", r);
         }
     }
+}
+
+#[test]
+fn a_first_sync_larger_than_one_batch_stores_every_note() {
+    // More than SCAN_BATCH_BYTES (8 MiB) of new notes: they are sealed and
+    // stored in several batches, and all of them arrive.
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    let body = "lorem ipsum dolor sit amet\n".repeat(12_000);
+    for i in 0..30 {
+        a.write(&format!("big/{i}.md"), &format!("{i}\n{body}"));
+    }
+    a.sync(&net);
+    assert_eq!(a.device.entry_count(), 30);
+    b.sync(&net);
+    assert_eq!(a.files(), b.files());
 }

@@ -1,7 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
-import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Settings, type VaultSettings } from "./api";
+import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Settings, type SyncStatus, type VaultSettings } from "./api";
 import * as commands from "./commands";
 import { rank } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
@@ -12,6 +12,7 @@ import { openMenu } from "./ui/menu";
 import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
+import { statusLine, SyncPanel } from "./ui/sync";
 import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel } from "./ui/panels";
 import { settingsDialog } from "./ui/settings";
 import { askPrompts, CalendarPanel, clock, isoDate } from "./ui/periodic";
@@ -26,6 +27,8 @@ export interface Platform {
   openUrl(url: string): Promise<void>;
   setTitle(title: string): void;
   onVaultChanged(cb: (paths: string[]) => void): void;
+  /** Status pushed by the sync thread (optional: absent in tests). */
+  onSyncStatus?(cb: (status: SyncStatus) => void): void;
 }
 
 class FileView {
@@ -139,6 +142,9 @@ export class App implements NoteHost, PanelHost {
   private right!: Sidebar;
   private listingTimer: ReturnType<typeof setTimeout> | null = null;
   private git!: GitPanel;
+  private syncPanel!: SyncPanel;
+  private syncState: SyncStatus | null = null;
+  private lastSaveState = "";
   private gitTimer: ReturnType<typeof setInterval> | null = null;
   private lastMode: ViewMode = "live";
   private vaultSet: VaultSettings | null = null;
@@ -161,6 +167,11 @@ export class App implements NoteHost, PanelHost {
       commands.handleKey(e);
     });
     platform.onVaultChanged((paths) => void this.onExternalChange(paths));
+    platform.onSyncStatus?.((st) => {
+      this.syncState = st;
+      this.syncPanel?.update(st);
+      this.updateStatus(this.lastSaveState);
+    });
     window.addEventListener("beforeunload", () => void this.saveAll());
   }
 
@@ -564,7 +575,8 @@ export class App implements NoteHost, PanelHost {
     this.search = new SearchPanel(this);
     const tagsPanel = new TagsPanel((q) => this.searchFor(q));
     this.git = new GitPanel(this, () => this.saveAll());
-    this.left = new Sidebar("left", [filesPanel, this.search, tagsPanel, this.git], {
+    this.syncPanel = new SyncPanel(this, () => this.saveAll());
+    this.left = new Sidebar("left", [filesPanel, this.search, tagsPanel, this.git, this.syncPanel], {
       files: h("div", { class: "panel-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse),
     });
     this.calendarPanel = new CalendarPanel({
@@ -605,6 +617,7 @@ export class App implements NoteHost, PanelHost {
   }
 
   private updateStatus(state: string): void {
+    this.lastSaveState = state;
     const v = this.current();
     clear(this.status);
     if (v) {
@@ -613,6 +626,12 @@ export class App implements NoteHost, PanelHost {
       this.status.append(h("span", {}, t("status.words", { n: words })), h("span", {}, t("status.chars", { n: [...text].length })));
     }
     if (state) this.status.append(h("span", { class: "save-state" }, state));
+    if (this.syncState?.configured && this.info) {
+      const failed = !!this.syncState.last && !this.syncState.last.ok && !this.syncState.running;
+      const b = h("button", { type: "button", class: `sync-indicator${failed ? " error" : ""}` }, statusLine(this.syncState));
+      b.addEventListener("click", () => this.left.show("sync"));
+      this.status.append(b);
+    }
     if (this.info) this.status.append(h("span", { class: "vault-name" }, this.info.name));
   }
 
@@ -1350,6 +1369,15 @@ export class App implements NoteHost, PanelHost {
         run: async () => {
           this.left.show("git");
           await this.git.sync();
+        },
+      },
+      {
+        id: "sync:now",
+        name: () => t("cmd.sync-now"),
+        when: vault,
+        run: async () => {
+          this.left.show("sync");
+          await this.syncPanel.syncNow();
         },
       },
       { id: "periodic:today", name: () => t("cmd.periodic-today"), keys: ["Alt+D"], when: vault, run: () => this.openPeriodic("day", isoDate(new Date())) },

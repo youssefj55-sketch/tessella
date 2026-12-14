@@ -1,5 +1,5 @@
 import "katex/dist/katex.min.css";
-import { api } from "./api";
+import { api, type SyncStatus } from "./api";
 import { App, type Platform } from "./app";
 
 const platform: Platform = {
@@ -18,6 +18,9 @@ const platform: Platform = {
   },
   onVaultChanged(cb) {
     void import("@tauri-apps/api/event").then(({ listen }) => listen<{ paths: string[] }>("vault:changed", (e) => cb(e.payload.paths)));
+  },
+  onSyncStatus(cb) {
+    void import("@tauri-apps/api/event").then(({ listen }) => listen<SyncStatus>("sync:status", (e) => cb(e.payload)));
   },
 };
 

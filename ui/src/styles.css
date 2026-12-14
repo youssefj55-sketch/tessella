@@ -2248,3 +2248,83 @@ button.calendar-week.has-note {
 .publish-result.error {
   color: var(--danger);
 }
+
+/* ---------- Sync ---------- */
+
+.sync-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sync-panel .stack {
+  gap: 8px;
+}
+.sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sync-form h3 {
+  margin: 0;
+}
+.sync-panel .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sync-panel .field p {
+  margin: 0;
+}
+.sync-panel input[type="text"],
+.sync-panel input[type="url"],
+.sync-panel input[type="password"],
+.sync-panel textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.sync-panel textarea {
+  resize: vertical;
+}
+.sync-panel .mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+.sync-panel label.check {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.sync-panel .sync-state {
+  margin: 0;
+  font-weight: 600;
+}
+.sync-panel .sync-state.error {
+  color: var(--danger);
+}
+.sync-panel .sync-facts {
+  color: var(--text-muted);
+}
+.sync-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sync-settings .inline {
+  align-items: center;
+}
+.statusbar .sync-indicator {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.statusbar .sync-indicator.error {
+  color: var(--danger);
+}
+.statusbar .sync-indicator:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

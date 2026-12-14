@@ -16,7 +16,7 @@ Décision : **natif** (fonction intégrée), **justifié** (non fait, avec raiso
 | P06 | Modèles avancés — plugin Templater | description du plugin | **natif partiel** : variables, formats de date, curseur, invites, inclusion de modèle. **Justifié** : pas d'exécution de JS arbitraire dans les modèles (sécurité). |
 | P07 | Annotation de PDF | plugins d'annotation PDF | **natif** : surlignages et notes sur PDF (pdf.js, Apache-2.0) enregistrés dans une note Markdown compagnon, jamais dans le PDF. |
 | P08 | Excalidraw / dessin | plugin Excalidraw | **justifié (après v1)** : Canvas couvre le schéma de notes ; le dessin libre est un produit à part. |
-| P09 | Sync payante | plaintes récurrentes | **natif** gratuit, E2E, auto-hébergeable, P2P LAN. |
+| P09 | Sync payante | plaintes récurrentes | **Résolu** (M8, docs/SYNC.md) : natif, gratuit, E2E, serveur auto-hébergeable (.deb, Docker), P2P sur le réseau local, fusion sans perte. |
 | P10 | Publish payant | plaintes récurrentes | **natif, fait (M7)** : export site statique gratuit, hébergeable partout (docs/PUBLISH.md). |
 | P11 | Accents ignorés dans suggestion de liens / sélecteur rapide (161 réponses) | forum | **natif** : normalisation Unicode NFD + suppression des diacritiques dans tous les index flous. |
 | P12 | Mise à jour automatique des liens quand on renomme un titre ou un bloc (80 réponses) | forum | **natif**. |

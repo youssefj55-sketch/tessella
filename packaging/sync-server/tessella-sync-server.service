@@ -1,0 +1,27 @@
+[Unit]
+Description=Tessella sync server (end-to-end encrypted)
+Documentation=man:tessella-sync-server(1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=tessella-sync
+EnvironmentFile=-/etc/tessella-sync/env
+ExecStart=/usr/bin/tessella-sync-server --data /var/lib/tessella-sync --listen 127.0.0.1:8080
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

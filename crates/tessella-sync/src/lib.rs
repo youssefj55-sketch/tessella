@@ -10,7 +10,9 @@
 pub mod client;
 pub mod device;
 pub mod entry;
+pub mod join;
 pub mod keys;
+pub mod lan;
 pub mod log;
 pub mod server;
 pub mod wire;
@@ -43,6 +45,10 @@ pub enum Error {
     WrongPassphrase,
     #[error("the passphrase is too short")]
     WeakPassphrase,
+    /// So many files are missing that a disk or folder is probably gone;
+    /// the sync stopped rather than delete them everywhere.
+    #[error("{missing} of {total} files are missing from the vault; sync stopped so that nothing is deleted by mistake")]
+    MassDelete { missing: usize, total: usize },
 }
 
 impl Error {
@@ -62,6 +68,7 @@ impl Error {
             Error::BadEntry => "bad_entry",
             Error::WrongPassphrase => "wrong_passphrase",
             Error::WeakPassphrase => "weak_passphrase",
+            Error::MassDelete { .. } => "mass_delete",
         }
     }
 }

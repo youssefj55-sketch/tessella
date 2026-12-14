@@ -4,6 +4,8 @@
 pub mod publish_cli;
 pub mod service;
 pub mod settings;
+pub mod sync;
+pub mod sync_cli;
 mod site_assets {
     include!(concat!(env!("OUT_DIR"), "/site_assets.rs"));
 }
@@ -43,6 +45,7 @@ pub struct AppState {
     settings: Mutex<Settings>,
     /// File given on the command line or by a second launch, not yet opened.
     pending_open: Mutex<Option<PathBuf>>,
+    sync: Arc<sync::Shared>,
 }
 
 type Res<T> = Result<T, String>;
@@ -101,6 +104,7 @@ fn start_watcher(app: AppHandle, state: &AppState) {
     let gen = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
     let generation = state.generation.clone();
     let ws = state.ws.clone();
+    let sync = state.sync.clone();
     let watcher = {
         let guard = match ws.lock() {
             Ok(g) => g,
@@ -134,8 +138,50 @@ fn start_watcher(app: AppHandle, state: &AppState) {
             Err(_) => return,
         };
         if !paths.is_empty() {
+            sync.note_change();
             let _ = app.emit("vault:changed", ChangedEvent { paths });
         }
+    });
+}
+
+/// Start the sync thread of the open vault, if sync is set up for it.
+fn start_sync(app: AppHandle, state: &AppState) {
+    let gen = state.generation.load(Ordering::SeqCst);
+    let Ok(root) = vault_root(state) else { return };
+    let service = sync::device_dir(&root)
+        .map(|d| sync::SyncService::open(&d))
+        .transpose();
+    let service = match service {
+        Ok(s) => s.flatten(),
+        Err(e) => {
+            let _ = app.emit("sync:error", e.to_string());
+            None
+        }
+    };
+    let configured = service.is_some();
+    if let Ok(mut g) = state.sync.service.lock() {
+        if let Some(old) = g.as_mut() {
+            old.stop_lan();
+        }
+        *g = service;
+    }
+    let status = state.sync.refresh_status(false);
+    let _ = app.emit("sync:status", &status);
+    if !configured {
+        return;
+    }
+    let (shared, ws, generation) = (
+        state.sync.clone(),
+        state.ws.clone(),
+        state.generation.clone(),
+    );
+    std::thread::spawn(move || {
+        sync::run_loop(shared, ws, root, gen, generation, |status, paths| {
+            let _ = app.emit("sync:status", &status);
+            if !paths.is_empty() {
+                let _ = app.emit("vault:changed", ChangedEvent { paths });
+            }
+        })
     });
 }
 
@@ -161,13 +207,15 @@ fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenI
             let _ = s.save(&f);
         }
     }
-    start_watcher(app, &state);
+    start_watcher(app.clone(), &state);
+    start_sync(app, &state);
     Ok(info)
 }
 
 #[tauri::command]
 fn vault_close(state: State<AppState>) -> Res<()> {
     state.generation.fetch_add(1, Ordering::SeqCst);
+    state.sync.wake();
     if let Some(w) = state.ws.lock().map_err(err)?.take() {
         w.save_cache().map_err(err)?;
     }
@@ -760,6 +808,153 @@ fn diff(old: String, new: String) -> Vec<DiffHunk> {
     Workspace::diff(&old, &new)
 }
 
+/// A sync failure the interface can explain: `code` is stable.
+#[derive(Serialize, Debug)]
+struct SyncFailure {
+    code: String,
+    message: String,
+}
+
+impl From<tessella_sync::Error> for SyncFailure {
+    fn from(e: tessella_sync::Error) -> Self {
+        SyncFailure {
+            code: e.code().into(),
+            message: e.to_string(),
+        }
+    }
+}
+
+fn failure(code: &str, message: impl std::fmt::Display) -> SyncFailure {
+    SyncFailure {
+        code: code.into(),
+        message: message.to_string(),
+    }
+}
+
+fn sync_dir(state: &AppState) -> Result<PathBuf, SyncFailure> {
+    let root = vault_root(state).map_err(|e| failure("no_vault", e))?;
+    sync::device_dir(&root).ok_or_else(|| failure("io", "no data directory"))
+}
+
+fn this_device_name() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Tessella".into())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SyncIntro {
+    status: sync::SyncStatus,
+    device_name: String,
+    passphrase: String,
+}
+
+/// Sync's state, with what the set-up form proposes when it is off.
+#[tauri::command]
+fn sync_status(state: State<AppState>) -> Result<SyncIntro, SyncFailure> {
+    let status = state
+        .sync
+        .status
+        .lock()
+        .map_err(|e| failure("io", e))?
+        .clone();
+    Ok(SyncIntro {
+        passphrase: if status.configured {
+            String::new()
+        } else {
+            sync::suggest_passphrase()
+        },
+        status,
+        device_name: this_device_name(),
+    })
+}
+
+fn after_setup(app: AppHandle, state: &AppState, service: sync::SyncService) -> sync::SyncStatus {
+    // A fresh thread opens the device again from disk and runs its first cycle.
+    drop(service);
+    start_sync(app, state);
+    state.sync.refresh_status(false)
+}
+
+#[tauri::command(async)]
+fn sync_create(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    passphrase: String,
+    device_name: String,
+    server: Option<String>,
+    invite: Option<String>,
+    lan: bool,
+) -> Result<sync::SyncStatus, SyncFailure> {
+    let dir = sync_dir(&state)?;
+    let server = server.filter(|s| !s.trim().is_empty());
+    let invite = invite.filter(|s| !s.trim().is_empty());
+    let svc = sync::SyncService::create(
+        &dir,
+        &passphrase,
+        device_name.trim(),
+        server.as_deref(),
+        invite.as_deref(),
+        lan,
+        tessella_sync::keys::KdfParams::default(),
+    )?;
+    Ok(after_setup(app, &state, svc))
+}
+
+#[tauri::command(async)]
+fn sync_join(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    code: String,
+    passphrase: String,
+    device_name: String,
+    lan: bool,
+) -> Result<sync::SyncStatus, SyncFailure> {
+    let dir = sync_dir(&state)?;
+    let svc = sync::SyncService::join(&dir, &code, &passphrase, device_name.trim(), lan)?;
+    Ok(after_setup(app, &state, svc))
+}
+
+#[tauri::command(async)]
+fn sync_set_config(
+    state: State<'_, AppState>,
+    config: sync::SyncConfig,
+) -> Result<sync::SyncStatus, SyncFailure> {
+    {
+        let mut g = state.sync.service.lock().map_err(|e| failure("io", e))?;
+        let s = g
+            .as_mut()
+            .ok_or_else(|| failure("not_set_up", "sync is not set up"))?;
+        s.set_config(config)?;
+    }
+    state.sync.wake();
+    Ok(state.sync.refresh_status(false))
+}
+
+#[tauri::command]
+fn sync_now(state: State<AppState>, allow_mass_delete: Option<bool>) -> Result<(), SyncFailure> {
+    state.sync.sync_now(allow_mass_delete.unwrap_or(false));
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn sync_leave(state: State<'_, AppState>) -> Result<sync::SyncStatus, SyncFailure> {
+    let svc = state
+        .sync
+        .service
+        .lock()
+        .map_err(|e| failure("io", e))?
+        .take();
+    if let Some(s) = svc {
+        s.leave()?;
+    }
+    state.sync.wake();
+    Ok(state.sync.refresh_status(false))
+}
+
 /// Tessella's version and the licences of what it is built from.
 #[tauri::command]
 fn about() -> (String, &'static str) {
@@ -795,6 +990,7 @@ fn file_arg(args: &[String], cwd: &Path) -> Option<PathBuf> {
 #[derive(Debug, PartialEq, Eq)]
 enum Cli {
     Publish(Vec<String>),
+    Sync(Vec<String>),
     Help,
     Version,
     Unknown(String),
@@ -804,6 +1000,9 @@ enum Cli {
 fn parse_cli(args: &[String]) -> Cli {
     if args.get(1).map(String::as_str) == Some("publish") {
         return Cli::Publish(args[2..].to_vec());
+    }
+    if args.get(1).map(String::as_str) == Some("sync") {
+        return Cli::Sync(args[2..].to_vec());
     }
     for a in args.iter().skip(1) {
         match a.as_str() {
@@ -821,6 +1020,7 @@ fn parse_cli(args: &[String]) -> Cli {
 
 const HELP: &str = "Usage: tessella [OPTION]... [FILE|FOLDER]
        tessella publish [OPTION]... VAULT OUT
+       tessella sync COMMAND VAULT [OPTION]...
 
 Open a vault of Markdown notes. With a FILE, open the vault that contains it
 (the nearest folder holding .tessella or .obsidian, otherwise the file's folder)
@@ -830,10 +1030,12 @@ and show that note. With a FOLDER, open it as a vault.
   -V, --version    show the version and exit
 
 'tessella publish' exports notes as a static web site without opening a
-window; see 'tessella publish --help'.
+window; see 'tessella publish --help'. 'tessella sync' syncs a vault without
+a window; see 'tessella sync --help'.
 
-Tessella never sends anything over the network and keeps its cache and the
-note history outside the vault, in $XDG_CACHE_HOME and $XDG_DATA_HOME.
+Tessella has no account and no telemetry. It uses the network only for sync,
+once you set it up, and keeps its cache, the note history and the sync state
+outside the vault, in $XDG_CACHE_HOME and $XDG_DATA_HOME.
 Report bugs and read the manual: man tessella
 ";
 
@@ -852,6 +1054,26 @@ pub fn run() {
             eprintln!("tessella: unknown option '{o}'\nTry 'tessella --help'.");
             std::process::exit(2);
         }
+        Cli::Sync(words) => match sync_cli::parse(&words) {
+            sync_cli::Parsed::Help => {
+                print!("{}", sync_cli::HELP);
+                return;
+            }
+            sync_cli::Parsed::Error(e) => {
+                eprintln!("tessella sync: {e}\nTry 'tessella sync --help'.");
+                std::process::exit(2);
+            }
+            sync_cli::Parsed::Run(c) => match sync_cli::run(c) {
+                Ok(out) => {
+                    println!("{out}");
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("tessella sync: {e}");
+                    std::process::exit(1);
+                }
+            },
+        },
         Cli::Publish(words) => match publish_cli::parse(&words) {
             publish_cli::Parsed::Help => {
                 print!("{}", publish_cli::HELP);
@@ -950,7 +1172,13 @@ pub fn run() {
             git_commit,
             git_sync,
             git_log,
-            git_show
+            git_show,
+            sync_status,
+            sync_create,
+            sync_join,
+            sync_set_config,
+            sync_now,
+            sync_leave
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
@@ -992,6 +1220,10 @@ mod tests {
         );
         assert_eq!(parse_cli(&a(&["tessella", "notes/a.md"])), Cli::Gui);
         assert_eq!(parse_cli(&a(&["tessella", "--help"])), Cli::Help);
+        assert_eq!(
+            parse_cli(&a(&["tessella", "sync", "now", "v"])),
+            Cli::Sync(a(&["now", "v"]))
+        );
         assert_eq!(parse_cli(&a(&["tessella", "x", "-V"])), Cli::Version);
         assert_eq!(
             parse_cli(&a(&["tessella", "--gtk-debug=all", "a.md"])),

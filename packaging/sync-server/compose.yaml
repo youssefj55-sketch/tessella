@@ -1,0 +1,31 @@
+# Tessella sync server behind Caddy, which gets a TLS certificate by itself.
+# 1. Point a DNS name (here notes.example.org) at this machine, ports 80 and 443 open.
+# 2. Put the name in Caddyfile, and an invite code in .env: TESSELLA_INVITE=...
+# 3. docker compose up -d
+services:
+  sync:
+    build:
+      context: ../..
+      dockerfile: packaging/sync-server/Dockerfile
+    image: tessella-sync-server
+    restart: unless-stopped
+    environment:
+      TESSELLA_INVITE: ${TESSELLA_INVITE:?set TESSELLA_INVITE in .env}
+    volumes:
+      - tessella-data:/var/lib/tessella-sync
+    expose:
+      - "8080"
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - sync
+volumes:
+  tessella-data:
+  caddy-data:

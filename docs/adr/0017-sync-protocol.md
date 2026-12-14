@@ -69,7 +69,7 @@ ligne. Le serveur ne doit pouvoir ni lire, ni fusionner, ni falsifier.
   porte une somme de contrôle ; une fin d'enregistrement coupée par une panne est
   retirée au démarrage. `fsync` avant de répondre.
 - Appareil : le journal local et l'état (version appliquée par chemin, curseurs par
-  serveur) sont dans `~/.local/share/tessella/sync/`, jamais dans le vault (ADR 0008).
+  serveur) sont dans `~/.local/share/tessella/vaults/<id>/sync/`, jamais dans le vault (ADR 0008).
   Les clés dérivées sont dans un fichier lisible par l'utilisateur seul (0600).
 
 ## Conséquences
@@ -80,3 +80,27 @@ ligne. Le serveur ne doit pouvoir ni lire, ni fusionner, ni falsifier.
 - Le serveur voit le nombre d'entrées, leurs tailles et l'heure des envois.
 - Une phrase secrète faible reste attaquable hors ligne par qui a le journal : l'interface
   impose 12 caractères au moins et propose une phrase générée.
+
+## Addendum (M8, décembre 2026)
+
+- **Code pour rejoindre** : `TSL1-` suivi, en base64url sans remplissage, de
+  l'identifiant du coffre (16 octets), du sel (16), des coûts Argon2id (3 × u32 LE), de
+  la clé publique (32), de l'adresse du serveur (UTF-8) et d'une somme blake3 de
+  4 octets. Il ne contient aucun secret ; le décodage refuse une somme fausse, des coûts
+  hors limites et des caractères de contrôle.
+- **Appareils sur le réseau local** : chaque appareil a un identifiant aléatoire de
+  8 octets, gardé dans son état. Il sert son journal sur un port choisi par le système et
+  s'annonce en mDNS (instance = identifiant, TXT `v=1` et l'étiquette du coffre). Chaque
+  pair trouvé devient un remote `lan:<id>` avec son propre curseur.
+- **Suppressions massives** : une erreur dédiée (`mass_delete`, avec le nombre de
+  fichiers manquants et le total) ; elle est vérifiée avant que la moindre entrée soit
+  écrite. L'interface la présente comme une confirmation.
+- **Mémoire** : l'analyse du disque scelle et stocke les nouvelles entrées par lots de
+  8 Mio de texte clair au lieu de tout garder ; sur 100 000 notes, la mémoire du premier
+  envoi passe de 942 Mo à 344 Mo (serveur et deux appareils dans un même processus) et
+  sa durée de 35 s à 12 s.
+- **Emplacement réel de l'état d'un appareil** :
+  `$XDG_DATA_HOME/tessella/vaults/<id du coffre>/sync/` (et non `…/tessella/sync/`).
+- **Serveur** : options `--data`, `--listen`, `--workers`, `--ping` (vérification de
+  santé), arrêt propre sur SIGINT/SIGTERM, image Docker non root, unité systemd durcie
+  avec utilisateur dynamique, paquet `tessella-sync-server` séparé de l'application.

@@ -475,3 +475,84 @@ Les requêtes trouvent le bon nombre de notes (1, 10 et 100) aux deux tailles.
   hors du début de chaque note.
 - Un site minimal pèse 7,7 Mo à cause de KaTeX, Mermaid et des langages de code.
 - Pas encore de thème personnalisable pour le site.
+
+## M8 — Synchronisation chiffrée de bout en bout : terminé (ADR 0017, docs/SYNC.md)
+
+### Fait
+
+- Nouveau crate `tessella-sync` (Rust, `#![forbid(unsafe_code)]` pour la bibliothèque) :
+  - entrées chiffrées (XChaCha20-Poly1305 après compression zstd), identifiants
+    blake3 avec clé, clé maîtresse Argon2id puis sous-clés ;
+  - requêtes signées Ed25519 ; le serveur ne garde que la clé publique ;
+  - journal en ajout seul avec somme de contrôle par enregistrement, réparé au démarrage
+    après une coupure ;
+  - fusion à trois voies sans perte : copie de conflit quand les modifications se
+    recouvrent, une modification l'emporte sur une suppression ;
+  - garde contre les suppressions massives (plus de la moitié du coffre et au moins
+    20 fichiers), vérifiée avant toute écriture ;
+  - les dossiers cachés (`.git`, `.obsidian`…) ne sont jamais synchronisés.
+- Serveur `tessella-sync-server` : options `--data`, `--listen`, `--workers`, `--ping`,
+  code d'invitation (`TESSELLA_INVITE`), arrêt propre sur SIGINT/SIGTERM.
+  - Image Docker non root (119 Mo) avec vérification de santé, `compose.yaml` avec
+    Caddy pour HTTPS.
+  - Paquet `tessella-sync-server` séparé de l'application : unité systemd durcie
+    (utilisateur dynamique, système en lecture seule), page de manuel, lintian propre.
+- Réseau local sans serveur : annonce et découverte mDNS (`_tessella._tcp`), étiquette
+  tirée de la clé du coffre, chaque appareil sert son propre journal.
+- Code pour rejoindre (`TSL1-…`) avec somme de contrôle ; il ne contient aucun secret.
+- Application :
+  - panneau Synchro (activer, rejoindre, état, conflits, réglages, code, désactiver) ;
+  - indicateur dans la barre d'état et commande « Synchroniser maintenant » ;
+  - synchro au démarrage, 3 s après une modification, à intervalle régulier et à la
+    demande ;
+  - chaque version écrite par la synchro, et la version locale qu'elle remplace, entrent
+    dans l'historique de la note.
+- Ligne de commande : `tessella sync join|now|status|code` ; pages de manuel
+  `tessella(1)` et `tessella-sync-server(1)`.
+
+### Tests
+
+- `tessella-sync` : 21 tests unitaires, 2 du serveur, 16 d'intégration (fusions,
+  conflits, suppressions, coupures, mauvaise phrase secrète, horloge décalée, garde
+  contre les suppressions massives, premier envoi en plusieurs lots), 2 sur le réseau
+  local réel (mDNS), 1 contre un serveur externe (passé contre l'image Docker, 200 notes).
+  Couverture : 92,34 % des lignes.
+- Application : 3 tests du service de synchro (deux coffres par un serveur, avec
+  historique et index ; boucle au démarrage, après modification et à la demande ; échec
+  rapporté sans plantage) et tests de la ligne de commande.
+- UI : 6 tests vitest du panneau.
+- e2e application (27/27) : synchro mise en place depuis l'interface, aucun texte clair
+  dans les données du serveur, octets identiques sur un second appareil (y compris un
+  fichier Latin-1), `.git` non synchronisé, modification distante reçue dans l'éditeur,
+  modification locale envoyée seule.
+- Paquet serveur : installé dans un conteneur Ubuntu 24.04 qui démarre systemd ; le
+  service démarre sous un utilisateur dynamique, lit son code d'invitation, répond,
+  s'arrête et se désinstalle proprement (`packaging/test-server-deb.sh`). Sur Ubuntu
+  26.04, installé, lancé et arrêté à la main, unité validée par `systemd-analyze verify`.
+
+### Mesures
+
+`tessella-bench sync` : serveur et deux appareils dans le même processus, sur la même
+machine (conteneur Linux, disque local). Premier envoi et premier téléchargement : un
+essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 000 notes).
+
+| Coffre | Premier envoi | Premier téléchargement | Cycle sans changement | Modification reçue par l'autre appareil | Journal | Mémoire |
+|---|---|---|---|---|---|---|
+| 1 000 notes | 0,12 s | 1,0 s | 6 ms | 59 ms | 2,2 Mo | 28 Mo |
+| 10 000 notes | 1,5 s | 11,9 s | 40 ms | 85 ms | 22 Mo | 127 Mo |
+| 100 000 notes | 11,8 s | 62,7 s | 312 ms | 620 ms | 223 Mo | 344 Mo |
+
+- Avant les lots de 8 Mio dans l'analyse du disque, le premier envoi de 100 000 notes
+  prenait 35 s et 942 Mo de mémoire.
+- Le premier téléchargement est limité par le `fsync` de chaque note écrite (écriture
+  atomique) ; c'est voulu, pour qu'une coupure ne laisse pas de note à moitié écrite.
+
+### Ce qui reste
+
+- Le journal ne se purge pas : il garde tout l'historique.
+- À 100 000 notes, un cycle sans changement prend 0,3 s (parcours et `stat` de chaque
+  fichier) ; on pourrait s'appuyer sur la surveillance du disque au lieu de tout
+  parcourir.
+- Un renommage est une suppression suivie d'une création.
+- Le démarrage de systemd dans un conteneur Ubuntu 26.04 n'a pas pu être testé ici
+  (limite du bac à sable : `RLIMIT_CORE`) ; la CI ne le lance que sur Ubuntu 24.04.

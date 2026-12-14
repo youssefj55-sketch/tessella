@@ -40,6 +40,10 @@ pub enum Reason {
     Merge,
     /// Content just before a refactoring (link update) rewrote it.
     BeforeRefactor,
+    /// Content written by sync, from another device.
+    Sync,
+    /// Content just before sync overwrote or deleted it.
+    BeforeSync,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

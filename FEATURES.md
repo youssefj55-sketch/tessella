@@ -131,7 +131,7 @@ pas ici : ce fichier décrit la cible.
 
 | # | Fonction | Cible | Comment faire mieux |
 |---|---|---|---|
-| F100 | Sync (payant chez Obsidian) | meilleur | Gratuite, chiffrée de bout en bout (XChaCha20-Poly1305, clé dérivée Argon2id), serveur auto-hébergeable (binaire + image Docker) et P2P sur le réseau local. Conflits : les deux versions sont gardées et fusionnées, aucune perte. |
+| F100 | Sync (payant chez Obsidian) | meilleur | **Fait** (ADR 0017, docs/SYNC.md) : gratuite, chiffrée de bout en bout (XChaCha20-Poly1305, clé dérivée Argon2id), serveur auto-hébergeable (binaire + image Docker) et P2P sur le réseau local. Conflits : les deux versions sont gardées et fusionnées, aucune perte ; garde contre les suppressions massives ; synchro en ligne de commande. |
 | F101 | Publish (payant) | meilleur | **Fait** (docs/PUBLISH.md) : export gratuit en site statique, HTML, liens résolus, graphe et recherche côté client, depuis l'application ou `tessella publish`. |
 | F102 | Export PDF | parité | Via l'impression de la WebView. |
 | F103 | Historique de versions | meilleur | Voir F06 + intégration Git native (commit, journal, diff, push/pull) sans plugin. |

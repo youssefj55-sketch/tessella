@@ -413,6 +413,77 @@ try {
     await clickOnce("#tab-files");
   });
 
+  await test("sync: end-to-end encrypted sync through a server with a second device", async () => {
+    const port = 20000 + Math.floor(Math.random() * 20000);
+    const srvData = join(base, "sync-server");
+    const server = spawn(join(repo, "target/release/tessella-sync-server"), ["--data", srvData, "--listen", `127.0.0.1:${port}`], {
+      env: { ...env, TESSELLA_INVITE: "e2e-invite" },
+      stdio: "ignore",
+    });
+    try {
+      await until("sync server", async () => (await fetch(`http://127.0.0.1:${port}/v1/health`).catch(() => null))?.ok === true, 15000);
+      await clickOnce("#tab-sync");
+      await until("set-up button", () => exec("return [...document.querySelectorAll('.sync-panel button')].some(b => b.textContent === 'Set up sync for this vault')"));
+      await exec("[...document.querySelectorAll('.sync-panel button')].find(b => b.textContent === 'Set up sync for this vault').click(); return true;");
+      await until("form", () => exec("return document.querySelector('.sync-form') !== null"));
+      const pass = await exec("return document.querySelectorAll('.sync-form input')[1].value");
+      if (pass.length < 24) throw new Error(`proposed passphrase: ${pass}`);
+      await exec(
+        "const f = document.querySelector('.sync-form'); const i = f.querySelectorAll('input'); i[2].value = arguments[0]; i[3].value = 'e2e-invite'; f.querySelector('input[type=checkbox]').checked = false; return true;",
+        `http://127.0.0.1:${port}`,
+      );
+      await shot("sync-setup");
+      await clickOnce(".sync-form .primary");
+      await until("first sync", () => exec("return document.querySelector('.sync-panel .sync-state')?.textContent.startsWith('Synced')"), 30000);
+      const code = await exec("return document.querySelector('.sync-panel textarea').value");
+      if (!code.startsWith("TSL1-")) throw new Error(code);
+      // The server holds only ciphertext: no file name or text in the clear.
+      let stored = "";
+      try {
+        stored = execFileSync("grep", ["-rl", "-e", "Bienvenue", "-e", "Tessella garde", srvData], { encoding: "utf8" });
+      } catch {
+        // grep exits with 1 when nothing matches.
+      }
+      if (stored) throw new Error(`plain text on the server: ${stored}`);
+      // A second device, without a window.
+      const other = join(base, "device2");
+      mkdirSync(other);
+      const env2 = { ...env, XDG_DATA_HOME: join(base, "data2"), XDG_CACHE_HOME: join(base, "cache2"), TESSELLA_PASSPHRASE: pass };
+      const cli = (...a) => execFileSync(app, ["sync", ...a], { env: env2, encoding: "utf8" });
+      cli("join", other, "--code", code, "--device", "second");
+      const first = cli("now", other);
+      if (!first.startsWith("Synced:")) throw new Error(first);
+      if (readFileSync(join(other, "Bienvenue.md"), "utf8") !== read("Bienvenue.md")) throw new Error("Bienvenue.md differs on the second device");
+      if (!readFileSync(join(other, "Latin1.md")).equals(latin1)) throw new Error("bytes of Latin1.md changed");
+      if (existsSync(join(other, ".git"))) throw new Error("hidden folders were synced");
+      // A change made on the second device reaches the open note.
+      writeFileSync(join(other, "Idées vives.md"), readFileSync(join(other, "Idées vives.md"), "utf8") + "\nDepuis le second appareil\n");
+      cli("now", other);
+      await click(".tree [data-path='Idées vives.md']");
+      await until("note open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Idées vives'"));
+      await clickOnce("#tab-sync");
+      await until("sync now", () => exec("return [...document.querySelectorAll('.sync-panel button')].some(b => b.textContent === 'Sync now' && !b.disabled)"));
+      await exec("[...document.querySelectorAll('.sync-panel button')].find(b => b.textContent === 'Sync now').click(); return true;");
+      await until("arrived", () => read("Idées vives.md").includes("Depuis le second appareil"), 30000);
+      await until("editor updated", () => exec("return document.querySelector('.cm-content').textContent.includes('Depuis le second appareil')"));
+      // A change made here is sent shortly after, without pressing anything.
+      write("Projets/Plan.md", read("Projets/Plan.md") + "\nAjout pour la synchro\n");
+      await until(
+        "reached the second device",
+        () => {
+          cli("now", other);
+          return readFileSync(join(other, "Projets/Plan.md"), "utf8").includes("Ajout pour la synchro");
+        },
+        30000,
+      );
+      await until("status bar", () => exec("return document.querySelector('.statusbar .sync-indicator')?.textContent.startsWith('Synced')"));
+      await shot("sync-panel");
+      await clickOnce("#tab-files");
+    } finally {
+      server.kill();
+    }
+  });
+
   await test("query blocks show live results and tick tasks in other notes", async () => {
     await click(".tree [data-path='Tableau.md']");
     await until("Tableau", () => exec("return document.querySelector('.title-input').value === 'Tableau'"));

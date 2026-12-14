@@ -1,0 +1,6 @@
+notes.example.org {
+	request_body {
+		max_size 700MB
+	}
+	reverse_proxy sync:8080
+}

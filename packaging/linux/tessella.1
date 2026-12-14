@@ -7,6 +7,9 @@ tessella \- write and link Markdown notes
 .br
 .B tessella publish
 [\fIOPTION\fR]... \fIVAULT\fR \fIOUT\fR
+.br
+.B tessella sync
+\fICOMMAND\fR \fIVAULT\fR [\fIOPTION\fR]...
 .SH DESCRIPTION
 .B tessella
 opens a vault: a folder of Markdown notes, possibly an existing Obsidian vault.
@@ -66,6 +69,45 @@ Time zone used by \fBtoday()\fR in query blocks, in minutes east of UTC.
 .BR \-\-no\-search ", " \-\-no\-graph ", " \-\-no\-backlinks ", " \-\-no\-properties
 Leave out the search box, the graph, the links to each note, or its
 properties.
+.SH SYNC
+Sync keeps a vault the same on several devices. Notes are encrypted on the
+device with a key derived from a passphrase that never leaves it; the server
+stores only encrypted entries and never sees note contents, file names or the
+passphrase. Devices can also sync directly over the local network, with no
+server. When two devices change the same note, both changes are merged; when
+they cannot be merged, the other version is kept as a conflict copy. Nothing
+is lost, and every version written by sync is kept in the note history.
+.PP
+Sync is set up in the Sync panel of the application. The commands below run
+it without a window:
+.TP
+.BI "tessella sync join " VAULT " \-\-code " CODE
+Join the vault shown by \fICODE\fR, a join code copied from the Sync panel of
+a device that already syncs it. The passphrase is read from
+\fBTESSELLA_PASSPHRASE\fR or from the first line of standard input.
+.TP
+.BI "tessella sync now " VAULT
+Run one sync cycle and report what it did.
+.TP
+.BI "tessella sync status " VAULT
+Show whether sync is set up and how the last cycle went.
+.TP
+.BI "tessella sync code " VAULT
+Print the join code for another device.
+.PP
+Options:
+.TP
+.BI \-\-device " NAME"
+Name of this device (\fBjoin\fR; default: the host name).
+.TP
+.BI \-\-lan " SECONDS"
+Also look for devices of the same vault on the local network for this many
+seconds before syncing (\fBnow\fR).
+.TP
+.B \-\-allow\-mass\-delete
+Let this cycle delete many files at once. Without it, a cycle that would
+delete more than half of the vault (20 files or more) stops and changes
+nothing.
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/tessella/settings.json
@@ -75,19 +117,24 @@ Settings (language, theme, accent colour, editor options, recent vaults).
 Index cache of each vault. Safe to delete; it is rebuilt.
 .TP
 .I $XDG_DATA_HOME/tessella/vaults/
-Version history of each vault's notes, kept outside the vault.
+Version history of each vault's notes, and its sync state and encrypted
+entries, kept outside the vault.
 .TP
 .I VAULT/.tessella/
 Settings that belong to one vault. Created only when such a setting is changed.
 .SH ENVIRONMENT
 The usual XDG base directory variables decide where the files above go.
+.B TESSELLA_PASSPHRASE
+gives the passphrase to \fBtessella sync join\fR.
 .B LANG
 and
 .B LANGUAGE
 choose between English and French when the language setting is "system".
 .SH PRIVACY
-Tessella has no account and sends nothing over the network. Images from the
-web inside notes are shown only if you turn that on in the settings.
+Tessella has no account and no telemetry. It sends nothing over the network
+unless you set up sync, and then only encrypted entries to the server and the
+devices you chose. Images from the web inside notes are shown only if you turn
+that on in the settings.
 .SH EXIT STATUS
 0 on success, 2 for an unknown option, 1 when an export fails.
 .SH EXAMPLES
@@ -100,8 +147,12 @@ Open the vault that contains \fIplan.md\fR and show that note.
 .TP
 .B tessella publish \-\-home Index ~/Notes ~/site
 Export the notes marked \fBpublish: true\fR to \fI~/site\fR.
+.TP
+.B tessella sync join ~/Notes \-\-code TSL1\-...
+Make \fI~/Notes\fR one more device of an existing synced vault.
 .SH COPYRIGHT
 Tessella is free software under the GNU General Public License, version 3 or
 later. There is NO WARRANTY, to the extent permitted by law.
 .SH SEE ALSO
+.BR tessella\-sync\-server (1).
 Inside the application: Help, Keyboard shortcuts (F1).

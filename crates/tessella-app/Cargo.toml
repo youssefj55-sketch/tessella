@@ -21,6 +21,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tessella-core = { workspace = true }
+tessella-sync = { path = "../tessella-sync" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

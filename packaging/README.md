@@ -8,6 +8,9 @@ Everything here runs locally; nothing is uploaded or signed with a real key.
 | `test-deb-container.sh` | Installs, launches (virtual screen), upgrades and purges the package in a clean Ubuntu container, and checks the desktop entry, MIME registration, icons, manual page, that the vault is left untouched and that nothing is left behind. |
 | `container-steps.sh` | The steps run inside that container. |
 | `apt-repo.sh` | Builds a signed APT repository (suite `stable`, component `main`, amd64 and arm64) from `.deb` files, with the key you name in `KEY_ID`. |
+| `build-server-deb.sh` | Builds the `tessella-sync-server` package (sync server alone, for a headless machine, with a systemd unit that is installed but not started), then runs lintian. |
+| `test-server-deb.sh` | Boots systemd in a clean Ubuntu container, installs that package, enables the service and checks that it answers, runs under a dynamic user, reads its invite code, stops and uninstalls cleanly. |
+| `sync-server/` | `Dockerfile`, `compose.yaml` with Caddy for HTTPS, the systemd unit and the manual page of the sync server (see `docs/SYNC.md`). |
 | `test-apt-repo.sh` | Tests `apt-repo.sh` end to end with a throw-away key: install from the repository, upgrade from it, and refusal of a repository signed by another key. |
 
 ## Package contents
