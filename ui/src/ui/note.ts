@@ -16,11 +16,18 @@ import { localDate, toggleTaskLine, wantsDoneDate } from "./tql";
 import type { ViewHost } from "./views";
 import { queryHost, refreshQueries } from "../editor/querypreview";
 import { minimalChange } from "./periodic";
+import { vimActions } from "../editor/vim";
+import { findSubLine } from "./hover";
+import { slashCommands, type SlashCommand } from "../editor/slash";
 
 export type ViewMode = Mode | "reading";
 
 export interface NoteHost extends PreviewHost, CompletionSource {
-  editorSettings(): { autosaveMs: number; lineNumbers: boolean; spellcheck: boolean };
+  editorSettings(): { autosaveMs: number; lineNumbers: boolean; spellcheck: boolean; vim: boolean };
+  /** Closes the tab that shows this note (Vim's :q). */
+  closeNote(view: NoteView): void;
+  /** App commands offered after "/" in the editor. */
+  slashCommands?(): SlashCommand[];
   changed(view: NoteView): void;
   saved(view: NoteView, outcome: SaveOutcome): void;
   failed(view: NoteView, error: unknown): void;
@@ -85,7 +92,7 @@ export class NoteView {
     this.editor = createEditor(
       this.editorHost,
       text,
-      { mode: mode === "source" ? "source" : "live", lineNumbers: s.lineNumbers, spellcheck: s.spellcheck, readOnly: !utf8, label: t("note.editing", { name: basename(path) }) },
+      { mode: mode === "source" ? "source" : "live", lineNumbers: s.lineNumbers, spellcheck: s.spellcheck, vim: s.vim, readOnly: !utf8, label: t("note.editing", { name: basename(path) }) },
       host,
       host,
       (tr) => {
@@ -96,6 +103,8 @@ export class NoteView {
       },
       [
         queryHost.of(this.queries),
+        slashCommands.of(() => host.slashCommands?.() ?? []),
+        vimActions.of({ save: () => this.save(), close: () => host.closeNote(this) }),
         blockHost.of({
           render: (src) => api.render(this.path, src),
           enhance: (el) => enhanceReading(el, this.queries),
@@ -156,15 +165,7 @@ export class NoteView {
 
   /** Scrolls to a heading (#Heading) or block (#^id) given as a link subpath. */
   scrollToSub(sub: string): void {
-    const doc = this.text().split("\n");
-    if (sub.startsWith("^")) {
-      const id = sub.slice(1);
-      const i = doc.findIndex((l) => new RegExp(`\\s\\^${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`).test(l));
-      if (i >= 0) this.scrollToLine(i);
-      return;
-    }
-    const want = sub.split("#").pop()!.trim().toLowerCase();
-    const i = doc.findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s+/, "").replace(/\s+#+\s*$/, "").trim().toLowerCase() === want);
+    const i = findSubLine(this.text().split("\n"), sub);
     if (i >= 0) this.scrollToLine(i);
   }
 

@@ -12,7 +12,8 @@ export type SaveOutcome =
   | { status: "merged"; text: string }
   | { status: "conflict-copy"; copy: string };
 export interface Skipped { path: string; line: number; reason: string }
-export interface PlanFile { path: string; new_path: string; changes: number }
+export interface ReplaceSample { line: number; before: string; after: string }
+export interface PlanFile { path: string; new_path: string; changes: number; samples?: ReplaceSample[] }
 export interface PlanView { id: number; moves: [string, string][]; files: PlanFile[]; links_updated: number; skipped: Skipped[] }
 export interface SwitchItem { path: string; label: string; is_alias: boolean; positions: number[]; score: number }
 export interface OutLink { target: string; subpath: string | null; resolved: string | null; line: number; embed: boolean }
@@ -58,6 +59,13 @@ export type SyncOutcome =
   | { status: "no-remote" }
   | { status: "done"; pulled: number; pushed: number; merged: string[]; copies: string[] };
 export interface RecentVault { path: string; openedAt: number }
+/** A tessella:// link as the app read it (see docs/URI.md). */
+export type UriRequest =
+  | { action: "open"; vault: string; file: string | null }
+  | { action: "new"; vault: string; name: string; content: string }
+  | { action: "search"; vault: string; query: string };
+export type UriOutcome = { kind: "ok"; request: UriRequest } | { kind: "error"; message: string };
+
 export interface Settings {
   language: "auto" | "fr" | "en";
   theme: "system" | "light" | "dark";
@@ -72,6 +80,8 @@ export interface Settings {
   gitAutoCommitMinutes: number;
   gitAutoSync: boolean;
   recentVaults: RecentVault[];
+  /** Key bindings chosen by the user, by command id. */
+  keys?: Record<string, string[]>;
 }
 
 export type Period = "day" | "week" | "month" | "quarter" | "year";
@@ -90,6 +100,18 @@ export interface VaultSettings {
   graph: GraphPrefs;
   publish?: Partial<PublishOptions>;
   publishDir?: string;
+  bookmarks?: Bookmark[];
+  snippets?: string[];
+}
+
+export interface SnippetInfo { name: string; size: number; modified: number }
+
+export interface Bookmark {
+  kind: "note" | "heading" | "search" | "folder";
+  path: string;
+  sub: string;
+  query: string;
+  title: string;
 }
 
 export interface PublishOptions {
@@ -243,8 +265,42 @@ export function setInvoker(f: Invoker): void {
   call = f;
 }
 
-function c<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  return call(cmd, args) as Promise<T>;
+/** Commands that change files in the vault, and the path argument they carry, if any. */
+const WRITES: Record<string, string | null> = {
+  save: "path",
+  create_note: "path",
+  create_folder: "path",
+  delete: "path",
+  toggle_task: "path",
+  set_property: "path",
+  attach: null,
+  apply_plan: null,
+  undo_replace: null,
+  rename_property_key: null,
+  periodic_open: null,
+  create_from_template: null,
+  template_insert: null,
+  restore: "path",
+  git_sync: null,
+  sync_now: null,
+  sync_join: null,
+};
+
+let wrote: ((paths: string[] | null) => void) | null = null;
+
+/** Called after every command that changed the vault (other windows refresh from it). */
+export function onWrite(f: (paths: string[] | null) => void): void {
+  wrote = f;
+}
+
+async function c<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const out = (await call(cmd, args)) as T;
+  if (wrote && cmd in WRITES) {
+    const key = WRITES[cmd];
+    const p = key ? args?.[key] : undefined;
+    wrote(typeof p === "string" ? [p] : null);
+  }
+  return out;
 }
 
 export interface SyncConfig { server: string | null; lan: boolean; intervalSecs: number; enabled: boolean }
@@ -297,6 +353,9 @@ export const api = {
   vaultOpen: (path: string) => c<OpenInfo>("vault_open", { path }),
   vaultClose: () => c<null>("vault_close"),
   saveCache: () => c<null>("vault_save_cache"),
+  audioArm: (on: boolean) => c<null>("audio_arm", { on }).then(() => undefined),
+  takePendingUri: () => c<UriOutcome | null>("take_pending_uri"),
+  systemAccent: () => c<string | null>("system_accent"),
   takePendingOpen: () => c<[string, string | null] | null>("take_pending_open"),
   settingsGet: () => c<Settings>("settings_get"),
   settingsSet: (settings: Settings) => c<Settings>("settings_set", { settings }),
@@ -310,6 +369,9 @@ export const api = {
   planRename: (from: string, to: string) => c<PlanView>("plan_rename", { from, to }),
   planRenameHeading: (path: string, line: number, text: string) => c<PlanView>("plan_rename_heading", { path, line, text }),
   planRenameBlock: (path: string, old: string, newId: string) => c<PlanView>("plan_rename_block", { path, old, new: newId }),
+  planReplace: (q: { find: string; replacement: string; regex: boolean; caseSensitive: boolean; folder: string }) => c<PlanView>("plan_replace", q),
+  undoReplace: () => c<{ restored: string[]; kept: string[] }>("undo_replace"),
+  planMerge: (from: string, into: string) => c<PlanView>("plan_merge", { from, into }),
   planRenameProperty: (old: string, newName: string) => c<PlanView>("plan_rename_property", { old, new: newName }),
   applyPlan: (id: number) => c<string[]>("apply_plan", { id }),
   setProperty: (path: string, key: string, value: PropValue | null) => c<null>("set_property", { path, key, value }),
@@ -325,6 +387,11 @@ export const api = {
   attach: (note: string, name: string, bytes: Uint8Array) =>
     c<Attached>("attach", { [RAW]: { body: bytes, headers: { "x-tessella-note": encodeURIComponent(note), "x-tessella-name": encodeURIComponent(name) } } }),
   vaultSettingsGet: () => c<VaultSettings>("vault_settings_get"),
+  vaultInfo: () => c<OpenInfo | null>("vault_info"),
+  windowNew: (path: string | null) => c<string>("window_new", { path }),
+  snippetsList: () => c<{ dir: string; items: SnippetInfo[] }>("snippets_list"),
+  snippetsRead: (name: string) => c<{ css: string; removed: number }>("snippets_read", { name }),
+  snippetsOpenFolder: () => c<null>("snippets_open_folder"),
   vaultSettingsSet: (settings: VaultSettings) => c<VaultSettings>("vault_settings_set", { settings }),
   periodicInfo: (period: Period, date: string, clock: Clock) => c<PeriodicNote>("periodic_info", { period, date, clock }),
   periodicOpen: (period: Period, date: string, answers: Record<string, string>, clock: Clock) => c<Created>("periodic_open", { period, date, answers, clock }),

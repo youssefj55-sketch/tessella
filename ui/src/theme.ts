@@ -66,10 +66,17 @@ export function onAccent(accent: string): string {
 /** GNOME's default accent (blue) when the user has not chosen one. */
 export const DEFAULT_ACCENT = "#3584e4";
 
+let systemAccent: string | null = null;
+
+/** Sets the desktop's accent, used while the user's own choice is empty. */
+export function setSystemAccent(hex: string | null): void {
+  systemAccent = hex && parseHex(hex) ? hex : null;
+}
+
 export function apply(s: Pick<Settings, "theme" | "accent" | "fontSize" | "readableWidth">, root: HTMLElement = document.documentElement): void {
   const mode = resolveMode(s);
   root.dataset.theme = mode;
-  const accent = parseHex(s.accent) ? s.accent : DEFAULT_ACCENT;
+  const accent = parseHex(s.accent) ? s.accent : (systemAccent ?? DEFAULT_ACCENT);
   const pair = accentPair(accent);
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--accent-bg", pair.bg);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fuzzy, rank } from "../src/fuzzy";
 import { keys, setLanguage, t } from "../src/i18n";
-import { accentPair, contrast, onAccent, resolveMode } from "../src/theme";
+import { accentPair, apply, contrast, DEFAULT_ACCENT, onAccent, resolveMode, setSystemAccent } from "../src/theme";
 import { keyLabel, keyName, register, run, all, clearAll, handleKey } from "../src/commands";
 import { basename, dirname, extension, highlighted, highlightedBytes } from "../src/ui/dom";
 import { byteToIndex } from "../src/ui/panels";
@@ -43,6 +43,20 @@ describe("i18n", () => {
 });
 
 describe("theme", () => {
+  it("uses the desktop accent only while the user has not chosen one", () => {
+    const root = document.createElement("div");
+    const base = { theme: "light" as const, fontSize: 16, readableWidth: true };
+    setSystemAccent("#2190a4");
+    apply({ ...base, accent: "" }, root);
+    expect(root.style.getPropertyValue("--accent")).toBe("#2190a4");
+    apply({ ...base, accent: "#12abef" }, root);
+    expect(root.style.getPropertyValue("--accent")).toBe("#12abef");
+    setSystemAccent("not a colour");
+    apply({ ...base, accent: "" }, root);
+    expect(root.style.getPropertyValue("--accent")).toBe(DEFAULT_ACCENT);
+    setSystemAccent(null);
+  });
+
   it("computes contrast and readable text on the accent", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
     expect(onAccent("#3584e4")).toBe("#ffffff");

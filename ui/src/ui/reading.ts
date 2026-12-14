@@ -7,6 +7,7 @@ import { classHighlighter, highlightCode } from "@lezer/highlight";
 import { renderQueryBlock, type QueryHost } from "./tql";
 import { foldableCallouts } from "../editor/blockpreview";
 import { isPluginLang } from "../plugins/blocks";
+import { zoomable } from "./zoompan";
 
 let mermaidId = 0;
 
@@ -65,8 +66,13 @@ export async function enhanceReading(root: HTMLElement, queries?: QueryHost): Pr
           try {
             const { svg } = await mermaid.render(`tessella-mermaid-${++mermaidId}`, src);
             el.innerHTML = svg;
-            el.setAttribute("role", "img");
-            el.setAttribute("aria-label", src.split("\n")[0] ?? "diagram");
+            const drawing = el.firstElementChild;
+            const label = src.trim().split("\n")[0] ?? "diagram";
+            if (drawing) {
+              drawing.setAttribute("role", "img");
+              drawing.setAttribute("aria-label", label);
+              el.replaceChildren(zoomable(drawing, label));
+            }
           } catch (e) {
             el.classList.add("error");
             el.textContent = `${src}\n\n${e instanceof Error ? e.message : String(e)}`;

@@ -26,6 +26,7 @@ function shell(label: string, onClose: () => void): { root: HTMLElement; box: HT
   const close = () => {
     if (closed) return;
     closed = true;
+    document.removeEventListener("keydown", lost);
     root.remove();
     open = null;
     onClose();
@@ -51,6 +52,15 @@ function shell(label: string, onClose: () => void): { root: HTMLElement; box: HT
       }
     }
   });
+  // When the focused control was removed, the focus falls back to the body
+  // and the dialog no longer sees Escape: catch it there.
+  const lost = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && !closed && (document.activeElement === document.body || document.activeElement === null)) {
+      e.preventDefault();
+      close();
+    }
+  };
+  document.addEventListener("keydown", lost);
   document.body.append(root);
   open = { close };
   return { root, box, close };

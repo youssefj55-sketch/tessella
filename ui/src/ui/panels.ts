@@ -6,6 +6,7 @@ import { t, formatTime } from "../i18n";
 import { basename, clear, h, highlightedBytes } from "./dom";
 import { confirm, notice, prompt } from "./modal";
 import type { NoteView } from "./note";
+import { footnotes } from "./footnotes";
 
 export interface PanelHost {
   open(path: string, at?: { line?: number; sub?: string; newTab?: boolean }): Promise<void>;
@@ -14,6 +15,9 @@ export interface PanelHost {
   linkText(path: string): string;
   /** Renames the heading on a line of the current note and the links to it. */
   renameHeading?(line: number): Promise<void>;
+  /** Bookmarks the search (or removes its bookmark). */
+  bookmarkSearch?(query: string): void;
+  replaceInVault?(query: string): void;
 }
 
 export interface Panel {
@@ -66,7 +70,15 @@ export class SearchPanel implements Panel {
     );
     this.summary = h("div", { class: "panel-summary", role: "status", "aria-live": "polite" });
     this.results = h("div", { class: "panel-results" });
-    this.el = h("div", { class: "panel search-panel" }, h("div", { class: "panel-toolbar" }, this.input, this.sort), h("details", { class: "search-help" }, h("summary", {}, t("search.helpTitle")), h("pre", {}, t("search.help"))), this.summary, this.results);
+    const mark = host.bookmarkSearch ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.bookmark-search"), title: t("cmd.bookmark-search") }, "☆") : null;
+    mark?.addEventListener("click", () => {
+      const q = this.input.value.trim();
+      if (q) host.bookmarkSearch?.(q);
+      else notice(t("bookmarks.noSearch"), "error");
+    });
+    const repl = host.replaceInVault ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.vault-replace"), title: t("cmd.vault-replace") }, "⇄") : null;
+    repl?.addEventListener("click", () => host.replaceInVault?.(this.input.value.trim()));
+    this.el = h("div", { class: "panel search-panel" }, h("div", { class: "panel-toolbar" }, this.input, this.sort, mark, repl), h("details", { class: "search-help" }, h("summary", {}, t("search.helpTitle")), h("pre", {}, t("search.help"))), this.summary, this.results);
     this.input.addEventListener("input", () => {
       if (this.timer) clearTimeout(this.timer);
       this.timer = setTimeout(() => void this.refresh(), 120);
@@ -239,8 +251,27 @@ export class OutlinePanel implements Panel {
     }
     const heads = await api.outline(note.text());
     if (mine !== this.seq) return;
+    const notes = footnotes(note.text());
+    if (notes.length) {
+      const list = h("ul", { class: "plain-list footnotes" });
+      for (const f of notes) {
+        const go = (line: number) => {
+          note.scrollToLine(line);
+          note.focus();
+        };
+        const label = `[^${f.label}]`;
+        const b = f.line >= 0 ? lineButton(`${label} ${f.text}`, () => go(f.line)) : h("span", { class: "result-line unresolved" }, `${label} ${t("footnotes.missing")}`);
+        const refs = f.refs.map((r, i) => {
+          const back = h("button", { type: "button", class: "icon", "aria-label": t("footnotes.ref", { label, n: i + 1 }), title: t("footnotes.ref", { label, n: i + 1 }) }, "↩");
+          back.addEventListener("click", () => go(r));
+          return back;
+        });
+        list.append(h("li", { class: "footnote" }, b, ...refs, f.refs.length === 0 ? h("span", { class: "muted small" }, ` ${t("footnotes.unused")}`) : null));
+      }
+      this.el.append(section(t("footnotes.title"), notes.length, list));
+    }
     if (heads.length === 0) {
-      this.el.append(h("p", { class: "muted" }, t("outline.none")));
+      this.el.prepend(h("p", { class: "muted" }, t("outline.none")));
       return;
     }
     const min = Math.min(...heads.map((x) => x.level));
@@ -268,7 +299,7 @@ export class OutlinePanel implements Panel {
       list.append(h("li", { style: `--level:${head.level - min}` }, b));
     }
     nav.append(list);
-    this.el.append(nav);
+    this.el.prepend(nav);
   }
 }
 

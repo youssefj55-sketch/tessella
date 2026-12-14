@@ -1,7 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
-import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Settings, type SyncStatus, type VaultSettings } from "./api";
+import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Bookmark, type Settings, type SwitchItem, type SyncStatus, type UriOutcome, type VaultSettings } from "./api";
 import * as commands from "./commands";
 import { rank } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
@@ -22,6 +22,18 @@ import { GRAPH_PATH, type GraphHost, GraphView, LocalGraphPanel } from "./ui/gra
 import { KIND_TAG, KIND_UNRESOLVED } from "./graph/view";
 import { openPublishDialog } from "./ui/publish";
 import { PluginHost } from "./plugins/host";
+import { HoverPreview, linkAt } from "./ui/hover";
+import { openReplaceDialog, undoReplace } from "./ui/replace";
+import { SnippetStyles, type SnippetState } from "./ui/snippets";
+import { CanvasView, type CanvasHost } from "./canvas/view";
+import { openShortcutEditor } from "./ui/shortcuts";
+import * as layouts from "./ui/layouts";
+import * as recorder from "./ui/recorder";
+import { stamp } from "./editor/attach";
+import { enhanceReading } from "./ui/reading";
+import { Presentation, printHtml, splitSlides } from "./ui/slides";
+import { divider, MirrorView } from "./ui/mirror";
+import { bookmark, BookmarksPanel, moveInBookmarks, renameHeadingInBookmarks, toggleBookmark } from "./ui/bookmarks";
 
 export interface Platform {
   pickFolder(title: string): Promise<string | null>;
@@ -30,6 +42,18 @@ export interface Platform {
   onVaultChanged(cb: (paths: string[]) => void): void;
   /** Status pushed by the sync thread (optional: absent in tests). */
   onSyncStatus?(cb: (status: SyncStatus) => void): void;
+  /** Opens another window on the open vault. */
+  openWindow?(path: string | null): Promise<void>;
+  /** In a window opened by openWindow: the file it should show. */
+  attached?(): { open: string | null } | null;
+  /** Sends an event to the other windows, and listens to theirs. */
+  broadcast?(event: string, payload: Record<string, unknown>): void;
+  onPeer?(event: string, cb: (payload: Record<string, unknown>) => void): void;
+  closeWindow?(): void;
+  /** Called when a CSS snippet is added, removed or edited (optional: absent in tests). */
+  onSnippetsChanged?(cb: () => void): void;
+  /** Called when a later launch hands over a file or a tessella:// link. */
+  onLaunch?(cb: (what: { uri?: UriOutcome; file?: [string, string | null] }) => void): void;
 }
 
 class FileView {
@@ -55,7 +79,7 @@ class FileView {
   }
 }
 
-type View = NoteView | FileView | ViewFile | GraphView;
+type View = NoteView | FileView | ViewFile | GraphView | CanvasView;
 
 /** The name shown for a view in its tab and the window title. */
 function viewTitle(v: View): string {
@@ -147,11 +171,19 @@ export class App implements NoteHost, PanelHost {
   private syncState: SyncStatus | null = null;
   private lastSaveState = "";
   private gitTimer: ReturnType<typeof setInterval> | null = null;
+  /** The second pane, beside or below the tabs. */
+  private side: { view: View | MirrorView; el: HTMLElement } | null = null;
+  private panes!: HTMLElement;
+  private mainPane!: HTMLElement;
+  /** This window joined a vault that another window opened. */
+  private attachedMode = false;
   private lastMode: ViewMode = "live";
   private vaultSet: VaultSettings | null = null;
   private calendarPanel!: CalendarPanel;
   private localGraph!: LocalGraphPanel;
   readonly plugins: PluginHost;
+  private hover: HoverPreview;
+  private snippets = new SnippetStyles();
 
   constructor(
     root: HTMLElement,
@@ -160,10 +192,35 @@ export class App implements NoteHost, PanelHost {
   ) {
     this.root = root;
     this.settings = settings;
+    commands.setOverrides(settings.keys);
     setLanguage(settings.language);
     theme.apply(settings);
     theme.watchSystem(() => theme.apply(this.settings));
+    // The desktop's accent, read now and again when the window comes back to
+    // the front (the user may have changed it in the system settings).
+    const readAccent = () =>
+      api
+        .systemAccent()
+        .then((c) => {
+          theme.setSystemAccent(c);
+          theme.apply(this.settings);
+        })
+        .catch(() => undefined);
+    void readAccent();
+    window.addEventListener("focus", () => void readAccent());
     this.registerCommands();
+    this.hover = new HoverPreview(
+      {
+        resolve: (target) => api.resolve(target, this.current()?.path ?? ""),
+        read: async (p) => {
+          const v = this.tabs.find((x) => x.view instanceof NoteView && x.view.path === p)?.view;
+          return v instanceof NoteView ? v.text() : (await api.read(p)).text;
+        },
+        render: (p, text) => api.render(p, text),
+        open: (p, sub) => void this.open(p, { sub: sub ?? undefined }),
+      },
+      root,
+    );
     this.plugins = new PluginHost({
       activeEditor: () => {
         const v = this.current();
@@ -196,6 +253,20 @@ export class App implements NoteHost, PanelHost {
       commands.handleKey(e);
     });
     platform.onVaultChanged((paths) => void this.onExternalChange(paths));
+    platform.onPeer?.("tessella:wrote", (p) => void this.onPeerWrote(p.paths));
+    platform.onPeer?.("tessella:vault-closed", () => {
+      if (this.attachedMode) {
+        this.info = null;
+        platform.closeWindow?.();
+      }
+    });
+    platform.onLaunch?.((what) => {
+      if (what.uri) void this.handleUri(what.uri);
+      else if (what.file) void this.openVault(what.file[0], what.file[1]);
+    });
+    platform.onSnippetsChanged?.(() => {
+      if (this.info) void this.applySnippets();
+    });
     platform.onSyncStatus?.((st) => {
       this.syncState = st;
       this.syncPanel?.update(st);
@@ -206,7 +277,61 @@ export class App implements NoteHost, PanelHost {
 
   // ---------- NoteHost / PanelHost ----------
 
-  editorSettings(): { autosaveMs: number; lineNumbers: boolean; spellcheck: boolean } {
+  bookmarks(): Bookmark[] {
+    return this.vaultSet?.bookmarks ?? [];
+  }
+
+  setBookmarks(list: Bookmark[]): void {
+    if (!this.vaultSet) return;
+    this.vaultSet = { ...this.vaultSet, bookmarks: list };
+    void api.vaultSettingsSet(this.vaultSet).catch((e: unknown) => notice(String(e), "error"));
+    if (this.left?.active.id === "bookmarks") this.left.refresh();
+  }
+
+  replaceInVault(query: string): void {
+    openReplaceDialog(this.replaceHost(), query);
+  }
+
+  bookmarkSearch(query: string): void {
+    this.toggleBookmark(bookmark("search", "", "", query));
+  }
+
+  /** Adds or removes a bookmark and says which. */
+  toggleBookmark(b: Bookmark): void {
+    const { list, added } = toggleBookmark(this.bookmarks(), b);
+    this.setBookmarks(list);
+    notice(t(added ? "bookmarks.added" : "bookmarks.removed"));
+  }
+
+  private bookmarksPanel(): BookmarksPanel {
+    return new BookmarksPanel({
+      bookmarks: () => this.bookmarks(),
+      setBookmarks: (l) => this.setBookmarks(l),
+      exists: (p) => this.listing.files.some((f) => f.path === p) || this.listing.folders.includes(p),
+      openNote: (p, sub, newTab) => void this.open(p, { sub: sub ?? undefined, newTab }),
+      searchFor: (q) => this.searchFor(q),
+      revealFolder: (p) => {
+        this.left.show("files");
+        this.explorer.toggle(p, true);
+        this.explorer.setActive(p);
+        this.explorer.focus();
+      },
+    });
+  }
+
+  slashCommands(): { id: string; name: string; run: () => void | Promise<void> }[] {
+    return commands
+      .all()
+      .filter((c) => c.id !== "app:palette")
+      .map((c) => ({ id: c.id, name: c.name(), run: c.run }));
+  }
+
+  closeNote(view: NoteView): void {
+    const tab = this.tabs.find((x) => x.view === view);
+    if (tab) void this.closeTab(tab);
+  }
+
+  editorSettings(): { autosaveMs: number; lineNumbers: boolean; spellcheck: boolean; vim: boolean } {
     return this.settings;
   }
 
@@ -280,7 +405,7 @@ export class App implements NoteHost, PanelHost {
   }
 
   async toggleTaskIn(path: string, line: number, text: string, doneDate: string | null): Promise<void> {
-    for (const tab of this.tabs) if (tab.view instanceof NoteView && tab.view.path === path) await tab.view.save();
+    for (const tab of this.tabs) if ((tab.view instanceof NoteView || tab.view instanceof CanvasView) && tab.view.path === path) await tab.view.save();
     try {
       await api.toggleTask(path, line, text, doneDate);
     } catch (e) {
@@ -291,7 +416,7 @@ export class App implements NoteHost, PanelHost {
   }
 
   async setPropertyIn(path: string, key: string, value: PropValue | null): Promise<void> {
-    for (const tab of this.tabs) if (tab.view instanceof NoteView && tab.view.path === path) await tab.view.save();
+    for (const tab of this.tabs) if ((tab.view instanceof NoteView || tab.view instanceof CanvasView) && tab.view.path === path) await tab.view.save();
     await api.setProperty(path, key, value);
     await this.onExternalChange([path]);
     this.refreshAllQueries();
@@ -372,6 +497,7 @@ export class App implements NoteHost, PanelHost {
   }
 
   changed(view: NoteView): void {
+    if (this.side?.view instanceof MirrorView && this.side.view.path === view.path) this.side.view.update(view.text());
     if (view === this.current()) this.updateStatus(t("status.editing"));
   }
 
@@ -393,7 +519,7 @@ export class App implements NoteHost, PanelHost {
 
   /** A plugin writes a text file: open tabs are saved first, then reloaded from disk. */
   private async writeFromPlugin(path: string, text: string): Promise<void> {
-    for (const tab of this.tabs) if (tab.view instanceof NoteView && tab.view.path === path) await tab.view.save();
+    for (const tab of this.tabs) if ((tab.view instanceof NoteView || tab.view instanceof CanvasView) && tab.view.path === path) await tab.view.save();
     if (this.listing.files.some((f) => f.path === path)) await api.save(path, text, null);
     else {
       await api.createNote(path, text);
@@ -410,6 +536,15 @@ export class App implements NoteHost, PanelHost {
   // ---------- Vault ----------
 
   async start(): Promise<void> {
+    const attach = this.platform.attached?.();
+    if (attach) {
+      await this.joinVault(attach.open);
+      return;
+    }
+    const link = await api.takePendingUri().catch(() => null);
+    if (link) {
+      if (await this.handleUri(link)) return;
+    }
     const pending = await api.takePendingOpen().catch(() => null);
     if (pending) {
       await this.openVault(pending[0], pending[1]);
@@ -425,6 +560,36 @@ export class App implements NoteHost, PanelHost {
       }
     }
     this.showWelcome();
+  }
+
+  /** Shows the vault that the main window has open, in this window. */
+  private async joinVault(file: string | null): Promise<void> {
+    const info = await api.vaultInfo();
+    if (!info) {
+      this.platform.closeWindow?.();
+      return;
+    }
+    this.attachedMode = true;
+    this.info = info;
+    this.settings = await api.settingsGet();
+    commands.setOverrides(this.settings.keys);
+    this.vaultSet = await api.vaultSettingsGet();
+    void this.applySnippets();
+    this.buildLayout();
+    await this.reloadListing();
+    if (file && this.listing.files.some((f) => f.path === file)) await this.open(file);
+    if (!this.activeTab) this.renderEmpty();
+    this.setTitle();
+  }
+
+  /** Another window changed files: show the change here too. */
+  private async onPeerWrote(paths: unknown): Promise<void> {
+    if (!this.info) return;
+    const list = Array.isArray(paths) ? paths.filter((p): p is string => typeof p === "string") : this.tabs.map((x) => x.view.path);
+    await this.reloadListing();
+    this.left?.refresh();
+    this.right?.refresh();
+    await this.onExternalChange(list);
   }
 
   showWelcome(): void {
@@ -472,7 +637,9 @@ export class App implements NoteHost, PanelHost {
     const info = await api.vaultOpen(path);
     this.info = info;
     this.settings = await api.settingsGet();
+    commands.setOverrides(this.settings.keys);
     this.vaultSet = await api.vaultSettingsGet();
+    void this.applySnippets();
     this.buildLayout();
     await this.reloadListing();
     notice(t("vault.opened", { name: info.name, n: info.notes, ms: info.ms.toFixed(0) }));
@@ -493,11 +660,18 @@ export class App implements NoteHost, PanelHost {
     await this.saveAll();
     this.saveWorkspace();
     await this.plugins.stopAll();
+    await this.closeSide();
     for (const tab of this.tabs) tab.view.destroy();
     this.tabs = [];
     this.activeTab = null;
+    if (this.attachedMode) {
+      this.info = null;
+      return;
+    }
+    this.platform.broadcast?.("tessella:vault-closed", {});
     await api.vaultClose();
     this.info = null;
+    this.snippets.clear();
   }
 
   private workspaceKey(): string {
@@ -530,6 +704,151 @@ export class App implements NoteHost, PanelHost {
     }
   }
 
+  /**
+   * Follows a tessella:// link. Returns whether a vault is open afterwards.
+   * Creating a note always asks first: a web page can send such a link.
+   */
+  async handleUri(link: UriOutcome): Promise<boolean> {
+    if (link.kind === "error") {
+      notice(t("uri.refused", { reason: link.message }), "error");
+      return false;
+    }
+    const r = link.request;
+    try {
+      if (this.info?.root !== r.vault) {
+        if (this.attachedMode) return false;
+        await this.openVault(r.vault);
+      }
+    } catch (e) {
+      notice(t("uri.refused", { reason: String(e) }), "error");
+      return false;
+    }
+    if (r.action === "open") {
+      if (r.file) await this.open(r.file);
+    } else if (r.action === "search") {
+      this.searchFor(r.query);
+    } else {
+      const exists = this.listing.files.some((f) => f.path === r.name);
+      if (exists) {
+        notice(t("uri.exists", { name: r.name }));
+        await this.open(r.name);
+        return true;
+      }
+      const preview = h(
+        "div",
+        {},
+        h("p", {}, t("uri.newBody", { name: r.name, vault: this.info?.name ?? "" })),
+        r.content ? h("pre", { class: "uri-preview" }, r.content.length > 2000 ? `${r.content.slice(0, 2000)}…` : r.content) : h("p", { class: "muted" }, t("uri.empty")),
+      );
+      if (!(await confirm(t("uri.newTitle"), preview, t("uri.create")))) return true;
+      await api.createNote(r.name, r.content);
+      await this.reloadListing();
+      await this.open(r.name);
+    }
+    return true;
+  }
+
+  /** Starts recording into the current note, or stops the recording under way. */
+  private async toggleRecording(): Promise<void> {
+    const running = recorder.current();
+    if (running) {
+      running.stop();
+      return;
+    }
+    const view = this.current();
+    if (!view) return;
+    await recorder.Recording.start(recorder.browserDeps((on) => api.audioArm(on)), {
+      save: (ext, bytes) => this.attach(view.path, `${t("recorder.prefix")} ${stamp(new Date())}.${ext}`, bytes),
+      insert: (link) => {
+        const open = this.tabs.some((x) => x.view === view) || this.side?.view === view;
+        if (!open) {
+          notice(t("recorder.notInserted", { link }), "info", 10000);
+          return;
+        }
+        const ev = view.editor.view;
+        const at = ev.state.selection.main.head;
+        const line = ev.state.doc.lineAt(at);
+        const text = (line.length && at === line.to ? "\n" : "") + link + "\n";
+        ev.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length }, userEvent: "input" });
+      },
+      notice: (text, kind) => notice(text, kind),
+    });
+  }
+
+  /** The current arrangement of tabs, side pane and sidebars. */
+  private currentLayout(): layouts.Layout {
+    return {
+      tabs: this.tabs.map((x) => x.view.path),
+      active: this.activeTab?.view.path ?? null,
+      side: this.side ? { path: this.side.view.path, dir: this.sideDir(), share: this.sideShare() } : null,
+      left: { shown: !this.left.hidden, panel: this.left.active.id },
+      right: { shown: !this.right.hidden, panel: this.right.active.id },
+    };
+  }
+
+  private async saveLayoutAs(): Promise<void> {
+    if (!this.info) return;
+    const name = await prompt(t("layout.name"), "", t("layout.save"));
+    if (!name?.trim()) return;
+    try {
+      layouts.saveLayout(localStorage, this.info.root, name, this.currentLayout());
+      notice(t("layout.saved", { name: name.trim() }));
+    } catch {
+      notice(t("layout.full", { n: layouts.MAX_LAYOUTS }), "error");
+    }
+  }
+
+  private async chooseLayout(then: (name: string, l: layouts.Layout) => Promise<void>): Promise<void> {
+    if (!this.info) return;
+    const all = [...layouts.readLayouts(localStorage, this.info.root)];
+    if (!all.length) {
+      notice(t("layout.none"));
+      return;
+    }
+    let chosen: [string, layouts.Layout] | null = null;
+    await pick({
+      label: t("layout.choose"),
+      placeholder: t("layout.filter"),
+      items: (q) => all.filter(([n]) => n.toLowerCase().includes(q.trim().toLowerCase())),
+      render: ([n]) => h("span", {}, n),
+      hint: ([, l]) => t("layout.tabs", { n: l.tabs.length }),
+      choose: (item) => {
+        chosen = item;
+      },
+    });
+    const c = chosen as [string, layouts.Layout] | null;
+    if (c) await then(c[0], c[1]);
+  }
+
+  /** Replaces the open tabs, side pane and sidebars with a saved layout. */
+  async applyLayout(saved: layouts.Layout): Promise<void> {
+    if (!this.info) return;
+    const files = new Set(this.listing.files.map((f) => f.path));
+    const l = layouts.existing(saved, (p) => p === GRAPH_PATH || files.has(p));
+    await this.saveAll();
+    await this.closeSide();
+    for (const tab of [...this.tabs]) await this.closeTab(tab);
+    for (const p of l.tabs) await this.open(p, { newTab: true, focus: false });
+    const front = l.active ? this.tabs.find((x) => x.view.path === l.active) : undefined;
+    if (front) this.activate(front);
+    this.left.hidden = !l.left.shown;
+    this.right.hidden = !l.right.shown;
+    this.left.show(l.left.panel);
+    this.right.show(l.right.panel);
+    if (l.side) {
+      try {
+        localStorage.setItem("tessella.paneDir", l.side.dir);
+        localStorage.setItem("tessella.paneShare", String(Math.round(l.side.share)));
+      } catch {
+        /* a convenience only */
+      }
+      await this.openSide(l.side.path);
+    }
+    this.saveWorkspace();
+    const missing = saved.tabs.length - l.tabs.length + (saved.side && !l.side ? 1 : 0);
+    if (missing > 0) notice(t("layout.missing", { n: missing }));
+  }
+
   async reloadListing(): Promise<void> {
     if (!this.info) return;
     const [listing, tags] = await Promise.all([api.list(), api.tags()]);
@@ -550,8 +869,10 @@ export class App implements NoteHost, PanelHost {
   private async onExternalChange(paths: string[]): Promise<void> {
     if (!this.info) return;
     const changed = new Set(paths);
+    const sv = this.side?.view;
+    if (sv && changed.has(sv.path) && (sv instanceof NoteView || sv instanceof CanvasView || sv instanceof ViewFile)) await sv.reload().catch(() => undefined);
     for (const tab of this.tabs) {
-      if (tab.view instanceof ViewFile && changed.has(tab.view.path)) await tab.view.reload().catch(() => undefined);
+      if ((tab.view instanceof ViewFile || tab.view instanceof CanvasView) && changed.has(tab.view.path)) await tab.view.reload().catch(() => undefined);
       if (tab.view instanceof NoteView && changed.has(tab.view.path)) {
         try {
           await tab.view.reload();
@@ -575,7 +896,8 @@ export class App implements NoteHost, PanelHost {
     if (this.gitTimer) clearInterval(this.gitTimer);
     this.gitTimer = null;
     const minutes = this.settings.gitAutoCommitMinutes;
-    if (!this.info || minutes <= 0) return;
+    // Only the main window commits, so that two windows never race.
+    if (!this.info || minutes <= 0 || this.attachedMode) return;
     this.gitTimer = setInterval(() => void this.autoCommit(), minutes * 60_000);
   }
 
@@ -622,7 +944,7 @@ export class App implements NoteHost, PanelHost {
     const tagsPanel = new TagsPanel((q) => this.searchFor(q));
     this.git = new GitPanel(this, () => this.saveAll());
     this.syncPanel = new SyncPanel(this, () => this.saveAll());
-    this.left = new Sidebar("left", [filesPanel, this.search, tagsPanel, this.git, this.syncPanel], {
+    this.left = new Sidebar("left", [filesPanel, this.search, this.bookmarksPanel(), tagsPanel, this.git, this.syncPanel], {
       files: h("div", { class: "panel-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse),
     });
     this.calendarPanel = new CalendarPanel({
@@ -638,7 +960,10 @@ export class App implements NoteHost, PanelHost {
     this.header = h("div", { class: "view-header" });
     this.views = h("div", { class: "views" });
     this.status = h("footer", { class: "statusbar", role: "status", "aria-live": "off" });
-    const center = h("main", { class: "center" }, this.tabBar, this.header, this.views);
+    this.mainPane = h("div", { class: "pane-main" }, this.tabBar, this.header, this.views);
+    this.panes = h("div", { class: "panes" }, this.mainPane);
+    this.side = null;
+    const center = h("main", { class: "center" }, this.panes);
     this.root.append(h("div", { class: "layout" }, this.left.el, center, this.right.el), this.status);
   }
 
@@ -647,7 +972,7 @@ export class App implements NoteHost, PanelHost {
     clear(this.views);
     const b = (cmd: string) => {
       const c = commands.get(cmd)!;
-      const btn = h("button", { type: "button", class: "link" }, c.name(), c.keys?.[0] ? h("kbd", {}, commands.keyLabel(c.keys[0])) : null);
+      const btn = h("button", { type: "button", class: "link" }, c.name(), commands.keysOf(c)[0] ? h("kbd", {}, commands.keyLabel(commands.keysOf(c)[0]!)) : null);
       btn.addEventListener("click", () => void c.run());
       return h("li", {}, btn);
     };
@@ -686,12 +1011,14 @@ export class App implements NoteHost, PanelHost {
     clear(this.tabBar);
     for (const tab of this.tabs) {
       const selected = tab === this.activeTab;
-      const close = h("button", { type: "button", class: "tab-close", tabindex: "-1", "aria-label": t("tabs.close", { name: viewTitle(tab.view) }) }, "×");
+      // A pointer target only: a control inside a tab is a nested control for
+      // screen readers. From the keyboard, Delete (or Ctrl+W) closes the tab.
+      const close = h("span", { class: "tab-close", "aria-hidden": "true", title: t("tabs.close", { name: viewTitle(tab.view) }) }, "×");
       close.addEventListener("click", (e) => {
         e.stopPropagation();
         void this.closeTab(tab);
       });
-      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), tabindex: selected ? "0" : "-1", title: tab.view instanceof GraphView ? viewTitle(tab.view) : tab.view.path }, h("span", { class: "tab-title" }, viewTitle(tab.view)), close);
+      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), "aria-keyshortcuts": "Delete", tabindex: selected ? "0" : "-1", title: tab.view instanceof GraphView ? viewTitle(tab.view) : tab.view.path }, h("span", { class: "tab-title" }, viewTitle(tab.view)), close);
       btn.addEventListener("click", () => this.activate(tab));
       btn.addEventListener("auxclick", (e) => {
         if (e.button === 1) void this.closeTab(tab);
@@ -774,31 +1101,14 @@ export class App implements NoteHost, PanelHost {
       this.jump(existing.view, at);
       return;
     }
-    const file = this.listing.files.find((f) => f.path === path);
-    let view: View;
-    if (path === GRAPH_PATH) {
-      view = new GraphView(this.graphHost());
-    } else if (!file && !path.endsWith(".md")) {
-      notice(t("link.missing", { target: path }), "error");
-      return;
-    } else if (file?.kind === "base") {
-      view = new ViewFile(path, (await api.read(path)).text, this.viewFileHost());
-    } else if (file && file.kind !== "note") {
-      view = new FileView(path, file, await api.fileUrl(path));
-    } else {
-      if (!file) {
-        await api.createNote(path, "");
-        await this.reloadListing();
-      }
-      const data = await api.read(path);
-      view = new NoteView(path, data.text, data.utf8, this.lastMode, this);
-    }
+    const view = await this.makeView(path);
+    if (!view) return;
     const reuse = !at.newTab && this.activeTab;
     let tab: Tab;
     if (reuse && this.activeTab) {
       tab = this.activeTab;
       const old = tab.view;
-      if (old instanceof NoteView) await old.save();
+      if (old instanceof NoteView || old instanceof CanvasView) await old.save();
       if (!at.fromHistory) {
         tab.back.push(old.path);
         tab.forward = [];
@@ -814,6 +1124,93 @@ export class App implements NoteHost, PanelHost {
     this.activate(tab, false, at.focus !== false);
     this.jump(view, at);
     if (view instanceof NoteView) this.plugins.emit("note-open", { path });
+  }
+
+  /** The view that shows `path`, or null (with a notice) when it cannot be shown. */
+  private async makeView(path: string): Promise<View | null> {
+    const file = this.listing.files.find((f) => f.path === path);
+    if (path === GRAPH_PATH) return new GraphView(this.graphHost());
+    if (!file && !path.endsWith(".md")) {
+      notice(t("link.missing", { target: path }), "error");
+      return null;
+    }
+    if (file?.kind === "base") return new ViewFile(path, (await api.read(path)).text, this.viewFileHost());
+    if (file?.kind === "canvas") return new CanvasView(path, (await api.read(path)).text, this.canvasHost());
+    if (file && file.kind !== "note") return new FileView(path, file, await api.fileUrl(path));
+    if (!file) {
+      await api.createNote(path, "");
+      await this.reloadListing();
+    }
+    const data = await api.read(path);
+    return new NoteView(path, data.text, data.utf8, this.lastMode, this);
+  }
+
+  // ---------- Second pane ----------
+
+  private sideDir(): "right" | "below" {
+    return localStorage.getItem("tessella.paneDir") === "below" ? "below" : "right";
+  }
+
+  private sideShare(): number {
+    const v = Number(localStorage.getItem("tessella.paneShare"));
+    return v >= 15 && v <= 85 ? v : 50;
+  }
+
+  /**
+   * Shows `path` in a second pane. A note that is open for editing in a tab
+   * is shown there as its reading view, kept up to date while it is typed.
+   */
+  async openSide(path: string): Promise<void> {
+    if (!this.info) return;
+    await this.closeSide();
+    const editing = this.tabs.find((x) => x.view instanceof NoteView && x.view.path === path)?.view as NoteView | undefined;
+    const view: View | MirrorView | null = editing
+      ? new MirrorView(path, editing.text(), (p, text) => api.render(p, text, this.settings.remoteMedia), (el) => enhanceReading(el))
+      : await this.makeView(path);
+    if (!view) return;
+    const below = this.sideDir() === "below";
+    const title = h("span", { class: "pane-title" }, view instanceof GraphView ? t("graph.title") : basename(path));
+    const close = h("button", { type: "button", class: "icon", "aria-label": t("pane.close"), title: t("pane.close") }, "✕");
+    close.addEventListener("click", () => void this.closeSide());
+    const swap = h("button", { type: "button", class: "icon", "aria-label": t("pane.toMain"), title: t("pane.toMain") }, "⇤");
+    swap.addEventListener("click", async () => {
+      const p = view.path;
+      await this.closeSide();
+      await this.open(p, { newTab: true });
+    });
+    const el = h("section", { class: "pane-side", "aria-label": t("pane.label", { name: basename(path) }) }, h("div", { class: "pane-head" }, title, swap, close), h("div", { class: "pane-body" }, view.el));
+    const share = this.sideShare();
+    const apply = (v: number) => {
+      this.mainPane.style.flex = `0 0 ${v}%`;
+      try {
+        localStorage.setItem("tessella.paneShare", String(Math.round(v)));
+      } catch {
+        /* a convenience only */
+      }
+    };
+    this.panes.classList.toggle("below", below);
+    this.panes.append(divider(!below, share, apply), el);
+    apply(share);
+    this.side = { view, el };
+    view.focus();
+  }
+
+  async closeSide(): Promise<void> {
+    const side = this.side;
+    if (!side) return;
+    this.side = null;
+    if (side.view instanceof NoteView || side.view instanceof CanvasView) await side.view.save();
+    side.view.destroy();
+    side.el.remove();
+    this.panes.querySelector(".pane-divider")?.remove();
+    this.mainPane.style.flex = "";
+  }
+
+  /** Moves the focus between the tabs and the second pane. */
+  private focusOtherPane(): void {
+    if (!this.side) return;
+    if (this.side.el.contains(document.activeElement)) this.activeTab?.view.focus();
+    else this.side.view.focus();
   }
 
   private jump(view: View, at: { line?: number; sub?: string }): void {
@@ -839,7 +1236,7 @@ export class App implements NoteHost, PanelHost {
   }
 
   async closeTab(tab: Tab): Promise<void> {
-    if (tab.view instanceof NoteView) await tab.view.save();
+    if (tab.view instanceof NoteView || tab.view instanceof CanvasView) await tab.view.save();
     const i = this.tabs.indexOf(tab);
     this.tabs.splice(i, 1);
     tab.view.destroy();
@@ -957,11 +1354,17 @@ export class App implements NoteHost, PanelHost {
   private fileMenu(path: string, folder: boolean, x: number, y: number): void {
     const items: Parameters<typeof openMenu>[0] = [];
     if (folder) {
-      items.push({ label: t("cmd.note-new"), run: () => void this.newNote(path) }, { label: t("cmd.folder-new"), run: () => void this.newFolder(path) }, "-");
+      items.push({ label: t("cmd.note-new"), run: () => void this.newNote(path) }, { label: t("cmd.canvas-new"), run: () => void this.newCanvas(path) }, { label: t("cmd.folder-new"), run: () => void this.newFolder(path) }, "-");
     } else {
-      items.push({ label: t("menu.openNewTab"), run: () => void this.open(path, { newTab: true }) }, "-");
+      items.push({ label: t("menu.openNewTab"), run: () => void this.open(path, { newTab: true }) }, { label: t("menu.openSide"), run: () => void this.openSide(path) });
+      if (this.platform.openWindow) items.push({ label: t("menu.openWindow"), run: () => void this.saveAll().then(() => this.platform.openWindow!(path)) });
+      items.push("-");
     }
+    const mark = bookmark(folder ? "folder" : "note", path);
+    const marked = this.bookmarks().some((b) => b.kind === mark.kind && b.path === path);
     items.push(
+      { label: t(marked ? "bookmarks.removeThis" : "bookmarks.addThis"), run: () => this.toggleBookmark(mark) },
+      "-",
       { label: t("menu.rename"), run: () => void this.renamePrompt(path) },
       { label: t("menu.move"), run: () => void this.movePrompt(path) },
       "-",
@@ -1080,9 +1483,161 @@ export class App implements NoteHost, PanelHost {
     }
   }
 
+  /** Applies the CSS snippets turned on for the open vault, and says once if one could not be read. */
+  private async applySnippets(): Promise<SnippetState[]> {
+    const states = await this.snippets.apply(this.vaultSet?.snippets ?? []);
+    const bad = states.filter((s) => s.error).map((s) => s.name);
+    if (bad.length) notice(t("snippets.failed", { names: bad.join(", ") }), "error", 8000);
+    return states;
+  }
+
+  private async setSnippets(names: string[]): Promise<SnippetState[]> {
+    if (!this.vaultSet) return [];
+    await this.applyVaultSettings({ ...this.vaultSet, snippets: names });
+    return this.snippets.apply(names);
+  }
+
   private async applyVaultSettings(v: VaultSettings): Promise<void> {
     this.vaultSet = await api.vaultSettingsSet(v);
     void this.calendarPanel.refresh();
+  }
+
+  private replaceHost() {
+    return {
+      folders: () => this.listing.folders,
+      saveAll: () => this.saveAll(),
+      applied: async (paths: string[]) => {
+        for (const tab of this.tabs) if (tab.view instanceof NoteView && paths.includes(tab.view.path)) await tab.view.reload();
+        await this.reloadListing();
+        this.right.refresh();
+      },
+    };
+  }
+
+  /** Moves the selection to a new note and leaves a link in its place (F53). */
+  async extractSelection(): Promise<void> {
+    const view = this.current();
+    if (!view) return;
+    const ev = view.editor.view;
+    const { from, to } = ev.state.selection.main;
+    const text = ev.state.sliceDoc(from, to);
+    if (!text.trim()) {
+      notice(t("extract.empty"), "error");
+      return;
+    }
+    const first = text.trim().split("\n")[0]!.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+    const name = (await prompt(t("extract.title"), first || t("note.untitled")))?.trim();
+    if (!name) return;
+    try {
+      const path = await api.uniquePath(dirname(view.path), name, "md");
+      await api.createNote(path, text.endsWith("\n") ? text : `${text}\n`);
+      await this.reloadListing();
+      const link = `[[${this.linkText(path)}]]`;
+      // The selection may have moved while the name was typed: replace it only if unchanged.
+      if (ev.state.sliceDoc(from, to) === text) ev.dispatch({ changes: { from, to, insert: link }, selection: { anchor: from + link.length } });
+      else ev.dispatch(ev.state.replaceSelection(link));
+      await view.save();
+      notice(t("extract.done", { name: basename(path) }));
+    } catch (e) {
+      notice(String(e), "error");
+    }
+  }
+
+  /** Merges the current note into another one (F53). */
+  async mergeNote(): Promise<void> {
+    const view = this.current();
+    if (!view) return;
+    const from = view.path;
+    let into: string | null = null;
+    await pick({
+      label: t("merge.title", { name: basename(from) }),
+      placeholder: t("switcher.placeholder"),
+      items: async (q): Promise<SwitchItem[]> => (q.trim() ? await api.switcher(q, 50) : this.recentItems()).filter((x) => x.path !== from && x.path.endsWith(".md")),
+      render: (item) => h("span", {}, highlighted(item.label.replace(/\.md$/, ""), item.positions)),
+      choose: (item) => {
+        into = item?.path ?? null;
+      },
+    });
+    const target = into as string | null;
+    if (!target) return;
+    const ok = await confirm(t("merge.title", { name: basename(from) }), h("p", {}, t("merge.confirm", { from: basename(from), into: basename(target) })), t("merge.go"));
+    if (!ok) return;
+    if (await this.runPlan(() => api.planMerge(from, target))) {
+      const tab = this.tabs.find((x) => x.view.path === from);
+      if (tab) {
+        tab.view.destroy();
+        this.tabs.splice(this.tabs.indexOf(tab), 1);
+        if (this.activeTab === tab) this.activeTab = null;
+      }
+      this.setBookmarks(moveInBookmarks(this.bookmarks(), from, target));
+      await this.reloadListing();
+      await this.open(target);
+      notice(t("merge.done", { from: basename(from), into: basename(target) }));
+    }
+  }
+
+  /** Opens a note picked at random (F68). */
+  async randomNote(): Promise<void> {
+    const notes = this.listing.files.filter((f) => f.kind === "note" && f.path !== this.activeTab?.view.path);
+    if (notes.length === 0) {
+      notice(t("note.noOther"), "error");
+      return;
+    }
+    const pick = notes[Math.floor(Math.random() * notes.length)]!;
+    await this.open(pick.path);
+  }
+
+  /** Creates a note named after the current minute, YYYYMMDDHHmm (F69). */
+  async uniqueNote(): Promise<void> {
+    if (!this.info) return;
+    const d = new Date();
+    const p2 = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}`;
+    const dir = dirname(this.activeTab?.view.path ?? "");
+    const path = await api.uniquePath(dir, stamp, "md");
+    await api.createNote(path, "");
+    await this.reloadListing();
+    await this.open(path, { newTab: true });
+  }
+
+  private canvasHost(): CanvasHost {
+    return {
+      save: async (p, text, base) => {
+        const out = await api.save(p, text, base);
+        if (out.status === "conflict-copy") notice(t("view.changedOnDisk", { copy: out.copy }), "error", 8000);
+      },
+      render: (p, text) => api.render(p, text, this.settings.remoteMedia),
+      enhance: (el) => enhanceReading(el),
+      read: async (p) => (await api.read(p)).text,
+      fileUrl: (p) => api.fileUrl(p),
+      kindOf: (p) => this.listing.files.find((f) => f.path === p)?.kind ?? null,
+      open: (p, sub, newTab) => void this.open(p, { sub, newTab }),
+      openUrl: (url) => void this.platform.openUrl(url),
+      pickFile: async () => {
+        let chosen: string | null = null;
+        await pick({
+          label: t("canvas.addFile"),
+          placeholder: t("switcher.placeholder"),
+          items: async (q): Promise<SwitchItem[]> => (q.trim() ? await api.switcher(q, 50) : this.recentItems()).filter((x) => !x.path.endsWith(".canvas")),
+          render: (item) => h("span", {}, highlighted(item.label, item.positions)),
+          choose: (item) => {
+            chosen = item?.path ?? null;
+          },
+        });
+        return chosen;
+      },
+      prompt: (label, value) => prompt(label, value),
+      notice: (text, kind) => notice(text, kind ?? "info", kind === "error" ? 8000 : 4000),
+    };
+  }
+
+  async newCanvas(folder?: string): Promise<void> {
+    if (!this.info) return;
+    const dir = folder ?? dirname(this.activeTab?.view.path ?? "");
+    const path = await api.uniquePath(dir, t("canvas.untitled"), "canvas");
+    await api.createNote(path, '{\n\t"nodes":[],\n\t"edges":[]\n}\n');
+    await this.reloadListing();
+    await this.open(path, { newTab: true });
   }
 
   async newNote(folder?: string): Promise<void> {
@@ -1139,20 +1694,28 @@ export class App implements NoteHost, PanelHost {
 
   async renameTo(from: string, to: string): Promise<void> {
     if (from === to) return;
-    await this.runPlan(() => api.planRename(from, to));
+    if (await this.runPlan(() => api.planRename(from, to))) this.setBookmarks(moveInBookmarks(this.bookmarks(), from, to));
   }
 
   /** Saves open notes, plans a refactoring, shows what cannot be updated, applies it. */
-  private async runPlan(make: () => Promise<PlanView>): Promise<void> {
+  private async runPlan(make: () => Promise<PlanView>): Promise<boolean> {
     await this.saveAll();
     try {
       const plan = await make();
       if (plan.skipped.length) {
         const list = h("ul", {}, ...plan.skipped.map((s) => h("li", {}, `${s.path}:${s.line + 1} — ${s.reason}`)));
         const ok = await confirm(t("rename.title"), h("div", {}, h("p", {}, t("rename.skipped", { n: plan.skipped.length })), list), t("rename.go"));
-        if (!ok) return;
+        if (!ok) return false;
       }
       await api.applyPlan(plan.id);
+      const sv = this.side?.view;
+      if (sv) {
+        for (const [a, b] of plan.moves) {
+          if (sv.path === a) sv.moved(b);
+          else if (sv.path.startsWith(`${a}/`)) sv.moved(b + sv.path.slice(a.length));
+        }
+        if (sv instanceof NoteView && plan.files.some((f) => f.new_path === sv.path)) await sv.reload();
+      }
       for (const tab of this.tabs) {
         const p = tab.view.path;
         for (const [a, b] of plan.moves) {
@@ -1168,9 +1731,11 @@ export class App implements NoteHost, PanelHost {
       this.explorer.setActive(this.activeTab?.view.path ?? null);
       this.right.refresh();
       if (plan.links_updated > 0) notice(t("rename.done", { n: plan.links_updated, files: plan.files.length }));
+      return true;
     } catch (e) {
       notice(String(e), "error", 8000);
       this.renderHeader();
+      return false;
     }
   }
 
@@ -1193,7 +1758,7 @@ export class App implements NoteHost, PanelHost {
     }
     const typed = (await prompt(t("heading.rename"), head.text))?.trim();
     if (!typed || typed === head.text) return;
-    await this.runPlan(() => api.planRenameHeading(view.path, at, typed));
+    if (await this.runPlan(() => api.planRenameHeading(view.path, at, typed))) this.setBookmarks(renameHeadingInBookmarks(this.bookmarks(), view.path, head.text, typed));
   }
 
   /** Renames the block id (^id) on the cursor's line and every link to it. */
@@ -1255,7 +1820,8 @@ export class App implements NoteHost, PanelHost {
   }
 
   async saveAll(): Promise<void> {
-    await Promise.all(this.tabs.map((x) => (x.view instanceof NoteView ? x.view.save() : undefined)));
+    const side = this.side?.view;
+    await Promise.all([...this.tabs.map((x) => x.view), side].map((v) => (v instanceof NoteView || v instanceof CanvasView ? v.save() : undefined)));
   }
 
   // ---------- Dialogs ----------
@@ -1293,7 +1859,7 @@ export class App implements NoteHost, PanelHost {
         return q.trim() ? rank(q, list, (c) => c.name()).map((x) => x.item) : list.sort((a, b) => a.name().localeCompare(b.name()));
       },
       render: (c) => h("span", {}, c.name()),
-      hint: (c) => (c.keys?.[0] ? commands.keyLabel(c.keys[0]) : null),
+      hint: (c) => (commands.keysOf(c)[0] ? commands.keyLabel(commands.keysOf(c)[0]!) : null),
       choose: (c) => {
         if (c) void c.run();
       },
@@ -1303,12 +1869,13 @@ export class App implements NoteHost, PanelHost {
   private async applySettings(s: Settings): Promise<void> {
     const before = this.settings;
     this.settings = await api.settingsSet(s);
+    commands.setOverrides(this.settings.keys);
     theme.apply(this.settings);
     for (const tab of this.tabs) if (tab.view instanceof GraphView) tab.view.restyle();
     this.localGraph.graph?.restyle();
     if (before.gitAutoCommitMinutes !== this.settings.gitAutoCommitMinutes) this.scheduleGit();
     for (const tab of this.tabs) {
-      if (tab.view instanceof NoteView) tab.view.editor.setOptions({ lineNumbers: this.settings.lineNumbers, spellcheck: this.settings.spellcheck });
+      if (tab.view instanceof NoteView) tab.view.editor.setOptions({ lineNumbers: this.settings.lineNumbers, spellcheck: this.settings.spellcheck, vim: this.settings.vim });
     }
     if (before.language !== this.settings.language) {
       setLanguage(this.settings.language);
@@ -1348,8 +1915,8 @@ export class App implements NoteHost, PanelHost {
   private shortcuts(): void {
     const rows = commands
       .all()
-      .filter((c) => c.keys?.length)
-      .map((c) => h("tr", {}, h("td", {}, c.name()), h("td", {}, ...c.keys!.map((k) => h("kbd", {}, commands.keyLabel(k))))));
+      .filter((c) => commands.keysOf(c).length)
+      .map((c) => h("tr", {}, h("td", {}, c.name()), h("td", {}, ...commands.keysOf(c).map((k) => h("kbd", {}, commands.keyLabel(k))))));
     const editor: [string, string][] = [
       ["Ctrl+B", t("keys.bold")],
       ["Ctrl+I", t("keys.italic")],
@@ -1364,7 +1931,12 @@ export class App implements NoteHost, PanelHost {
       ["Ctrl+clic", t("keys.ctrlClick")],
     ];
     const table = h("table", { class: "shortcuts" }, h("tbody", {}, ...rows, ...editor.map(([k, n]) => h("tr", {}, h("td", {}, n), h("td", {}, h("kbd", {}, k))))));
-    show(t("cmd.app-shortcuts"), table, true);
+    const edit = h("button", { type: "button", onclick: () => this.editShortcuts() }, t("keys.customize"));
+    show(t("cmd.app-shortcuts"), h("div", {}, edit, table), true);
+  }
+
+  private editShortcuts(): void {
+    openShortcutEditor((keys) => this.applySettings({ ...this.settings, keys }));
   }
 
   // ---------- Commands ----------
@@ -1388,9 +1960,23 @@ export class App implements NoteHost, PanelHost {
             (s) => this.applySettings(s),
             this.info && this.vaultSet ? { settings: this.vaultSet, templates: await api.templatesList(), apply: (v) => this.applyVaultSettings(v) } : undefined,
             this.info ? { host: this.plugins, pickFolder: () => this.platform.pickFolder(t("plugins.pickFolder")) } : undefined,
+            this.info && this.vaultSet ? { enabled: this.vaultSet.snippets ?? [], set: (names) => this.setSnippets(names) } : undefined,
+            () => this.editShortcuts(),
           ),
       },
       { id: "app:shortcuts", name: () => t("cmd.app-shortcuts"), keys: ["F1"], run: () => this.shortcuts() },
+      { id: "layout:save", name: () => t("cmd.layout-save"), when: vault, run: () => this.saveLayoutAs() },
+      { id: "layout:load", name: () => t("cmd.layout-load"), when: vault, run: () => this.chooseLayout((_, l) => this.applyLayout(l)) },
+      {
+        id: "layout:delete",
+        name: () => t("cmd.layout-delete"),
+        when: vault,
+        run: () =>
+          this.chooseLayout(async (name) => {
+            if (this.info && layouts.deleteLayout(localStorage, this.info.root, name)) notice(t("layout.deleted", { name }));
+          }),
+      },
+      { id: "app:keys", name: () => t("cmd.app-keys"), run: () => this.editShortcuts() },
       { id: "app:about", name: () => t("cmd.app-about"), run: () => this.about() },
       { id: "vault:open", name: () => t("cmd.vault-open"), run: () => this.chooseVault() },
       {
@@ -1450,6 +2036,68 @@ export class App implements NoteHost, PanelHost {
       { id: "template:insert", name: () => t("cmd.template-insert"), keys: ["Alt+T"], when: note, run: () => this.insertTemplate() },
       { id: "template:new-note", name: () => t("cmd.template-new-note"), keys: ["Alt+N"], when: vault, run: () => this.newFromTemplate() },
       { id: "note:new", name: () => t("cmd.note-new"), keys: ["Mod+N"], when: vault, run: () => this.newNote() },
+      {
+        id: "note:slides",
+        name: () => t("cmd.note-slides"),
+        when: note,
+        run: () => {
+          const view = this.current()!;
+          const slides = splitSlides(view.text());
+          const line = view.editor.view.state.doc.lineAt(view.editor.view.state.selection.main.head).number - 1;
+          let at = 0;
+          slides.forEach((s, i) => {
+            if (s.line <= line) at = i;
+          });
+          new Presentation(slides, { render: (text) => api.render(view.path, text, this.settings.remoteMedia), enhance: (el) => enhanceReading(el) }, basename(view.path), at);
+        },
+      },
+      {
+        id: "note:record",
+        name: () => t(recorder.current() ? "cmd.note-record-stop" : "cmd.note-record"),
+        when: () => note() || recorder.current() !== null,
+        run: () => this.toggleRecording(),
+      },
+      {
+        id: "note:pdf",
+        name: () => t("cmd.note-pdf"),
+        when: note,
+        run: async () => {
+          const view = this.current()!;
+          await view.save();
+          notice(t("pdf.hint"), "info", 6000);
+          const html = await api.render(view.path, view.text(), this.settings.remoteMedia);
+          await printHtml(html, basename(view.path), (el) => enhanceReading(el));
+        },
+      },
+      {
+        id: "window:new",
+        name: () => t("cmd.window-new"),
+        keys: ["Mod+Shift+N"],
+        when: () => vault() && !!this.platform.openWindow,
+        run: async () => {
+          const v = this.activeTab?.view;
+          await this.saveAll();
+          await this.platform.openWindow!(v && !(v instanceof GraphView) ? v.path : null);
+        },
+      },
+      { id: "pane:split", name: () => t("cmd.pane-split"), keys: ["Mod+\\"], when: () => this.activeTab !== null, run: () => this.openSide(this.activeTab!.view.path) },
+      { id: "pane:close", name: () => t("cmd.pane-close"), when: () => this.side !== null, run: () => this.closeSide() },
+      { id: "pane:focus", name: () => t("cmd.pane-focus"), keys: ["F6"], when: () => this.side !== null, run: () => this.focusOtherPane() },
+      {
+        id: "pane:flip",
+        name: () => t("cmd.pane-flip"),
+        when: () => this.side !== null,
+        run: async () => {
+          const p = this.side!.view.path;
+          try {
+            localStorage.setItem("tessella.paneDir", this.sideDir() === "right" ? "below" : "right");
+          } catch {
+            /* a convenience only */
+          }
+          await this.openSide(p);
+        },
+      },
+      { id: "canvas:new", name: () => t("cmd.canvas-new"), when: vault, run: () => this.newCanvas() },
       { id: "folder:new", name: () => t("cmd.folder-new"), when: vault, run: () => this.newFolder(dirname(this.activeTab?.view.path ?? "")) },
       { id: "note:rename", name: () => t("cmd.note-rename"), keys: ["F2"], when: fileTab, run: () => this.renamePrompt(this.activeTab!.view.path) },
       { id: "heading:rename", name: () => t("cmd.heading-rename"), when: note, run: () => this.renameHeading() },
@@ -1494,6 +2142,68 @@ export class App implements NoteHost, PanelHost {
         },
       },
       { id: "view:tags", name: () => t("cmd.view-tags"), when: vault, run: () => this.showLeft("tags") },
+      {
+        id: "note:preview-link",
+        name: () => t("cmd.note-preview-link"),
+        when: tab,
+        run: async () => {
+          const focused = document.activeElement;
+          if (focused instanceof HTMLElement && focused.matches("a.internal-link[data-href]")) {
+            if (await this.hover.show(focused.dataset.href!, focused.getBoundingClientRect(), focused, true)) return;
+          }
+          const view = this.current();
+          if (view && view.mode !== "reading") {
+            const st = view.editor.view.state;
+            const head = st.selection.main.head;
+            const line = st.doc.lineAt(head);
+            const raw = linkAt(line.text, head - line.from);
+            const at = view.editor.view.coordsAtPos(head);
+            if (raw && at && (await this.hover.show(raw, new DOMRect(at.left, at.top, 0, at.bottom - at.top), null, true))) return;
+          }
+          notice(t("hover.none"), "error");
+        },
+      },
+      { id: "note:extract", name: () => t("cmd.note-extract"), when: note, run: () => this.extractSelection() },
+      { id: "note:merge", name: () => t("cmd.note-merge"), when: note, run: () => this.mergeNote() },
+      {
+        id: "vault:replace",
+        name: () => t("cmd.vault-replace"),
+        when: vault,
+        run: () => {
+          const view = this.current();
+          const sel = view ? view.editor.view.state.sliceDoc(view.editor.view.state.selection.main.from, view.editor.view.state.selection.main.to) : "";
+          openReplaceDialog(this.replaceHost(), sel.includes("\n") ? "" : sel);
+        },
+      },
+      { id: "vault:replace-undo", name: () => t("cmd.vault-replace-undo"), when: vault, run: () => undoReplace(this.replaceHost().applied) },
+      { id: "note:random", name: () => t("cmd.note-random"), when: vault, run: () => this.randomNote() },
+      { id: "note:unique", name: () => t("cmd.note-unique"), when: vault, run: () => this.uniqueNote() },
+      { id: "view:bookmarks", name: () => t("cmd.view-bookmarks"), when: vault, run: () => this.showLeft("bookmarks") },
+      { id: "bookmark:note", name: () => t("cmd.bookmark-note"), keys: ["Mod+Shift+D"], when: tab, run: () => this.toggleBookmark(bookmark("note", this.activeTab!.view.path)) },
+      {
+        id: "bookmark:heading",
+        name: () => t("cmd.bookmark-heading"),
+        when: note,
+        run: async () => {
+          const view = this.current()!;
+          const at = this.cursorLine(view);
+          const head = (await api.outline(view.text())).filter((x) => x.line <= at).pop();
+          if (!head) notice(t("heading.none"), "error");
+          else this.toggleBookmark(bookmark("heading", view.path, head.text));
+        },
+      },
+      {
+        id: "bookmark:search",
+        name: () => t("cmd.bookmark-search"),
+        when: vault,
+        run: () => {
+          const q = this.search.input.value.trim();
+          if (!q) {
+            this.showLeft("search");
+            notice(t("bookmarks.noSearch"), "error");
+          } else this.bookmarkSearch(q);
+        },
+      },
       { id: "view:zoom-in", name: () => t("cmd.view-zoom-in"), keys: ["Mod+=", "Mod++"], run: () => this.applySettings({ ...this.settings, fontSize: Math.min(32, this.settings.fontSize + 1) }) },
       { id: "view:zoom-out", name: () => t("cmd.view-zoom-out"), keys: ["Mod+-"], run: () => this.applySettings({ ...this.settings, fontSize: Math.max(10, this.settings.fontSize - 1) }) },
       { id: "view:zoom-reset", name: () => t("cmd.view-zoom-reset"), keys: ["Mod+0"], run: () => this.applySettings({ ...this.settings, fontSize: 16 }) },

@@ -31,7 +31,8 @@ function host(): NoteHost & { saves: SaveOutcome[] } {
   const saves: SaveOutcome[] = [];
   return {
     saves,
-    editorSettings: () => ({ autosaveMs: 10_000, lineNumbers: false, spellcheck: false }),
+    editorSettings: () => ({ autosaveMs: 10_000, lineNumbers: false, spellcheck: false, vim: false }),
+    closeNote: () => undefined,
     changed: () => undefined,
     saved: (_v, o) => void saves.push(o),
     failed: (_v, e) => {

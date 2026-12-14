@@ -167,7 +167,8 @@ describe("NoteView with query blocks", () => {
     const { NoteView } = await import("../src/ui/note");
     const toggleIn = vi.fn(async () => undefined);
     const v = new NoteView("Tableau.md", disk.get("Tableau.md")!, true, "reading", {
-      editorSettings: () => ({ autosaveMs: 10_000, lineNumbers: false, spellcheck: false }),
+      editorSettings: () => ({ autosaveMs: 10_000, lineNumbers: false, spellcheck: false, vim: false }),
+    closeNote: () => undefined,
       changed: () => undefined,
       saved: () => undefined,
       failed: (_v, e) => {

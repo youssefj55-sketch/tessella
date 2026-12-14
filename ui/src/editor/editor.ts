@@ -18,6 +18,9 @@ import { frontmatterPreview, frontmatterRange, linkClicks, livePreview, previewH
 import { blockPreview } from "./blockpreview";
 import { queryPreview } from "./querypreview";
 import { hashtag, tessellaMarkdown } from "./syntax";
+import { vimMode } from "./vim";
+import { slashCompletion } from "./slash";
+import { hiddenComments } from "./comments";
 
 export type Mode = "live" | "source";
 
@@ -28,6 +31,8 @@ export interface EditorOptions {
   mode: Mode;
   lineNumbers: boolean;
   spellcheck: boolean;
+  /** Vim key bindings. */
+  vim: boolean;
   readOnly: boolean;
   /** Translated aria-label of the editing area. */
   label: string;
@@ -135,7 +140,7 @@ export const insertLink: StateCommand = ({ state, dispatch }) => {
 };
 
 function modeExtensions(mode: Mode): Extension {
-  return mode === "live" ? [livePreview(true), frontmatterPreview, queryPreview, blockPreview] : livePreview(false);
+  return mode === "live" ? [livePreview(true), hiddenComments, frontmatterPreview, queryPreview, blockPreview] : livePreview(false);
 }
 
 /** Proportional text in the editor (CodeMirror defaults to monospace). */
@@ -160,6 +165,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
   const numbersC = new Compartment();
   const attrsC = new Compartment();
   const roC = new Compartment();
+  const vimC = new Compartment();
   let current = { ...opts };
 
   const attrs = (o: EditorOptions): Extension =>
@@ -169,6 +175,8 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
     doc: text,
     selection: { anchor: bodyStart(text) },
     extensions: [
+      // First, so that Vim sees keys before the other key maps.
+      vimC.of(vimMode(opts.vim)),
       previewHost.of(host),
       extra,
       baseTheme,
@@ -192,7 +200,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
       EditorView.lineWrapping,
       markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [tessellaMarkdown], addKeymap: true }),
       syntaxHighlighting(highlight),
-      autocompletion({ override: [linkCompletion(src), tagCompletion(src)], icons: false }),
+      autocompletion({ override: [linkCompletion(src), tagCompletion(src), slashCompletion], icons: false }),
       linkClicks,
       keymap.of([
         { key: "Mod-b", run: toggleWrap("**") },
@@ -228,9 +236,11 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
       view.dispatch({ effects: modeC.reconfigure(modeExtensions(mode)) });
     },
     setOptions(o) {
+      const vimChanged = o.vim !== undefined && o.vim !== current.vim;
       current = { ...current, ...o };
       view.dispatch({
         effects: [
+          ...(vimChanged ? [vimC.reconfigure(vimMode(current.vim))] : []),
           numbersC.reconfigure(current.lineNumbers ? [lineNumbers(), foldGutter()] : []),
           attrsC.reconfigure(attrs(current)),
           roC.reconfigure([EditorState.readOnly.of(current.readOnly), EditorView.editable.of(!current.readOnly)]),

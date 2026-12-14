@@ -6,6 +6,7 @@ import { h } from "./dom";
 import { show } from "./modal";
 import { clock } from "./periodic";
 import { pluginsSection, type PluginsPart } from "./pluginsettings";
+import { snippetsSection, type SnippetsPart } from "./snippets";
 
 export interface VaultSettingsPart {
   settings: VaultSettings;
@@ -13,7 +14,7 @@ export interface VaultSettingsPart {
   apply: (v: VaultSettings) => Promise<void>;
 }
 
-export function settingsDialog(current: Settings, apply: (s: Settings) => Promise<void>, vault?: VaultSettingsPart, plugins?: PluginsPart): void {
+export function settingsDialog(current: Settings, apply: (s: Settings) => Promise<void>, vault?: VaultSettingsPart, plugins?: PluginsPart, snippets?: SnippetsPart, editKeys?: () => void): void {
   let s = { ...current };
   const update = async (patch: Partial<Settings>) => {
     s = { ...s, ...patch };
@@ -21,7 +22,10 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
   };
   const row = (label: string, control: HTMLElement, help?: string) => {
     const id = `set-${Math.random().toString(36).slice(2)}`;
-    control.id = id;
+    // The label must name the field itself, also when the field sits in a
+    // wrapper with a button or a preview next to it.
+    const field = control.matches("input, select, textarea") ? control : (control.querySelector("input, select, textarea") ?? control);
+    field.id = id;
     return h("div", { class: "setting" }, h("label", { for: id }, label, help ? h("span", { class: "setting-help" }, help) : null), control);
   };
   const select = (value: string, options: [string, string][], on: (v: string) => void) => {
@@ -59,7 +63,9 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     h("h3", {}, t("settings.editor")),
     row(t("settings.lineNumbers"), toggle(s.lineNumbers, (v) => void update({ lineNumbers: v }))),
     row(t("settings.spellcheck"), toggle(s.spellcheck, (v) => void update({ spellcheck: v }))),
+    row(t("settings.vim"), toggle(s.vim, (v) => void update({ vim: v })), t("settings.vimHelp")),
     row(t("settings.autosave"), autosave, t("settings.autosaveHelp")),
+    ...(editKeys ? [row(t("keys.title"), h("button", { type: "button", onclick: () => editKeys() }, t("keys.customize")))] : []),
     h("h3", {}, t("settings.git")),
     row(
       t("settings.gitAuto"),
@@ -76,6 +82,7 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     h("p", { class: "muted small" }, t("settings.noTelemetry")),
   );
   if (vault) body.append(vaultSection(vault, row, select, toggle));
+  if (snippets) body.append(snippetsSection(snippets));
   if (plugins) body.append(pluginsSection(plugins));
   show(t("settings.title"), body);
 }
