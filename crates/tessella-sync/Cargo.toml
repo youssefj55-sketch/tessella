@@ -1,0 +1,41 @@
+[package]
+name = "tessella-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+description = "End-to-end encrypted sync for Tessella: client, server and LAN peers"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "tessella-sync-server"
+path = "src/bin/server.rs"
+
+[dependencies]
+argon2 = "0.5"
+blake3 = "1"
+chacha20poly1305 = "0.10"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+zeroize = { version = "1", features = ["zeroize_derive"] }
+zstd = "0.13"
+tiny_http = "0.12"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+mdns-sd = "0.23"
+walkdir = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tessella-core = { workspace = true }
+
+[dev-dependencies]
+ed25519-dalek = "2"
+walkdir = "2"
+tempfile = "3"
+proptest = "1"

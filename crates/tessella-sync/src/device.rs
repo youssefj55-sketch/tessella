@@ -1,0 +1,939 @@
+//! One device's side of a synced vault: its own log of entries, the version
+//! of each file it last wrote or read, and the cycle that turns disk changes
+//! into entries and entries into files.
+//!
+//! A cycle:
+//! 1. read entries that reached the local log since the last cycle (pushed
+//!    by a peer), and pull from each remote;
+//! 2. scan the vault: each file that differs from the version last applied
+//!    becomes a new entry whose parent is that version;
+//! 3. for each path with more than one head, make the merge entry;
+//! 4. write each file whose head is not the version on disk, unless the file
+//!    changed meanwhile (the next cycle merges that change);
+//! 5. push to each remote.
+
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use tessella_core::merge::{conflict_copy_name, merge3, MergeResult};
+use tessella_core::vault::{atomic_write, is_ignored_name, mtime_ms, normalize_rel};
+
+use crate::client::{Remote, PUSH_BYTES};
+use crate::entry::{id_hex, Entry, EntryId};
+use crate::keys::{Keys, VaultInfo};
+use crate::log::Log;
+use crate::server::{VaultStore, PULL_BYTES};
+use crate::{now_ms, Error};
+
+/// What the cycle learns about each entry, without its content.
+#[derive(Debug, Clone)]
+struct Meta {
+    parents: Vec<EntryId>,
+    gen: u64,
+    deleted: bool,
+    hash: String,
+    seq: u64,
+    device: String,
+    time: u64,
+}
+
+/// The version of a file this device last wrote or read, and what the file
+/// looked like then.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct Applied {
+    id: String,
+    hash: String,
+    mtime: u64,
+    size: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Cursor {
+    /// Last sequence number pulled from the remote.
+    pulled: u64,
+    /// Local entries up to this sequence number were pushed.
+    pushed: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct State {
+    device: String,
+    applied: HashMap<String, Applied>,
+    remotes: HashMap<String, Cursor>,
+}
+
+/// Called around every change the sync makes to the vault, so that the app
+/// can keep history and tell its watcher that the write is its own.
+pub trait Hooks {
+    /// Before `path` is overwritten or deleted; `old` is its current content.
+    fn before_change(&mut self, _path: &str, _old: &[u8]) {}
+    /// After `path` was written (`Some`) or deleted (`None`).
+    fn changed(&mut self, _path: &str, _new: Option<&[u8]>) {}
+}
+
+pub struct NoHooks;
+impl Hooks for NoHooks {}
+
+/// What a cycle did.
+#[derive(Debug, Default, Clone, Serialize, PartialEq, Eq)]
+pub struct Report {
+    /// New versions made from changes on this device.
+    pub local_changes: usize,
+    pub pulled: usize,
+    pub pushed: usize,
+    /// Files written or deleted in the vault.
+    pub written: Vec<String>,
+    pub deleted: Vec<String>,
+    /// Paths whose concurrent versions merged cleanly.
+    pub merged: Vec<String>,
+    /// Paths with concurrent versions that could not merge, and the copy that
+    /// holds the other version.
+    pub conflicts: Vec<(String, String)>,
+    /// Files left for the next cycle because they changed during this one.
+    pub deferred: Vec<String>,
+    /// Entries a remote sent that these keys cannot open; they are ignored.
+    pub bad_entries: usize,
+    /// Remotes that failed, with the reason.
+    pub errors: Vec<(String, String)>,
+}
+
+/// Refuse to delete more than this share of the vault in one cycle, unless
+/// asked: a missing disk or folder looks like a mass deletion.
+const MASS_DELETE: f64 = 0.5;
+const MASS_DELETE_MIN: usize = 20;
+
+pub struct Device {
+    dir: PathBuf,
+    keys: Keys,
+    pub info: VaultInfo,
+    store: Arc<VaultStore>,
+    metas: HashMap<EntryId, Meta>,
+    by_path: HashMap<String, Vec<EntryId>>,
+    has_child: HashSet<EntryId>,
+    indexed: u64,
+    state: State,
+    state_dirty: bool,
+    /// Paths with entries that the last cycles did not resolve yet.
+    touched: BTreeSet<String>,
+    pub allow_mass_delete: bool,
+}
+
+impl Device {
+    /// Set up a device for a vault in `dir` (outside the vault).
+    pub fn create(
+        dir: &Path,
+        info: VaultInfo,
+        keys: Keys,
+        device_name: &str,
+    ) -> Result<Device, Error> {
+        keys.check(&info)?;
+        fs::create_dir_all(dir)?;
+        write_private(&dir.join("keys"), &keys.to_bytes())?;
+        let bytes = serde_json::to_vec_pretty(&info).map_err(|e| Error::Protocol(e.to_string()))?;
+        atomic_write(&dir.join("vault.json"), &bytes).map_err(core_err)?;
+        let state = State {
+            device: device_name.to_string(),
+            ..State::default()
+        };
+        let s = serde_json::to_vec(&state).map_err(|e| Error::Protocol(e.to_string()))?;
+        atomic_write(&dir.join("state.json"), &s).map_err(core_err)?;
+        Device::open(dir)
+    }
+
+    /// Open a device set up before.
+    pub fn open(dir: &Path) -> Result<Device, Error> {
+        let info: VaultInfo = serde_json::from_slice(&fs::read(dir.join("vault.json"))?)
+            .map_err(|e| Error::Damaged(e.to_string()))?;
+        let keys = Keys::from_bytes(&fs::read(dir.join("keys"))?)?;
+        keys.check(&info)?;
+        let state: State = match fs::read(dir.join("state.json")) {
+            Ok(b) => serde_json::from_slice(&b).map_err(|e| Error::Damaged(e.to_string()))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => State::default(),
+            Err(e) => return Err(e.into()),
+        };
+        let log = Log::open(&dir.join("entries.log"))?;
+        let store = Arc::new(VaultStore::open(info.clone(), log)?);
+        let mut d = Device {
+            dir: dir.to_path_buf(),
+            keys,
+            info,
+            store,
+            metas: HashMap::new(),
+            by_path: HashMap::new(),
+            has_child: HashSet::new(),
+            indexed: 0,
+            state,
+            state_dirty: false,
+            touched: BTreeSet::new(),
+            allow_mass_delete: false,
+        };
+        d.refresh()?;
+        // After a restart, check every path once.
+        d.touched = d.by_path.keys().cloned().collect();
+        Ok(d)
+    }
+
+    /// The log, shared with the peer server.
+    pub fn store(&self) -> Arc<VaultStore> {
+        self.store.clone()
+    }
+
+    pub fn keys(&self) -> &Keys {
+        &self.keys
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn device_name(&self) -> &str {
+        &self.state.device
+    }
+
+    pub fn entry_count(&self) -> u64 {
+        self.store.count()
+    }
+
+    /// Read entries that reached the log since the last call.
+    fn refresh(&mut self) -> Result<usize, Error> {
+        let mut n = 0;
+        loop {
+            let batch = {
+                let log = self.store.log.lock().unwrap();
+                if self.indexed >= log.len() {
+                    break;
+                }
+                log.read_after(self.indexed, PULL_BYTES)?
+            };
+            for (seq, id, blob) in batch {
+                self.indexed = seq;
+                // Entries in our own log were checked before they were stored.
+                let Ok(e) = Entry::open(&self.keys, &id, &blob) else {
+                    continue;
+                };
+                self.index(e, seq);
+                n += 1;
+            }
+        }
+        Ok(n)
+    }
+
+    fn index(&mut self, e: Entry, seq: u64) {
+        if self.metas.contains_key(&e.id) {
+            return;
+        }
+        for p in &e.header.parents {
+            self.has_child.insert(*p);
+        }
+        self.by_path
+            .entry(e.header.path.clone())
+            .or_default()
+            .push(e.id);
+        self.touched.insert(e.header.path.clone());
+        self.metas.insert(
+            e.id,
+            Meta {
+                parents: e.header.parents,
+                gen: e.header.gen,
+                deleted: e.header.deleted,
+                hash: e.header.hash,
+                seq,
+                device: e.header.device,
+                time: e.header.time,
+            },
+        );
+    }
+
+    /// Store entries this device made.
+    fn add(&mut self, entries: Vec<Entry>) -> Result<(), Error> {
+        if entries.is_empty() {
+            return Ok(());
+        }
+        let sealed: Vec<(EntryId, Vec<u8>)> = entries
+            .iter()
+            .map(|e| Ok((e.id, e.seal(&self.keys)?)))
+            .collect::<Result<_, Error>>()?;
+        self.store
+            .log
+            .lock()
+            .unwrap()
+            .append(sealed.iter().map(|(id, b)| (*id, &b[..])))?;
+        self.refresh()?;
+        Ok(())
+    }
+
+    fn content(&self, id: &EntryId) -> Result<Vec<u8>, Error> {
+        let seq = self.metas.get(id).ok_or(Error::NotFound)?.seq;
+        let (_, blob) = self.store.log.lock().unwrap().get(seq)?;
+        Ok(Entry::open(&self.keys, id, &blob)?.content)
+    }
+
+    fn heads(&self, path: &str) -> Vec<EntryId> {
+        let mut h: Vec<EntryId> = self
+            .by_path
+            .get(path)
+            .map(|ids| {
+                ids.iter()
+                    .filter(|i| !self.has_child.contains(*i))
+                    .copied()
+                    .collect()
+            })
+            .unwrap_or_default();
+        h.sort();
+        h
+    }
+
+    /// The deepest version both `a` and `b` descend from.
+    fn common_ancestor(&self, a: &EntryId, b: &EntryId) -> Option<EntryId> {
+        let ancestors = |start: &EntryId| {
+            let mut seen = HashSet::new();
+            let mut q = VecDeque::from([*start]);
+            while let Some(x) = q.pop_front() {
+                if seen.insert(x) {
+                    if let Some(m) = self.metas.get(&x) {
+                        q.extend(m.parents.iter().copied());
+                    }
+                }
+            }
+            seen
+        };
+        let aa = ancestors(a);
+        let bb = ancestors(b);
+        aa.intersection(&bb)
+            .filter_map(|x| self.metas.get(x).map(|m| (m.gen, std::cmp::Reverse(*x))))
+            .max()
+            .map(|(_, std::cmp::Reverse(x))| x)
+    }
+
+    /// Run one cycle against `remotes` (each with a stable key for its
+    /// cursor).
+    pub fn sync(
+        &mut self,
+        root: &Path,
+        remotes: &[(String, &dyn Remote)],
+        hooks: &mut dyn Hooks,
+    ) -> Result<Report, Error> {
+        let mut report = Report::default();
+        if !root.is_dir() {
+            return Err(Error::Protocol(format!(
+                "{} is not a folder",
+                root.display()
+            )));
+        }
+        self.refresh()?;
+        let mut known: HashMap<String, HashSet<EntryId>> = HashMap::new();
+        for (key, remote) in remotes {
+            match self.pull(key, *remote, &mut report) {
+                Ok(ids) => {
+                    known.insert(key.clone(), ids);
+                }
+                Err(e) => report.errors.push((remote.name(), e.to_string())),
+            }
+        }
+        self.refresh()?;
+        self.scan(root, &mut report)?;
+        self.resolve(&mut report)?;
+        self.apply(root, hooks, &mut report)?;
+        for (key, remote) in remotes {
+            if report.errors.iter().any(|(n, _)| *n == remote.name()) {
+                continue;
+            }
+            let empty = HashSet::new();
+            if let Err(e) = self.push(key, *remote, known.get(key).unwrap_or(&empty), &mut report) {
+                report.errors.push((remote.name(), e.to_string()));
+            }
+        }
+        self.save()?;
+        Ok(report)
+    }
+
+    /// Turn changes on disk into entries.
+    fn scan(&mut self, root: &Path, report: &mut Report) -> Result<(), Error> {
+        let (files, unreadable) = walk(root);
+        let mut new = Vec::new();
+        let mut seen = HashSet::new();
+        let now = now_ms();
+        for (rel, md) in &files {
+            seen.insert(rel.clone());
+            let applied = self.state.applied.get(rel).cloned();
+            if let Some(a) = &applied {
+                if a.mtime == mtime_ms(md) && a.size == md.len() {
+                    continue;
+                }
+            }
+            let Ok(bytes) = fs::read(root.join(rel)) else {
+                continue;
+            };
+            let hash = blake3::hash(&bytes).to_hex().to_string();
+            if applied.is_none() {
+                // A file this device never synced that matches a version it
+                // already has (the same vault copied by hand, say): adopt it.
+                let same = self.heads(rel).into_iter().find(|h| {
+                    let m = &self.metas[h];
+                    !m.deleted && m.hash == hash
+                });
+                if let Some(h) = same {
+                    self.state.applied.insert(
+                        rel.clone(),
+                        Applied {
+                            id: id_hex(&h),
+                            hash,
+                            mtime: mtime_ms(md),
+                            size: md.len(),
+                        },
+                    );
+                    self.state_dirty = true;
+                    continue;
+                }
+            }
+            match &applied {
+                Some(a) if a.hash == hash => {
+                    self.state.applied.insert(
+                        rel.clone(),
+                        Applied {
+                            mtime: mtime_ms(md),
+                            size: md.len(),
+                            ..a.clone()
+                        },
+                    );
+                    self.state_dirty = true;
+                }
+                _ => {
+                    let parents = match &applied {
+                        Some(a) => self.parent(&a.id),
+                        None => Vec::new(),
+                    };
+                    let e = Entry::new(
+                        &self.keys,
+                        rel,
+                        parents,
+                        bytes,
+                        false,
+                        &self.state.device,
+                        now,
+                    );
+                    self.state.applied.insert(
+                        rel.clone(),
+                        Applied {
+                            id: id_hex(&e.id),
+                            hash,
+                            mtime: mtime_ms(md),
+                            size: md.len(),
+                        },
+                    );
+                    self.state_dirty = true;
+                    new.push(e);
+                }
+            }
+        }
+        let gone: Vec<String> = self
+            .state
+            .applied
+            .keys()
+            .filter(|p| !seen.contains(*p))
+            .filter(|p| !unreadable.iter().any(|u| p.starts_with(u.as_str())))
+            .filter(|p| {
+                // Applied deletions are kept with an empty hash.
+                !self.state.applied[*p].hash.is_empty()
+            })
+            .cloned()
+            .collect();
+        let live = self
+            .state
+            .applied
+            .values()
+            .filter(|a| !a.hash.is_empty())
+            .count();
+        if !self.allow_mass_delete
+            && gone.len() >= MASS_DELETE_MIN
+            && gone.len() as f64 > live as f64 * MASS_DELETE
+        {
+            return Err(Error::Protocol(format!(
+                "{} of {} files are missing from the vault; sync stopped so that nothing is deleted by mistake",
+                gone.len(),
+                live
+            )));
+        }
+        for rel in gone {
+            let a = self.state.applied[&rel].clone();
+            let e = Entry::new(
+                &self.keys,
+                &rel,
+                self.parent(&a.id),
+                Vec::new(),
+                true,
+                &self.state.device,
+                now,
+            );
+            self.state.applied.insert(
+                rel,
+                Applied {
+                    id: id_hex(&e.id),
+                    hash: String::new(),
+                    mtime: 0,
+                    size: 0,
+                },
+            );
+            self.state_dirty = true;
+            new.push(e);
+        }
+        report.local_changes += new.len();
+        self.add(new)
+    }
+
+    fn parent(&self, hex: &str) -> Vec<(EntryId, u64)> {
+        crate::entry::id_from_hex(hex)
+            .and_then(|id| self.metas.get(&id).map(|m| vec![(id, m.gen)]))
+            .unwrap_or_default()
+    }
+
+    fn pull(
+        &mut self,
+        key: &str,
+        remote: &dyn Remote,
+        report: &mut Report,
+    ) -> Result<HashSet<EntryId>, Error> {
+        let mut cursor = self.state.remotes.get(key).cloned().unwrap_or_default();
+        let mut ids = HashSet::new();
+        loop {
+            let (batch, count) = remote.pull(cursor.pulled, PULL_BYTES)?;
+            // After a push the remote holds every local entry up to
+            // `pushed`, so it can never hold fewer. If it does, it lost data
+            // or was replaced: read it all again and give it everything again.
+            if count < cursor.pulled || count < cursor.pushed {
+                if cursor.pulled == 0 && cursor.pushed == 0 {
+                    break;
+                }
+                cursor = Cursor::default();
+                continue;
+            }
+            if batch.is_empty() {
+                break;
+            }
+            let mut good = Vec::new();
+            for (seq, id, blob) in batch {
+                cursor.pulled = cursor.pulled.max(seq);
+                ids.insert(id);
+                if Entry::open(&self.keys, &id, &blob)
+                    .map(|e| self.path_ok(&e.header.path))
+                    .unwrap_or(false)
+                {
+                    good.push((id, blob));
+                } else {
+                    report.bad_entries += 1;
+                }
+            }
+            let added = self
+                .store
+                .log
+                .lock()
+                .unwrap()
+                .append(good.iter().map(|(id, b)| (*id, &b[..])))?;
+            report.pulled += added;
+            self.state.remotes.insert(key.to_string(), cursor.clone());
+            self.state_dirty = true;
+            if cursor.pulled >= count {
+                break;
+            }
+        }
+        if self.state.remotes.get(key).map(|c| (c.pulled, c.pushed))
+            != Some((cursor.pulled, cursor.pushed))
+        {
+            self.state.remotes.insert(key.to_string(), cursor);
+            self.state_dirty = true;
+        }
+        Ok(ids)
+    }
+
+    fn path_ok(&self, path: &str) -> bool {
+        normalize_rel(path).is_ok_and(|p| p == path) && !path.split('/').any(is_ignored_name)
+    }
+
+    fn push(
+        &mut self,
+        key: &str,
+        remote: &dyn Remote,
+        known: &HashSet<EntryId>,
+        report: &mut Report,
+    ) -> Result<(), Error> {
+        let mut cursor = self.state.remotes.get(key).cloned().unwrap_or_default();
+        let len = self.store.count();
+        let mut batch: Vec<(EntryId, Vec<u8>)> = Vec::new();
+        let mut bytes = 0usize;
+        let mut seq = cursor.pushed;
+        while seq < len {
+            seq += 1;
+            let (id, blob) = self.store.log.lock().unwrap().get(seq)?;
+            if known.contains(&id) {
+                continue;
+            }
+            bytes += blob.len();
+            batch.push((id, blob));
+            if bytes >= PUSH_BYTES {
+                remote.push(&batch)?;
+                report.pushed += batch.len();
+                batch.clear();
+                bytes = 0;
+                cursor.pushed = seq;
+                self.state.remotes.insert(key.to_string(), cursor.clone());
+                self.state_dirty = true;
+            }
+        }
+        if !batch.is_empty() {
+            remote.push(&batch)?;
+            report.pushed += batch.len();
+        }
+        cursor.pushed = len;
+        self.state.remotes.insert(key.to_string(), cursor);
+        self.state_dirty = true;
+        Ok(())
+    }
+
+    /// Merge the heads of every path that has more than one.
+    fn resolve(&mut self, report: &mut Report) -> Result<(), Error> {
+        let paths: Vec<String> = self.touched.iter().cloned().collect();
+        for path in paths {
+            // A merge can make conflict copies, which are new paths: loop
+            // until every path has one head.
+            let heads = self.heads(&path);
+            if heads.len() < 2 {
+                continue;
+            }
+            let entries = self.merge(&path, &heads, report)?;
+            self.add(entries)?;
+        }
+        Ok(())
+    }
+
+    fn merge(
+        &self,
+        path: &str,
+        heads: &[EntryId],
+        report: &mut Report,
+    ) -> Result<Vec<Entry>, Error> {
+        let parents: Vec<(EntryId, u64)> = heads.iter().map(|h| (*h, self.metas[h].gen)).collect();
+        let live: Vec<EntryId> = heads
+            .iter()
+            .filter(|h| !self.metas[*h].deleted)
+            .copied()
+            .collect();
+        let device = self.state.device.clone();
+        let now = now_ms();
+        // Every head deleted: the merge is a deletion.
+        if live.is_empty() {
+            return Ok(vec![Entry::new(
+                &self.keys,
+                path,
+                parents,
+                Vec::new(),
+                true,
+                &device,
+                now,
+            )]);
+        }
+        // Deletions lose against edits. The highest id wins a conflict, so
+        // every device picks the same winner.
+        let winner = *live.last().unwrap();
+        let mut acc = self.content(&winner)?;
+        let mut out = Vec::new();
+        let mut conflicted = false;
+        for other in live.iter().rev().skip(1) {
+            let theirs = self.content(other)?;
+            if theirs == acc {
+                continue;
+            }
+            let base = match self.common_ancestor(&winner, other) {
+                Some(b) if !self.metas[&b].deleted => self.content(&b)?,
+                _ => Vec::new(),
+            };
+            let merged = if mergeable(path) {
+                match (
+                    std::str::from_utf8(&base),
+                    std::str::from_utf8(&acc),
+                    std::str::from_utf8(&theirs),
+                ) {
+                    (Ok(b), Ok(a), Ok(t)) => match merge3(b, a, t) {
+                        MergeResult::Clean(m) if structured_ok(path, &m) => Some(m.into_bytes()),
+                        _ => None,
+                    },
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            match merged {
+                Some(m) => acc = m,
+                None => {
+                    conflicted = true;
+                    let m = &self.metas[other];
+                    let stamp = format!("{} {}", sanitize(&m.device), &id_hex(other)[..6]);
+                    let copy = conflict_copy_name(path, &stamp);
+                    out.push(Entry::new(
+                        &self.keys,
+                        &copy,
+                        Vec::new(),
+                        theirs,
+                        false,
+                        &m.device,
+                        m.time,
+                    ));
+                    report.conflicts.push((path.to_string(), copy));
+                }
+            }
+        }
+        if !conflicted {
+            report.merged.push(path.to_string());
+        }
+        out.insert(
+            0,
+            Entry::new(&self.keys, path, parents, acc, false, &device, now),
+        );
+        Ok(out)
+    }
+
+    /// Write each touched path whose single head is not what disk holds.
+    fn apply(
+        &mut self,
+        root: &Path,
+        hooks: &mut dyn Hooks,
+        report: &mut Report,
+    ) -> Result<(), Error> {
+        let paths: Vec<String> = std::mem::take(&mut self.touched).into_iter().collect();
+        for path in paths {
+            let heads = self.heads(&path);
+            let Some(head) = heads.last().copied() else {
+                continue;
+            };
+            if heads.len() > 1 {
+                // Merged next cycle.
+                self.touched.insert(path);
+                continue;
+            }
+            let hex = id_hex(&head);
+            let applied = self.state.applied.get(&path).cloned();
+            if applied.as_ref().is_some_and(|a| a.id == hex) {
+                continue;
+            }
+            let meta = self.metas[&head].clone();
+            let file = root.join(&path);
+            // What is on disk now must be what this device last applied (or
+            // nothing); otherwise the user changed it and the next cycle
+            // merges that change.
+            let disk = match fs::read(&file) {
+                Ok(b) => Some(b),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(_) => {
+                    report.deferred.push(path.clone());
+                    self.touched.insert(path);
+                    continue;
+                }
+            };
+            let disk_hash = disk.as_ref().map(|b| blake3::hash(b).to_hex().to_string());
+            let expected = applied
+                .as_ref()
+                .map(|a| a.hash.clone())
+                .filter(|h| !h.is_empty());
+            if disk_hash != expected {
+                if disk_hash.as_deref() == Some(meta.hash.as_str()) && !meta.deleted {
+                    // Already there (the same file on both devices).
+                    self.mark_applied(&path, &hex, &meta.hash, &file);
+                    continue;
+                }
+                report.deferred.push(path.clone());
+                self.touched.insert(path);
+                continue;
+            }
+            if meta.deleted {
+                if let Some(old) = &disk {
+                    hooks.before_change(&path, old);
+                    fs::remove_file(&file)?;
+                    hooks.changed(&path, None);
+                    report.deleted.push(path.clone());
+                }
+                self.state.applied.insert(
+                    path,
+                    Applied {
+                        id: hex,
+                        hash: String::new(),
+                        mtime: 0,
+                        size: 0,
+                    },
+                );
+                self.state_dirty = true;
+                continue;
+            }
+            let content = self.content(&head)?;
+            if let Some(old) = &disk {
+                hooks.before_change(&path, old);
+            }
+            if let Some(parent) = file.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            atomic_write(&file, &content).map_err(core_err)?;
+            hooks.changed(&path, Some(&content));
+            report.written.push(path.clone());
+            self.mark_applied(&path, &hex, &meta.hash, &file);
+        }
+        Ok(())
+    }
+
+    fn mark_applied(&mut self, path: &str, id: &str, hash: &str, file: &Path) {
+        let md = fs::metadata(file).ok();
+        self.state.applied.insert(
+            path.to_string(),
+            Applied {
+                id: id.to_string(),
+                hash: hash.to_string(),
+                mtime: md.as_ref().map(mtime_ms).unwrap_or(0),
+                size: md.map(|m| m.len()).unwrap_or(0),
+            },
+        );
+        self.state_dirty = true;
+    }
+
+    fn save(&mut self) -> Result<(), Error> {
+        if !self.state_dirty {
+            return Ok(());
+        }
+        let b = serde_json::to_vec(&self.state).map_err(|e| Error::Protocol(e.to_string()))?;
+        atomic_write(&self.dir.join("state.json"), &b).map_err(core_err)?;
+        self.state_dirty = false;
+        Ok(())
+    }
+
+    /// Forget a remote's cursors, for example when it is removed.
+    pub fn forget_remote(&mut self, key: &str) -> Result<(), Error> {
+        if self.state.remotes.remove(key).is_some() {
+            self.state_dirty = true;
+            self.save()?;
+        }
+        Ok(())
+    }
+
+    /// The versions of a path, newest first: id, device, time, deleted.
+    pub fn versions(&self, path: &str) -> Vec<(String, String, u64, bool)> {
+        let mut v: Vec<&EntryId> = self
+            .by_path
+            .get(path)
+            .map(|v| v.iter().collect())
+            .unwrap_or_default();
+        v.sort_by_key(|id| std::cmp::Reverse((self.metas[*id].time, self.metas[*id].gen)));
+        v.into_iter()
+            .map(|id| {
+                let m = &self.metas[id];
+                (id_hex(id), m.device.clone(), m.time, m.deleted)
+            })
+            .collect()
+    }
+}
+
+/// Files of the vault and the folders that could not be read (whose files
+/// must not be taken as deleted).
+fn walk(root: &Path) -> (Vec<(String, fs::Metadata)>, Vec<String>) {
+    let mut files = Vec::new();
+    let mut unreadable = Vec::new();
+    let walker = walkdir::WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| {
+            e.depth() == 0 || !e.file_name().to_str().map(is_ignored_name).unwrap_or(true)
+        });
+    for entry in walker {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                if let Some(p) = e.path().and_then(|p| p.strip_prefix(root).ok()) {
+                    let rel = p.to_string_lossy().replace('\\', "/");
+                    unreadable.push(if rel.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{rel}/")
+                    });
+                }
+                continue;
+            }
+        };
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let Ok(rel) = entry.path().strip_prefix(root) else {
+            continue;
+        };
+        let Some(rel) = rel.to_str() else { continue };
+        let rel = rel.replace('\\', "/");
+        if let Ok(md) = entry.metadata() {
+            files.push((rel, md));
+        }
+    }
+    (files, unreadable)
+}
+
+/// Line merge makes sense for these; everything else keeps both versions.
+fn mergeable(path: &str) -> bool {
+    let ext = path
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "md" | "markdown"
+            | "txt"
+            | "canvas"
+            | "json"
+            | "base"
+            | "tql"
+            | "css"
+            | "csv"
+            | "yaml"
+            | "yml"
+    )
+}
+
+/// A clean line merge of JSON can still be broken JSON.
+fn structured_ok(path: &str, text: &str) -> bool {
+    let ext = path
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "canvas" | "json" => serde_json::from_str::<serde_json::Value>(text).is_ok(),
+        _ => true,
+    }
+}
+
+fn sanitize(s: &str) -> String {
+    let t: String = s
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-' || *c == '_')
+        .take(32)
+        .collect();
+    let t = t.trim().to_string();
+    if t.is_empty() {
+        "device".into()
+    } else {
+        t
+    }
+}
+
+fn core_err(e: tessella_core::Error) -> Error {
+    Error::Io(std::io::Error::other(e.to_string()))
+}
+
+fn write_private(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let tmp = path.with_extension("tmp");
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    f.write_all(bytes)?;
+    f.sync_all()?;
+    fs::rename(&tmp, path)?;
+    Ok(())
+}
