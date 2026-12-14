@@ -1,12 +1,15 @@
 //! Tessella desktop application (Tauri 2). The commands below are thin
 //! wrappers over [`service::Workspace`]; the web interface lives in `ui/`.
 
+pub mod accent;
 pub mod plugins;
 pub mod publish_cli;
 pub mod service;
 pub mod settings;
+pub mod snippets;
 pub mod sync;
 pub mod sync_cli;
+pub mod uri;
 mod site_assets {
     include!(concat!(env!("OUT_DIR"), "/site_assets.rs"));
 }
@@ -46,6 +49,8 @@ pub struct AppState {
     settings: Mutex<Settings>,
     /// File given on the command line or by a second launch, not yet opened.
     pending_open: Mutex<Option<PathBuf>>,
+    /// A `tessella://` link given on the command line, not yet handled.
+    pending_uri: Mutex<Option<String>>,
     sync: Arc<sync::Shared>,
 }
 
@@ -239,6 +244,56 @@ fn take_pending_open(state: State<AppState>) -> Res<Option<(String, Option<Strin
     }))
 }
 
+/// The desktop's accent colour, for when the user has not chosen one.
+#[tauri::command]
+async fn system_accent() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(accent::system)
+        .await
+        .ok()
+        .flatten()
+}
+
+/// The `tessella://` link this launch was started with, read against the recent vaults.
+#[tauri::command]
+fn take_pending_uri(state: State<AppState>) -> Res<Option<uri::Outcome>> {
+    let link = state.pending_uri.lock().map_err(err)?.take();
+    let recent = recent_paths(&state)?;
+    Ok(link.map(|l| uri::outcome(&l, &recent)))
+}
+
+fn recent_paths(state: &AppState) -> Res<Vec<String>> {
+    Ok(state
+        .settings
+        .lock()
+        .map_err(err)?
+        .recent_vaults
+        .iter()
+        .map(|r| r.path.clone())
+        .collect())
+}
+
+/// A second launch hands its arguments to this one: a link, a file, or nothing
+/// (then the main window comes to the front).
+fn second_launch(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
+    use tauri::{Emitter, Manager};
+    let state = app.state::<AppState>();
+    if let Some(link) = uri::find_link(&args) {
+        let recent = recent_paths(&state).unwrap_or_default();
+        let _ = app.emit_to("main", "tessella:uri", uri::outcome(link, &recent));
+    } else if let Some(p) = file_arg(&args, Path::new(&cwd)) {
+        let (root, rel) = locate_vault(&p);
+        let _ = app.emit_to(
+            "main",
+            "tessella:open-file",
+            (root.to_string_lossy().to_string(), rel),
+        );
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
 #[tauri::command]
 fn settings_get(state: State<AppState>) -> Res<Settings> {
     Ok(state.settings.lock().map_err(err)?.clone())
@@ -428,6 +483,36 @@ fn plan_rename_block(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn plan_replace(
+    state: State<AppState>,
+    find: String,
+    replacement: String,
+    regex: bool,
+    case_sensitive: bool,
+    folder: String,
+) -> Res<PlanView> {
+    let q = tessella_core::refactor::ReplaceQuery {
+        find,
+        replacement,
+        regex,
+        case_sensitive,
+        folder,
+    };
+    with_ws(&state, |w| w.plan_replace(&q))
+}
+
+#[tauri::command]
+fn undo_replace(state: State<AppState>) -> Res<service::UndoReport> {
+    with_ws(&state, |w| w.undo_replace())
+}
+
+#[tauri::command]
+fn plan_merge(state: State<AppState>, from: String, into: String) -> Res<PlanView> {
+    with_ws(&state, |w| w.plan_merge(&from, &into))
+}
+
+#[tauri::command]
 fn plan_rename_property(state: State<AppState>, old: String, new: String) -> Res<PlanView> {
     with_ws(&state, |w| w.plan_rename_property(&old, &new))
 }
@@ -613,6 +698,150 @@ fn views_of(path: String, text: String) -> Vec<tessella_core::views::View> {
         tessella_core::views::parse_views(&text, stem)
     }
 }
+
+#[derive(Serialize)]
+struct SnippetList {
+    dir: String,
+    items: Vec<snippets::SnippetInfo>,
+}
+
+fn snippets_dir() -> Res<std::path::PathBuf> {
+    snippets::default_dir().ok_or_else(|| "no configuration folder (HOME is not set)".to_string())
+}
+
+#[tauri::command(async)]
+fn snippets_list() -> Res<SnippetList> {
+    let dir = snippets_dir()?;
+    Ok(SnippetList {
+        dir: dir.to_string_lossy().into_owned(),
+        items: snippets::list(&dir),
+    })
+}
+
+#[tauri::command(async)]
+fn snippets_read(name: String) -> Res<snippets::SnippetCss> {
+    snippets::read(&snippets_dir()?, &name)
+}
+
+/// Creates the snippets folder if needed and shows it in the file manager.
+#[tauri::command]
+async fn snippets_open_folder(app: tauri::AppHandle) -> Res<()> {
+    let dir = snippets_dir()?;
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(err)
+}
+
+/// Looks at the snippets folder every second and tells the window when a
+/// snippet was added, removed or edited, so the change shows without a reload.
+fn watch_snippets(app: AppHandle) {
+    let Some(dir) = snippets::default_dir() else {
+        return;
+    };
+    std::thread::spawn(move || {
+        let mut last = snippets::fingerprint(&dir);
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let now = snippets::fingerprint(&dir);
+            if now != last {
+                last = now;
+                let _ = app.emit("snippets:changed", ());
+            }
+        }
+    });
+}
+
+/// The vault that is open, for a window that joins it.
+#[tauri::command]
+fn vault_info(state: State<AppState>) -> Res<Option<OpenInfo>> {
+    let g = state.ws.lock().map_err(err)?;
+    Ok(g.as_ref().map(|w| w.info()))
+}
+
+/// Opens another window on the open vault, showing `path` if given.
+#[tauri::command]
+async fn window_new(app: AppHandle, path: Option<String>) -> Res<String> {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let label = format!("w{n}");
+    // The new window learns it joins the open vault before its page runs.
+    let attach = serde_json::json!({ "open": path });
+    let window =
+        tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App("index.html".into()))
+            .initialization_script(format!("window.__tessellaAttach = {attach};"))
+            .title("Tessella")
+            .inner_size(1000.0, 760.0)
+            .min_inner_size(420.0, 320.0)
+            .build()
+            .map_err(err)?;
+    allow_recording(&window);
+    Ok(label)
+}
+
+/// When the microphone may next be granted (ms since the epoch), set by
+/// `audio_arm` just before the recorder asks. Zero: no request is expected.
+static RECORD_UNTIL: AtomicU64 = AtomicU64::new(0);
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Lets the next microphone request through, within 10 seconds. The webview
+/// otherwise turns every camera, microphone or screen request down.
+#[tauri::command]
+fn audio_arm(on: bool) {
+    RECORD_UNTIL.store(if on { now_ms() + 10_000 } else { 0 }, Ordering::SeqCst);
+}
+
+/// Whether a microphone request arriving now was asked for by the recorder.
+/// Used once: the flag clears either way.
+fn take_audio_grant(audio: bool, video: bool) -> bool {
+    let until = RECORD_UNTIL.swap(0, Ordering::SeqCst);
+    audio && !video && now_ms() < until
+}
+
+/// Turns on WebKit's media streams in a window and answers its permission
+/// requests: audio-only, and only right after `audio_arm`.
+#[cfg(target_os = "linux")]
+fn allow_recording<R: tauri::Runtime>(w: &tauri::WebviewWindow<R>) {
+    let _ = w.with_webview(|wv| {
+        use webkit2gtk::glib::object::Cast;
+        use webkit2gtk::{
+            PermissionRequestExt, SettingsExt, UserMediaPermissionRequest,
+            UserMediaPermissionRequestExt, WebViewExt,
+        };
+        let view = wv.inner();
+        if let Some(settings) = WebViewExt::settings(&view) {
+            settings.set_enable_media_stream(true);
+            // For the end-to-end tests, which run without a sound card: WebKit's
+            // built-in test microphone (a tone) stands in for a real one.
+            if std::env::var_os("TESSELLA_MOCK_MEDIA").is_some() {
+                settings.set_enable_mock_capture_devices(true);
+            }
+        }
+        view.connect_permission_request(|_, request| {
+            match request.downcast_ref::<UserMediaPermissionRequest>() {
+                Some(media) => {
+                    if take_audio_grant(media.is_for_audio_device(), media.is_for_video_device()) {
+                        request.allow();
+                    } else {
+                        request.deny();
+                    }
+                    true
+                }
+                None => false,
+            }
+        });
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+fn allow_recording<R: tauri::Runtime>(_: &tauri::WebviewWindow<R>) {}
 
 #[tauri::command]
 fn vault_settings_get(state: State<AppState>) -> Res<VaultSettings> {
@@ -1037,8 +1266,17 @@ fn file_arg(args: &[String], cwd: &Path) -> Option<PathBuf> {
             }
             after_dashes || !a.starts_with('-')
         })
+        .filter(|a| !a.starts_with("tessella:"))
         .map(|a| {
-            let p = PathBuf::from(a.strip_prefix("file://").unwrap_or(a));
+            // A desktop launcher passes file:// URLs, with spaces and accents percent-encoded.
+            let p = match a.strip_prefix("file://") {
+                Some(u) => PathBuf::from(
+                    percent_encoding::percent_decode_str(u)
+                        .decode_utf8_lossy()
+                        .into_owned(),
+                ),
+                None => PathBuf::from(a),
+            };
             if p.is_absolute() {
                 p
             } else {
@@ -1080,13 +1318,15 @@ fn parse_cli(args: &[String]) -> Cli {
     Cli::Gui
 }
 
-const HELP: &str = "Usage: tessella [OPTION]... [FILE|FOLDER]
+const HELP: &str = "Usage: tessella [OPTION]... [FILE|FOLDER|LINK]
        tessella publish [OPTION]... VAULT OUT
        tessella sync COMMAND VAULT [OPTION]...
 
 Open a vault of Markdown notes. With a FILE, open the vault that contains it
 (the nearest folder holding .tessella or .obsidian, otherwise the file's folder)
-and show that note. With a FOLDER, open it as a vault.
+and show that note. With a FOLDER, open it as a vault. A LINK is a
+tessella:// link (open, new or search) to a vault you have already opened.
+If Tessella is running, the file or link goes to the open window.
 
   -h, --help       show this help and exit
   -V, --version    show the version and exit
@@ -1165,17 +1405,35 @@ pub fn run() {
     let state = AppState {
         settings: Mutex::new(settings),
         pending_open: Mutex::new(file_arg(&args, &cwd)),
+        pending_uri: Mutex::new(uri::find_link(&args).map(str::to_string)),
         ..Default::default()
     };
     tauri::Builder::default()
+        // Must come first: a second launch forwards its arguments and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            second_launch(app, args, cwd)
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(state)
+        .setup(|app| {
+            use tauri::Manager;
+            if let Some(main) = app.get_webview_window("main") {
+                allow_recording(&main);
+            }
+            watch_snippets(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             vault_open,
             tql,
             toggle_task,
             vault_settings_get,
+            vault_info,
+            window_new,
+            snippets_list,
+            snippets_read,
+            snippets_open_folder,
             vault_settings_set,
             periodic_info,
             periodic_open,
@@ -1190,6 +1448,9 @@ pub fn run() {
             vault_close,
             vault_save_cache,
             take_pending_open,
+            take_pending_uri,
+            system_accent,
+            audio_arm,
             settings_get,
             settings_set,
             list,
@@ -1202,6 +1463,9 @@ pub fn run() {
             plan_rename,
             plan_rename_heading,
             plan_rename_block,
+            plan_merge,
+            plan_replace,
+            undo_replace,
             plan_rename_property,
             apply_plan,
             set_property,
@@ -1267,6 +1531,24 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn microphone_is_granted_once_and_only_when_armed() {
+        audio_arm(false);
+        assert!(!take_audio_grant(true, false));
+        audio_arm(true);
+        assert!(!take_audio_grant(true, true), "audio with video is refused");
+        assert!(
+            !take_audio_grant(true, false),
+            "the grant is used up by the refused request"
+        );
+        audio_arm(true);
+        assert!(take_audio_grant(true, false));
+        assert!(!take_audio_grant(true, false), "a grant serves one request");
+        audio_arm(true);
+        audio_arm(false);
+        assert!(!take_audio_grant(true, false));
+    }
+
     use super::*;
 
     #[test]

@@ -3,7 +3,7 @@
 tessella \- write and link Markdown notes
 .SH SYNOPSIS
 .B tessella
-[\fIOPTION\fR]... [\fIFILE\fR|\fIFOLDER\fR]
+[\fIOPTION\fR]... [\fIFILE\fR|\fIFOLDER\fR|\fILINK\fR]
 .br
 .B tessella publish
 [\fIOPTION\fR]... \fIVAULT\fR \fIOUT\fR
@@ -21,6 +21,20 @@ With a \fIFILE\fR, Tessella opens the vault that contains it (the nearest
 folder holding \fI.tessella\fR or \fI.obsidian\fR, otherwise the file's own
 folder) and shows that note. With a \fIFOLDER\fR, it opens that folder as the
 vault. With no argument, it shows the vault opened last, or a start page.
+If Tessella is already running, the file goes to the open window instead.
+.SH LINKS
+A \fILINK\fR has the form \fBtessella://\fR\fIaction\fR\fB?\fR\fIkey\fR\fB=\fR\fIvalue\fR,
+with values percent\-encoded. \fBvault=\fR names a vault already opened in
+Tessella, by folder name or full path; no other folder can be reached.
+.TP
+.B open?vault=V&file=F
+Open note \fIF\fR of vault \fIV\fR. \fBopen?path=P\fR opens a full path instead.
+.TP
+.B new?vault=V&name=N&content=T
+Offer to create note \fIN\fR with text \fIT\fR; nothing is written until you accept.
+.TP
+.B search?vault=V&query=Q
+Search vault \fIV\fR for \fIQ\fR.
 .SH OPTIONS
 .TP
 .BR \-h ", " \-\-help
@@ -144,6 +158,9 @@ Open the folder \fI~/Notes\fR as a vault.
 .TP
 .B tessella ~/Notes/Projects/plan.md
 Open the vault that contains \fIplan.md\fR and show that note.
+.TP
+.B tessella 'tessella://search?vault=Notes&query=tag:todo'
+Search the vault named \fINotes\fR for notes tagged \fItodo\fR.
 .TP
 .B tessella publish \-\-home Index ~/Notes ~/site
 Export the notes marked \fBpublish: true\fR to \fI~/site\fR.

@@ -29,6 +29,9 @@ pub struct Settings {
     /// After an automatic commit, also pull and push.
     pub git_auto_sync: bool,
     pub recent_vaults: Vec<RecentVault>,
+    /// Key bindings chosen by the user, by command id; an empty list
+    /// removes the command's default keys.
+    pub keys: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -54,6 +57,7 @@ impl Default for Settings {
             git_auto_commit_minutes: 0,
             git_auto_sync: false,
             recent_vaults: Vec::new(),
+            keys: Default::default(),
         }
     }
 }
@@ -99,6 +103,17 @@ impl Settings {
             self.git_auto_commit_minutes = self.git_auto_commit_minutes.clamp(1, 1440);
         }
         self.recent_vaults.truncate(20);
+        // Bounded, so a hand-edited file cannot slow the start down.
+        self.keys.retain(|id, _| !id.is_empty() && id.len() <= 100);
+        while self.keys.len() > 1000 {
+            let last = self.keys.keys().next_back().cloned().unwrap_or_default();
+            self.keys.remove(&last);
+        }
+        for keys in self.keys.values_mut() {
+            keys.retain(|k| !k.is_empty() && k.len() <= 40);
+            keys.truncate(4);
+            keys.dedup();
+        }
         self
     }
 
@@ -127,6 +142,23 @@ pub struct VaultSettings {
     /// Last options of the static site export, and where it went.
     pub publish: tessella_core::publish::PublishOptions,
     pub publish_dir: String,
+    /// Bookmarked notes, headings, searches and folders, in the user's order.
+    pub bookmarks: Vec<Bookmark>,
+    /// Names of the CSS snippets turned on for this vault, in the order applied.
+    pub snippets: Vec<String>,
+}
+
+/// One bookmark. `kind` is "note", "heading", "search" or "folder"; `sub` is
+/// the heading of a "heading" bookmark and `query` the text of a "search" one.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Bookmark {
+    pub kind: String,
+    pub path: String,
+    pub sub: String,
+    pub query: String,
+    /// Optional name shown instead of the path or query.
+    pub title: String,
 }
 
 /// How the graph view of a vault is set up (filters, groups, forces, display).

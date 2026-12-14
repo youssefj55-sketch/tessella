@@ -86,7 +86,7 @@ Architecture: $arch
 Maintainer: $maintainer
 Installed-Size: $installed
 Depends: $shlibs
-Recommends: gstreamer1.0-plugins-good, git
+Recommends: gstreamer1.0-plugins-good, gstreamer1.0-pipewire | gstreamer1.0-pulseaudio, git
 Section: editors
 Priority: optional
 Description: private Markdown notes with links, search and history

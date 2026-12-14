@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window may call Tessella's own commands, pick a folder, and open web links in the default browser. No shell, no direct network, no file system access outside the open vault.",
-  "windows": ["main"],
+  "description": "Tessella's windows may call Tessella's own commands, pick a folder, and open web links in the default browser. No shell, no direct network, no file system access outside the open vault.",
+  "windows": ["main", "w*"],
   "permissions": [
     "core:default",
     "core:window:allow-set-title",
+    "core:window:allow-close",
     "dialog:allow-open",
     "dialog:allow-ask",
     "dialog:allow-message",

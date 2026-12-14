@@ -139,6 +139,16 @@ pub struct PlanFile {
     pub path: String,
     pub new_path: String,
     pub changes: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<refactor::ReplaceSample>,
+}
+
+/// What undoing the last vault-wide replace did.
+#[derive(Debug, Clone, Serialize)]
+pub struct UndoReport {
+    pub restored: Vec<String>,
+    /// Notes changed again since the replace, left as they are.
+    pub kept: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -222,6 +232,8 @@ pub struct Workspace {
     asset_base: String,
     plans: HashMap<u64, Plan>,
     next_plan: u64,
+    /// Notes changed by the last vault-wide replace: (path, text before, hash after).
+    last_replace: Vec<(String, Vec<u8>, blake3::Hash)>,
     pub vault_settings: VaultSettings,
     vault_settings_file: Option<PathBuf>,
 }
@@ -342,6 +354,7 @@ impl Workspace {
                 cache_file,
                 asset_base: asset_base.to_string(),
                 plans: HashMap::new(),
+                last_replace: Vec::new(),
                 next_plan: 1,
                 vault_settings,
                 vault_settings_file,
@@ -480,6 +493,25 @@ impl Workspace {
         p
     }
 
+    /// What `open` reported, as it stands now (for a second window).
+    pub fn info(&self) -> OpenInfo {
+        let root_s = self.index.vault.root().to_string_lossy().to_string();
+        OpenInfo {
+            name: self
+                .index
+                .vault
+                .root()
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| root_s.clone()),
+            root: root_s,
+            notes: self.index.note_count(),
+            files: self.index.file_count(),
+            from_cache: true,
+            ms: 0.0,
+        }
+    }
+
     pub fn create_note(&mut self, path: &str, text: &str) -> Result<()> {
         vault::normalize_rel(path)?;
         self.own.note(path, text.as_bytes());
@@ -547,6 +579,7 @@ impl Workspace {
                     path: f.path.clone(),
                     new_path: f.new_path.clone(),
                     changes: f.edits.len(),
+                    samples: f.samples.clone(),
                 })
                 .collect(),
             links_updated: plan.links_updated,
@@ -576,6 +609,44 @@ impl Workspace {
         Ok(self.keep_plan(plan))
     }
 
+    pub fn plan_replace(&mut self, q: &refactor::ReplaceQuery) -> Result<PlanView> {
+        let plan = refactor::plan_replace(&self.index, q)?;
+        Ok(self.keep_plan(plan))
+    }
+
+    /// Puts back the notes changed by the last vault-wide replace, except
+    /// those changed again since.
+    pub fn undo_replace(&mut self) -> Result<UndoReport> {
+        let list = std::mem::take(&mut self.last_replace);
+        if list.is_empty() {
+            return Err(Error::Other("there is no replace to undo".into()));
+        }
+        let mut report = UndoReport {
+            restored: Vec::new(),
+            kept: Vec::new(),
+        };
+        for (path, before, after) in list {
+            let cur = self.index.vault.read(&path).ok();
+            if cur.as_deref().map(blake3::hash) != Some(after) {
+                report.kept.push(path);
+                continue;
+            }
+            let cur = cur.unwrap_or_default();
+            self.history.record(&path, &cur, Reason::BeforeRefactor)?;
+            self.own.note(&path, &before);
+            self.index.vault.write_atomic(&path, &before)?;
+            self.history.record(&path, &before, Reason::Edit)?;
+            self.index.upsert_file(&path)?;
+            report.restored.push(path);
+        }
+        Ok(report)
+    }
+
+    pub fn plan_merge(&mut self, from: &str, into: &str) -> Result<PlanView> {
+        let plan = refactor::plan_merge(&self.index, from, into)?;
+        Ok(self.keep_plan(plan))
+    }
+
     pub fn plan_rename_property(&mut self, old: &str, new: &str) -> Result<PlanView> {
         let plan = refactor::plan_rename_property(&self.index, old, new)?;
         Ok(self.keep_plan(plan))
@@ -587,14 +658,35 @@ impl Workspace {
             .plans
             .remove(&id)
             .ok_or_else(|| Error::Other("this preview has expired; please try again".into()))?;
+        let before: Vec<(String, Vec<u8>)> = if plan.undoable {
+            plan.files
+                .iter()
+                .map(|f| Ok((f.path.clone(), self.index.vault.read(&f.path)?)))
+                .collect::<Result<_>>()?
+        } else {
+            Vec::new()
+        };
         let report = refactor::apply(
             &mut self.index,
             &plan,
             Some(&mut self.history),
             Some(&self.own),
         )?;
+        if plan.undoable {
+            self.last_replace = before
+                .into_iter()
+                .map(|(p, b)| {
+                    let after = self.index.vault.read(&p).unwrap_or_default();
+                    (p, b, blake3::hash(&after))
+                })
+                .collect();
+        }
         let mut out = report.files_changed;
         out.extend(report.moved.into_iter().flat_map(|(a, b)| [a, b]));
+        if let Some(src) = &plan.merged_away {
+            self.delete(src)?;
+            out.push(src.clone());
+        }
         out.sort();
         out.dedup();
         Ok(out)
@@ -1597,6 +1689,52 @@ mod tests {
         assert!(
             texts.contains(&"theirs\n".to_string())
                 && texts.contains(&"A\nb\nc\nd\nE\n".to_string())
+        );
+    }
+
+    #[test]
+    fn replace_and_merge_through_the_workspace() {
+        let (d, _s, mut w) = ws(&[
+            ("a.md", "old old\n"),
+            ("b.md", "old\n"),
+            ("c.md", "[[a]]\n"),
+        ]);
+        let q = tessella_core::refactor::ReplaceQuery {
+            find: "old".into(),
+            replacement: "new".into(),
+            ..Default::default()
+        };
+        let plan = w.plan_replace(&q).unwrap();
+        assert_eq!(plan.files.len(), 2);
+        assert_eq!(plan.files[0].samples[0].after, "new new");
+        w.apply_plan(plan.id).unwrap();
+        assert_eq!(
+            fs::read_to_string(d.path().join("a.md")).unwrap(),
+            "new new\n"
+        );
+        // b.md is edited again: undo leaves it alone.
+        fs::write(d.path().join("b.md"), "mine\n").unwrap();
+        let undo = w.undo_replace().unwrap();
+        assert_eq!(undo.restored, ["a.md"]);
+        assert_eq!(undo.kept, ["b.md"]);
+        assert_eq!(
+            fs::read_to_string(d.path().join("a.md")).unwrap(),
+            "old old\n"
+        );
+        assert!(w.undo_replace().is_err());
+        assert!(w.versions("a.md").len() >= 2);
+
+        let plan = w.plan_merge("a.md", "b.md").unwrap();
+        let changed = w.apply_plan(plan.id).unwrap();
+        assert!(changed.contains(&"a.md".to_string()));
+        assert!(!d.path().join("a.md").exists());
+        assert_eq!(
+            fs::read_to_string(d.path().join("b.md")).unwrap(),
+            "mine\n\nold old\n"
+        );
+        assert_eq!(
+            fs::read_to_string(d.path().join("c.md")).unwrap(),
+            "[[b]]\n"
         );
     }
 

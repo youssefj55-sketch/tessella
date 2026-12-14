@@ -23,6 +23,7 @@ tessella --help | head -1
 man_page=$(dpkg -L tessella | grep man1/tessella.1.gz)
 [ -s "$man_page" ] || fail "manual page"
 grep -q 'text/markdown=org.tessella.Tessella.desktop' /usr/share/applications/mimeinfo.cache || fail "desktop entry not registered for text/markdown"
+grep -q 'x-scheme-handler/tessella=org.tessella.Tessella.desktop' /usr/share/applications/mimeinfo.cache || fail "desktop entry not registered for tessella:// links"
 for s in 16 32 48 128 256 512; do [ -f /usr/share/icons/hicolor/${s}x${s}/apps/org.tessella.Tessella.png ] || fail "icon $s"; done
 echo "desktop entry, MIME type, icons and manual page in place"
 
