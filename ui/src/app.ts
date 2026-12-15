@@ -13,6 +13,7 @@ import { openMenu } from "./ui/menu";
 import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
+import type { PdfHost, PdfView } from "./pdf/view";
 import { openUnusedAttachments } from "./ui/unused";
 import { statusLine, SyncPanel, syncNotice } from "./ui/sync";
 import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel, UnresolvedPanel } from "./ui/panels";
@@ -60,23 +61,29 @@ export interface Platform {
 
 class FileView {
   readonly el: HTMLElement;
-  constructor(public path: string, file: FileInfo | undefined, url: string) {
+  /** Set for a PDF, which has its own viewer with highlights (P07). */
+  readonly pdf: PdfView | null = null;
+  constructor(public path: string, file: FileInfo | undefined, url: string, pdf: PdfView | null = null) {
     const kind = file?.kind ?? "file";
     let body: HTMLElement;
     if (kind === "image") body = h("img", { src: url, alt: basename(path), class: "file-image" });
     else if (kind === "audio") body = h("audio", { src: url, controls: true });
     else if (kind === "video") body = h("video", { src: url, controls: true, class: "file-video" });
-    else if (kind === "pdf") body = h("iframe", { src: url, class: "file-pdf", title: basename(path) });
-    else body = h("p", { class: "muted" }, t("file.noPreview", { ext: extension(path) || "?" }));
-    this.el = h("div", { class: "file-view", tabindex: "0", "aria-label": basename(path) }, body);
+    else if (kind === "pdf" && pdf) {
+      this.pdf = pdf;
+      body = pdf.el;
+    } else body = h("p", { class: "muted" }, t("file.noPreview", { ext: extension(path) || "?" }));
+    this.el = h("div", { class: kind === "pdf" ? "file-view file-view-pdf" : "file-view", tabindex: "0", "aria-label": basename(path) }, body);
   }
   moved(path: string): void {
     this.path = path;
+    if (this.pdf) this.pdf.path = path;
   }
   focus(): void {
     this.el.focus();
   }
   destroy(): void {
+    this.pdf?.destroy();
     this.el.remove();
   }
 }
@@ -894,6 +901,7 @@ export class App implements NoteHost, PanelHost {
     if (sv && changed.has(sv.path) && (sv instanceof NoteView || sv instanceof CanvasView || sv instanceof ViewFile)) await sv.reload().catch(() => undefined);
     for (const tab of this.tabs) {
       if ((tab.view instanceof ViewFile || tab.view instanceof CanvasView) && changed.has(tab.view.path)) await tab.view.reload().catch(() => undefined);
+      if (tab.view instanceof FileView && tab.view.pdf) await tab.view.pdf.changed(paths);
       if (tab.view instanceof NoteView && changed.has(tab.view.path)) {
         try {
           await tab.view.reload();
@@ -1158,6 +1166,12 @@ export class App implements NoteHost, PanelHost {
     }
     if (file?.kind === "base") return new ViewFile(path, (await api.read(path)).text, this.viewFileHost());
     if (file?.kind === "canvas") return new CanvasView(path, (await api.read(path)).text, this.canvasHost());
+    if (file?.kind === "pdf") {
+      // pdf.js is loaded the first time a PDF opens, not at start-up.
+      const { PdfView } = await import("./pdf/view");
+      const url = await api.fileUrl(path);
+      return new FileView(path, file, url, new PdfView(path, url, this.pdfHost()));
+    }
     if (file && file.kind !== "note") return new FileView(path, file, await api.fileUrl(path));
     if (!file) {
       await api.createNote(path, "");
@@ -1319,6 +1333,29 @@ export class App implements NoteHost, PanelHost {
     notice(t("note.created", { name: basename(path) }));
   }
 
+  /** What the PDF viewer needs: the companion note of highlights (P07). */
+  private pdfHost(): PdfHost {
+    return {
+      readNote: async (p) => {
+        try {
+          return (await api.read(p)).text;
+        } catch {
+          return null;
+        }
+      },
+      writeNote: async (p, text, base) => {
+        if (base === null) {
+          await api.createNote(p, text);
+          await this.reloadListing();
+        } else await api.save(p, text, base);
+        await this.onExternalChange([p]);
+      },
+      open: (p) => this.open(p, { newTab: true }),
+      ask: (label) => prompt(label, "", t("pdf.highlight")),
+      notice: (text, error) => notice(text, error ? "error" : "info"),
+    };
+  }
+
   private graphHostObj: GraphHost | null = null;
 
   /** What the graph tab and the local graph need from the application. */
@@ -1369,6 +1406,8 @@ export class App implements NoteHost, PanelHost {
     this.left.show("search");
     this.search.setQuery(q);
     this.search.input.focus();
+    // Typing at once replaces the query shown; arrows keep it.
+    this.search.input.select();
   }
 
   // ---------- File operations ----------

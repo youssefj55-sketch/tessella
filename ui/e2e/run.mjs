@@ -21,6 +21,31 @@ const base = mkdtempSync(join(tmpdir(), "tessella-e2e-"));
 const vault = join(base, "vault");
 for (const d of ["vault/Remplacer", "vault/Suivi", "vault/Modèles", "vault/Projets", "vault/.obsidian", "config", "cache", "data"]) mkdirSync(join(base, d), { recursive: true });
 const write = (p, s) => writeFileSync(join(vault, p), s);
+
+/** A small PDF with one line of text on each page, written by hand. */
+function tinyPdf(lines) {
+  const objs = [];
+  const pages = lines.map((_, i) => 3 + i * 2);
+  objs.push("<< /Type /Catalog /Pages 2 0 R >>");
+  objs.push(`<< /Type /Pages /Kids [${pages.map((n) => `${n} 0 R`).join(" ")}] /Count ${lines.length} >>`);
+  const font = 3 + lines.length * 2;
+  lines.forEach((line, i) => {
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${4 + i * 2} 0 R >>`);
+    const stream = `BT /F1 18 Tf 30 100 Td (${line}) Tj ET`;
+    objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return out;
+}
 write(
   "Bienvenue.md",
   `---
@@ -582,6 +607,7 @@ try {
     await until("preview", () => exec("return /\\d{4}-\\d{2}-\\d{2}/.test(document.querySelector('.settings-vault .setting-preview')?.textContent ?? '')"));
     await sleep(300);
     await keys("\uE00C");
+    await until("settings closed", () => exec("return document.querySelector('.settings-vault') === null"));
     // Alt+D: the template asks its question, then the note opens with the cursor.
     await chord([ALT], "d");
     await until("template question", () => exec("return document.querySelector('form.template-prompts select') !== null"));
@@ -893,6 +919,33 @@ try {
     await keys(ENTER);
     await until(`open ${name}`, () => exec("return document.querySelector('.title-input')?.value === arguments[0]", name));
   };
+
+  await test("a PDF shows its text, and a highlight goes to its companion note (P07)", async () => {
+    write("Article.pdf", tinyPdf(["Premiere page du document", "Seconde page avec une idee forte"]));
+    await until("in the tree", () => exec("return !!document.querySelector(\".tree [data-path='Article.pdf']\")"));
+    await click(".tree [data-path='Article.pdf']");
+    await until("pages", () => exec("return document.querySelectorAll('.pdf-page').length === 2"));
+    await exec("document.querySelector('.pdf-page[data-page=\"2\"]').scrollIntoView(); return true;");
+    await until("text layer of page 2", () => exec("return [...document.querySelectorAll('.pdf-page[data-page=\"2\"] .pdf-text span')].some((s) => s.textContent.includes('idee forte'))"));
+    await shot("pdf");
+    // Select the words as a reader would, then highlight them.
+    await exec(`
+      const span = [...document.querySelectorAll('.pdf-page[data-page="2"] .pdf-text span')].find((s) => s.textContent.includes('idee forte'));
+      const r = document.createRange(); r.selectNodeContents(span);
+      const sel = document.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      return true;`);
+    await until("button on", () => exec("return !document.querySelector('.pdf-mark-button').disabled"));
+    await exec("document.querySelector('.pdf-mark-button').click(); return true;");
+    await until("comment asked", () => exec("return document.querySelector('.modal input') !== null"));
+    await keys("A relire", ENTER);
+    await until("companion note", () => existsSync(join(vault, "Article.annotations.md")) && read("Article.annotations.md").includes("## Page 2"));
+    const note = read("Article.annotations.md");
+    if (!note.includes("> Seconde page avec une idee forte") || !note.includes("A relire") || !note.includes('annotation-target: "[[Article.pdf]]"')) throw new Error(note);
+    await until("marked", () => exec("return document.querySelector('.pdf-page[data-page=\"2\"] .pdf-mark') !== null"));
+    // The PDF itself is untouched.
+    if (readFileSync(join(vault, "Article.pdf"), "latin1") !== tinyPdf(["Premiere page du document", "Seconde page avec une idee forte"])) throw new Error("PDF changed");
+    await click(".tree [data-path='Bienvenue.md']");
+  });
 
   await test("unused attachments go to the system trash (P29)", async () => {
     write("orpheline.png", "not really a picture");
