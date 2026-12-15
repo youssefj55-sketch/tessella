@@ -52,44 +52,87 @@ impl Request {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase", tag = "kind")]
 pub enum Outcome {
-    Ok { request: Request },
-    Error { message: String },
+    Ok {
+        request: Request,
+    },
+    Error {
+        /// Stable code the window translates (`uri.why.<code>`).
+        code: &'static str,
+        /// The path, vault or action the reason names; may be empty.
+        arg: String,
+        /// The reason in English, for logs and older windows.
+        message: String,
+    },
 }
 
-fn decode(v: &str) -> Result<String, String> {
+/// Why a link was turned down: a code the window translates, and what it names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub code: &'static str,
+    pub arg: String,
+}
+
+impl Refusal {
+    fn new(code: &'static str, arg: impl Into<String>) -> Self {
+        Refusal {
+            code,
+            arg: arg.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let a = &self.arg;
+        match self.code {
+            "utf8" => write!(f, "the link is not valid UTF-8"),
+            "badPath" => write!(f, "“{a}” is not a path inside a vault"),
+            "tooLong" => write!(f, "the link is too long"),
+            "notTessella" => write!(f, "not a tessella:// link"),
+            "noVault" => write!(f, "the link names no vault"),
+            "unknownVault" => write!(f, "“{a}” is not a vault you have opened in Tessella"),
+            "severalVaults" => write!(f, "several vaults are named “{a}”: use the full path"),
+            "missing" => write!(f, "“{a}” does not exist"),
+            "unknownAction" => write!(f, "unknown action “{a}”"),
+            other => write!(f, "{other}"),
+        }
+    }
+}
+
+fn decode(v: &str) -> Result<String, Refusal> {
     // In a query, "+" stands for a space.
     let v = v.replace('+', " ");
     percent_decode_str(&v)
         .decode_utf8()
         .map(|s| s.into_owned())
-        .map_err(|_| "the link is not valid UTF-8".to_string())
+        .map_err(|_| Refusal::new("utf8", ""))
 }
 
 /// A path inside a vault: relative, with no `..`, no empty name, no NUL.
-fn vault_path(p: &str) -> Result<String, String> {
+fn vault_path(p: &str) -> Result<String, Refusal> {
     let p = p.trim().trim_start_matches('/');
     if p.is_empty() || p.contains('\0') || p.contains('\\') {
-        return Err(format!("“{p}” is not a path inside a vault"));
+        return Err(Refusal::new("badPath", p));
     }
     if Path::new(p)
         .components()
         .any(|c| !matches!(c, Component::Normal(_)))
     {
-        return Err(format!("“{p}” is not a path inside a vault"));
+        return Err(Refusal::new("badPath", p));
     }
     Ok(p.to_string())
 }
 
 /// Reads a `tessella://` link. `recent` lists the vault folders the user has opened;
 /// `vault=` must name one of them, by full path or by folder name.
-pub fn parse(link: &str, recent: &[String]) -> Result<Request, String> {
+pub fn parse(link: &str, recent: &[String]) -> Result<Request, Refusal> {
     if link.len() > MAX_LEN {
-        return Err("the link is too long".into());
+        return Err(Refusal::new("tooLong", ""));
     }
     let rest = link
         .strip_prefix(SCHEME)
         .or_else(|| link.strip_prefix("tessella:"))
-        .ok_or_else(|| "not a tessella:// link".to_string())?;
+        .ok_or_else(|| Refusal::new("notTessella", ""))?;
     let (action, query) = rest.split_once('?').unwrap_or((rest, ""));
     let action = action.trim_end_matches('/').to_ascii_lowercase();
     let mut get = std::collections::HashMap::new();
@@ -97,12 +140,12 @@ pub fn parse(link: &str, recent: &[String]) -> Result<Request, String> {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
         get.entry(decode(k)?).or_insert(decode(v)?);
     }
-    let vault = |get: &std::collections::HashMap<String, String>| -> Result<String, String> {
+    let vault = |get: &std::collections::HashMap<String, String>| -> Result<String, Refusal> {
         let v = get
             .get("vault")
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
-            .ok_or("the link names no vault")?;
+            .ok_or_else(|| Refusal::new("noVault", ""))?;
         let by_path = recent
             .iter()
             .find(|r| Path::new(r.as_str()) == Path::new(v));
@@ -117,8 +160,8 @@ pub fn parse(link: &str, recent: &[String]) -> Result<Request, String> {
         match (by_path, by_name.as_slice()) {
             (Some(p), _) => Ok(p.clone()),
             (None, [one]) => Ok((*one).clone()),
-            (None, []) => Err(format!("“{v}” is not a vault you have opened in Tessella")),
-            (None, _) => Err(format!("several vaults are named “{v}”: use the full path")),
+            (None, []) => Err(Refusal::new("unknownVault", v)),
+            (None, _) => Err(Refusal::new("severalVaults", v)),
         }
     };
     match action.as_str() {
@@ -127,14 +170,12 @@ pub fn parse(link: &str, recent: &[String]) -> Result<Request, String> {
                 // A full path: the file must exist, and its vault must be a known one.
                 let path = Path::new(p);
                 if !path.is_absolute() || !path.exists() {
-                    return Err(format!("“{p}” does not exist"));
+                    return Err(Refusal::new("missing", p.as_str()));
                 }
                 let (root, rel) = crate::locate_vault(path, recent);
                 let root = root.to_string_lossy().to_string();
                 if !recent.iter().any(|r| Path::new(r) == Path::new(&root)) {
-                    return Err(format!(
-                        "“{root}” is not a vault you have opened in Tessella"
-                    ));
+                    return Err(Refusal::new("unknownVault", root));
                 }
                 return Ok(Request::Open {
                     vault: root,
@@ -162,7 +203,7 @@ pub fn parse(link: &str, recent: &[String]) -> Result<Request, String> {
             vault: vault(&get)?,
             query: get.get("query").cloned().unwrap_or_default(),
         }),
-        other => Err(format!("unknown action “{other}”")),
+        other => Err(Refusal::new("unknownAction", other)),
     }
 }
 
@@ -177,7 +218,11 @@ pub fn find_link(args: &[String]) -> Option<&str> {
 pub fn outcome(link: &str, recent: &[String]) -> Outcome {
     match parse(link, recent) {
         Ok(request) => Outcome::Ok { request },
-        Err(message) => Outcome::Error { message },
+        Err(r) => Outcome::Error {
+            code: r.code,
+            message: r.to_string(),
+            arg: r.arg,
+        },
     }
 }
 
@@ -237,7 +282,10 @@ mod tests {
             "tessella://open?path={}",
             other.path().join("n.md").to_string_lossy()
         );
-        assert!(parse(&link, &r).unwrap_err().contains("not a vault"));
+        assert!(parse(&link, &r)
+            .unwrap_err()
+            .to_string()
+            .contains("not a vault"));
         assert!(parse("tessella://open?path=relative.md", &r).is_err());
     }
 
@@ -272,6 +320,7 @@ mod tests {
         let r = recent(d.path());
         assert!(parse("tessella://open?vault=Nope", &r)
             .unwrap_err()
+            .to_string()
             .contains("not a vault"));
         assert!(parse("tessella://open?vault=/etc", &r).is_err());
         assert!(parse("tessella://open?vault=Work&file=../secret.md", &r).is_err());
@@ -279,6 +328,7 @@ mod tests {
         assert!(parse("tessella://new?vault=Work", &r).is_err());
         assert!(parse("tessella://delete?vault=Work", &r)
             .unwrap_err()
+            .to_string()
             .contains("unknown action"));
         assert!(parse("https://example.org", &r).is_err());
         assert!(parse("tessella://open?vault=%FF", &r).is_err());
@@ -286,7 +336,10 @@ mod tests {
             "tessella://new?vault=Work&name=a&content={}",
             "x".repeat(MAX_LEN)
         );
-        assert!(parse(&long, &r).unwrap_err().contains("too long"));
+        assert!(parse(&long, &r)
+            .unwrap_err()
+            .to_string()
+            .contains("too long"));
     }
 
     #[test]
@@ -294,6 +347,7 @@ mod tests {
         let r = vec!["/a/Notes".to_string(), "/b/Notes".to_string()];
         assert!(parse("tessella://open?vault=Notes", &r)
             .unwrap_err()
+            .to_string()
             .contains("several"));
         assert!(parse("tessella://open?vault=/b/Notes", &r).is_ok());
     }

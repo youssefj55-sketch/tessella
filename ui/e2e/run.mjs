@@ -478,6 +478,8 @@ try {
     await click(".tree [data-path='Bienvenue.md']");
     await until("Bienvenue open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Bienvenue'"));
     await clickOnce("#tab-git");
+    // Wait until the panel has seen the local change, so that it is not redrawn under the click.
+    await until("local change listed", () => exec("return [...document.querySelectorAll('.git-panel .result-line')].some((l) => l.textContent.includes('Roadmap'))"));
     await until("sync enabled", () => exec("const b = [...document.querySelectorAll('.git-actions button')][1]; return b && !b.disabled"));
     await exec("[...document.querySelectorAll('.git-actions button')][1].click(); return true;");
     await until("pulled", () => read("Bienvenue.md").includes("Ajout depuis l'autre ordinateur"), 15000);

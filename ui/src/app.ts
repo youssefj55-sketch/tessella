@@ -296,8 +296,7 @@ export class App implements NoteHost, PanelHost {
 
   setBookmarks(list: Bookmark[]): void {
     if (!this.vaultSet) return;
-    this.vaultSet = { ...this.vaultSet, bookmarks: list };
-    void api.vaultSettingsSet(this.vaultSet).catch((e: unknown) => notice(String(e), "error"));
+    void this.persistVault({ ...this.vaultSet, bookmarks: list }).catch((e: unknown) => notice(String(e), "error"));
     if (this.left?.active.id === "bookmarks") this.left.refresh();
   }
 
@@ -738,7 +737,8 @@ export class App implements NoteHost, PanelHost {
    */
   async handleUri(link: UriOutcome): Promise<boolean> {
     if (link.kind === "error") {
-      notice(t("uri.refused", { reason: link.message }), "error");
+      const why = link.code ? t(`uri.why.${link.code}`, { arg: link.arg ?? "" }) : link.message;
+      notice(t("uri.refused", { reason: why.startsWith("uri.why.") ? link.message : why }), "error");
       return false;
     }
     const r = link.request;
@@ -1382,7 +1382,7 @@ export class App implements NoteHost, PanelHost {
     if (this.graphSaveTimer) clearTimeout(this.graphSaveTimer);
     this.graphSaveTimer = setTimeout(() => {
       this.graphSaveTimer = null;
-      if (this.vaultSet) void api.vaultSettingsSet(this.vaultSet).catch((e: unknown) => notice(String(e), "error"));
+      if (this.vaultSet) void this.persistVault(this.vaultSet).catch((e: unknown) => notice(String(e), "error"));
     }, 500);
   }
 
@@ -1438,6 +1438,7 @@ export class App implements NoteHost, PanelHost {
 
   /** Opens the note of the period holding `date`, creating it from its template (asking its questions) if needed. */
   async openPeriodic(period: Period, date: string, newTab = false): Promise<void> {
+    await this.vaultSaved;
     if (!this.info || !this.vaultSet) return;
     if (!this.vaultSet.periodic[period].enabled) {
       notice(t("periodic.disabled", { period: t(`periodic.${period}`) }), "error");
@@ -1468,6 +1469,7 @@ export class App implements NoteHost, PanelHost {
   /** Opens the existing daily (or weekly…) note before or after the current one. */
   private async adjacentPeriodic(dir: number): Promise<void> {
     if (!this.info) return;
+    await this.vaultSaved;
     const path = this.activeTab?.view.path ?? "";
     const target = await api.periodicAdjacent(path, isoDate(new Date()), dir, clock());
     if (target) await this.open(target);
@@ -1476,6 +1478,7 @@ export class App implements NoteHost, PanelHost {
 
   /** Shifts the date of the current periodic note (or today) by `n` periods and opens that note. */
   private async shiftPeriodic(n: number): Promise<void> {
+    await this.vaultSaved;
     const path = this.activeTab?.view.path;
     const kind = path ? await api.periodicClassify(path, clock()) : null;
     const [period, date] = kind ?? (["day", isoDate(new Date())] as [Period, string]);
@@ -1487,6 +1490,7 @@ export class App implements NoteHost, PanelHost {
   }
 
   private async pickTemplate(): Promise<string | null> {
+    await this.vaultSaved;
     const list = await api.templatesList();
     if (list.length === 0) {
       notice(t("template.none", { folder: this.vaultSet?.templates.folder || "—" }), "error", 8000);
@@ -1559,9 +1563,28 @@ export class App implements NoteHost, PanelHost {
   }
 
   private async applyVaultSettings(v: VaultSettings): Promise<void> {
-    this.vaultSet = await api.vaultSettingsSet(v);
+    await this.persistVault(v);
     void this.calendarPanel.refresh();
   }
+
+  /**
+   * Saves the vault settings in order. The window uses `v` at once; a command that reads
+   * them on the Rust side (daily notes, templates) waits for `vaultSaved` first.
+   */
+  private persistVault(next: VaultSettings): Promise<void> {
+    // A copy: the settings dialog keeps changing the object it passes.
+    const v = structuredClone(next);
+    this.vaultSet = v;
+    const n = ++this.vaultSaves;
+    const done = this.vaultSaved.then(async () => {
+      const stored = await api.vaultSettingsSet(v);
+      if (n === this.vaultSaves) this.vaultSet = stored;
+    });
+    this.vaultSaved = done.catch(() => undefined);
+    return done;
+  }
+  private vaultSaved: Promise<void> = Promise.resolve();
+  private vaultSaves = 0;
 
   private replaceHost() {
     return {

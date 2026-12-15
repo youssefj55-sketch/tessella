@@ -67,7 +67,7 @@ export type UriRequest =
   | { action: "open"; vault: string; file: string | null }
   | { action: "new"; vault: string; name: string; content: string }
   | { action: "search"; vault: string; query: string };
-export type UriOutcome = { kind: "ok"; request: UriRequest } | { kind: "error"; message: string };
+export type UriOutcome = { kind: "ok"; request: UriRequest } | { kind: "error"; code?: string; arg?: string; message: string };
 
 export interface Settings {
   language: "auto" | "fr" | "en";

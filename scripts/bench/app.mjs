@@ -185,7 +185,7 @@ console.log(`first opening (index built): ${firstOpen.ms} ms`);
 // Proof that the whole vault was opened, not a folder of it: one vault in the
 // cache, and its index holds every note.
 {
-  const dir = join(base, "cache", "vaults");
+  const dir = join(base, "cache", "tessella", "vaults");
   const ids = existsSync(dir) ? readdirSync(dir) : [];
   const file = ids.length === 1 ? join(dir, ids[0], "index.bin") : null;
   result.indexCacheBytes = file && existsSync(file) ? statSync(file).size : null;
