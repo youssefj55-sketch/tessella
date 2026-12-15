@@ -815,7 +815,10 @@ fn plan_subpath_rename(
             if idx.resolve(&l.target, &src, l.kind).as_deref() != Some(path) {
                 continue;
             }
-            if !sub.split('#').any(matches_old) {
+            // A range of headings (`A..C`) names two headings in one component.
+            let names_old =
+                |c: &str| matches_old(c) || (c.contains("..") && c.split("..").any(matches_old));
+            if !sub.split('#').any(names_old) {
                 continue;
             }
             let link_text = &text[l.range.clone()];
@@ -872,6 +875,17 @@ fn plan_subpath_rename(
                 .map(|c| {
                     if matches_old(c) {
                         new.to_string()
+                    } else if c.contains("..") {
+                        c.split("..")
+                            .map(|p| {
+                                if matches_old(p) {
+                                    new.to_string()
+                                } else {
+                                    p.to_string()
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                            .join("..")
                     } else {
                         c.to_string()
                     }
@@ -1461,7 +1475,7 @@ mod tests {
     fn heading_and_block_renames() {
         let (d, mut idx) = setup(&[
             ("n.md", "# Intro\n\n## Old Part\ntext ^blk1\n\n- item ^li\n[[#Old Part]]\n"),
-            ("m.md", "[[n#Old Part]] [[n#Intro#Old Part|x]] ![[n#^blk1]] [a](n.md#Old%20Part) [[n#Other]]\n"),
+            ("m.md", "[[n#Old Part]] [[n#Intro#Old Part|x]] ![[n#^blk1]] [a](n.md#Old%20Part) [[n#Other]] ![[n#Intro..Old Part]]\n"),
         ]);
         let plan = plan_rename_heading(&idx, "n.md", 2, "New Part").unwrap();
         apply(&mut idx, &plan, None, None).unwrap();
@@ -1471,7 +1485,7 @@ mod tests {
         );
         assert_eq!(
             read(&d, "m.md"),
-            "[[n#New Part]] [[n#Intro#New Part|x]] ![[n#^blk1]] [a](n.md#New%20Part) [[n#Other]]\n"
+            "[[n#New Part]] [[n#Intro#New Part|x]] ![[n#^blk1]] [a](n.md#New%20Part) [[n#Other]] ![[n#Intro..New Part]]\n"
         );
         let plan = plan_rename_block(&idx, "n.md", "blk1", "para").unwrap();
         apply(&mut idx, &plan, None, None).unwrap();

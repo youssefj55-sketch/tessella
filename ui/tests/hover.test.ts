@@ -14,6 +14,7 @@ describe("link preview", () => {
     const lines = ["# Top", "text ^blk", "## Plan B ##", "x"];
     expect(findSubLine(lines, "Top#Plan B")).toBe(2);
     expect(findSubLine(lines, "^blk")).toBe(1);
+    expect(findSubLine(lines, "Top#Plan B..Nope")).toBe(2);
     expect(findSubLine(lines, "Nope")).toBe(-1);
   });
 

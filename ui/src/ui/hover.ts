@@ -22,8 +22,14 @@ export function findSubLine(lines: string[], sub: string): number {
     const id = sub.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return lines.findIndex((l) => new RegExp(`\\s\\^${id}\\s*$`).test(l));
   }
-  const want = sub.split("#").pop()!.trim().toLowerCase();
-  return lines.findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s+/, "").replace(/\s+#+\s*$/, "").trim().toLowerCase() === want);
+  const find = (s: string): number => {
+    const want = s.split("#").pop()!.trim().toLowerCase();
+    return lines.findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s+/, "").replace(/\s+#+\s*$/, "").trim().toLowerCase() === want);
+  };
+  const line = find(sub);
+  // A range of headings ("A..C") opens at its first heading.
+  const dots = sub.indexOf("..");
+  return line < 0 && dots > 0 ? find(sub.slice(0, dots)) : line;
 }
 
 /** Splits "Note#Heading" into its target and part. */

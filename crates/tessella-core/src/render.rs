@@ -818,27 +818,43 @@ pub fn select_section(text: &str, sub: Option<&str>) -> String {
         }
         return String::new();
     }
-    // `A#B`: the last heading of the path, found in order.
-    let mut from = 0;
+    if let Some(k) = heading_path(&doc, sub, 0) {
+        return text[parse::heading_section(&doc, k, text.len())].to_string();
+    }
+    // `A..C`: from heading A to the end of heading C's section, C at or after A.
+    // A heading whose own text holds ".." was tried above, as a plain heading.
+    if let Some((a, c)) = sub.split_once("..") {
+        if let Some(first) = heading_path(&doc, a, 0) {
+            let last = heading_path(&doc, c, first)
+                .or_else(|| heading_path(&doc, c, 0).filter(|&k| k >= first));
+            if let Some(last) = last {
+                let start = doc.headings[first].range.start;
+                let end = parse::heading_section(&doc, last, text.len()).end;
+                return text[start..end.max(start)].to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+/// The heading that a path `A#B` names (the last part, each found after the
+/// one before it), searching from heading `from`.
+fn heading_path(doc: &parse::Document, path: &str, from: usize) -> Option<usize> {
+    let mut from = from;
     let mut found = None;
-    for part in sub.split('#').filter(|p| !p.is_empty()) {
+    for part in path.split('#').filter(|p| !p.trim().is_empty()) {
         let want = crate::normalize::fold(part.trim());
-        found = doc
+        let k = doc
             .headings
             .iter()
             .enumerate()
             .skip(from)
             .find(|(_, h)| crate::normalize::fold(h.text.trim()) == want)
-            .map(|(k, _)| k);
-        match found {
-            Some(k) => from = k + 1,
-            None => return String::new(),
-        }
+            .map(|(k, _)| k)?;
+        from = k + 1;
+        found = Some(k);
     }
-    match found {
-        Some(k) => text[parse::heading_section(&doc, k, text.len())].to_string(),
-        None => String::new(),
-    }
+    found
 }
 
 fn sanitizer(opts: &RenderOptions) -> ammonia::Builder<'static> {
@@ -1122,5 +1138,29 @@ mod tests {
         assert_eq!(select_section(t, Some("A#B")), "## B\ny ^id\n");
         assert!(select_section(t, Some("^id")).starts_with("y ^id"));
         assert_eq!(select_section(t, Some("Nope")), "");
+    }
+
+    #[test]
+    fn heading_ranges() {
+        let t = "# Intro\ni\n## One\na\n## Two\nb\n## Three\nc\n# Next\nn\n## Odd..name\no\n";
+        assert_eq!(
+            select_section(t, Some("One..Two")),
+            "## One\na\n## Two\nb\n"
+        );
+        assert_eq!(
+            select_section(t, Some("Two..Next")),
+            "## Two\nb\n## Three\nc\n# Next\nn\n## Odd..name\no\n"
+        );
+        assert_eq!(select_section(t, Some("Two..Two")), "## Two\nb\n");
+        // The end must come after the start, and both must exist.
+        assert_eq!(select_section(t, Some("Three..One")), "");
+        assert_eq!(select_section(t, Some("One..Nope")), "");
+        // A heading whose own text holds ".." is found as itself.
+        assert_eq!(select_section(t, Some("Odd..name")), "## Odd..name\no\n");
+        // Paths work on either side.
+        assert_eq!(
+            select_section(t, Some("Intro#One..Intro#Three")),
+            "## One\na\n## Two\nb\n## Three\nc\n"
+        );
     }
 }
