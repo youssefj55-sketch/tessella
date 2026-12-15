@@ -14,7 +14,7 @@ import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
 import { statusLine, SyncPanel, syncNotice } from "./ui/sync";
-import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel } from "./ui/panels";
+import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel, UnresolvedPanel } from "./ui/panels";
 import { settingsDialog } from "./ui/settings";
 import { askPrompts, CalendarPanel, clock, isoDate } from "./ui/periodic";
 import { localDate, wantsDoneDate } from "./ui/tql";
@@ -964,7 +964,7 @@ export class App implements NoteHost, PanelHost {
     const tagsPanel = new TagsPanel((q) => this.searchFor(q));
     this.git = new GitPanel(this, () => this.saveAll());
     this.syncPanel = new SyncPanel(this, () => this.saveAll());
-    this.left = new Sidebar("left", [filesPanel, this.search, this.bookmarksPanel(), tagsPanel, this.git, this.syncPanel], {
+    this.left = new Sidebar("left", [filesPanel, this.search, this.bookmarksPanel(), tagsPanel, new UnresolvedPanel(this), this.git, this.syncPanel], {
       files: h("div", { class: "panel-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse),
     });
     this.calendarPanel = new CalendarPanel({

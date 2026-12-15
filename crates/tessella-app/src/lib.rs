@@ -1015,6 +1015,11 @@ fn outgoing(state: State<AppState>, path: String) -> Res<Vec<OutLink>> {
 }
 
 #[tauri::command]
+fn unresolved_links(state: State<AppState>) -> Res<Vec<service::UnresolvedLink>> {
+    with_ws(&state, |w| Ok(w.unresolved_links()))
+}
+
+#[tauri::command]
 fn unlinked(state: State<AppState>, path: String) -> Res<Vec<MentionHit>> {
     with_ws(&state, |w| Ok(w.unlinked(&path)))
 }
@@ -1527,6 +1532,7 @@ pub fn run() {
             backlinks,
             outgoing,
             unlinked,
+            unresolved_links,
             tags,
             properties,
             meta,

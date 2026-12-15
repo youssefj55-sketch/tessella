@@ -46,6 +46,7 @@ export type ViewKind = "table" | "cards" | "list" | "kanban" | "calendar";
 export interface ViewSpec { name: string; kind: ViewKind | null; query: string; columns: string[]; date: string | null; cover: string | null; warnings: string[]; error: string | null }
 export type Sort = "name-asc" | "name-desc" | "modified-desc" | "modified-asc";
 export interface BacklinkHit { source: string; line: number; context: string; subpath: string | null; embed: boolean }
+export interface UnresolvedLink { target: string; sources: string[] }
 export interface MentionHit { source: string; line: number; context: string; start: number; end: number }
 export interface TagCount { tag: string; count: number }
 export type Reason = "edit" | "external" | "before-delete" | "rename" | "before-restore" | "restore" | "merge" | "before-refactor" | "sync" | "before-sync";
@@ -418,6 +419,7 @@ export const api = {
   backlinks: (path: string) => c<BacklinkHit[]>("backlinks", { path }),
   outgoing: (path: string) => c<OutLink[]>("outgoing", { path }),
   unlinked: (path: string) => c<MentionHit[]>("unlinked", { path }),
+  unresolvedLinks: () => c<UnresolvedLink[]>("unresolved_links"),
   tags: () => c<TagCount[]>("tags"),
   properties: () => c<PropertyInfo[]>("properties"),
   meta: (text: string) => c<NoteMeta>("meta", { text }),

@@ -292,6 +292,20 @@ try {
     await clickOnce("#tab-files");
   });
 
+  await test("a broken link is listed and its note created in one click (P30)", async () => {
+    write("Brouillon.md", "Voir [[Piste neuve]] demain.\n");
+    await clickOnce("#tab-unresolved");
+    await until("listed", () => exec("return [...document.querySelectorAll('.unresolved-target')].some((s) => s.textContent === 'Piste neuve')"));
+    await exec("const i = [...document.querySelectorAll('.unresolved-item')].find((li) => li.querySelector('.unresolved-target').textContent === 'Piste neuve'); i.querySelector('.unresolved-create').click(); return true;");
+    await until("note created", () => existsSync(join(vault, "Piste neuve.md")));
+    await until("no longer listed", () => exec("return ![...document.querySelectorAll('.unresolved-target')].some((s) => s.textContent === 'Piste neuve')"));
+    await clickOnce("#tab-files");
+    await click(".tree [data-path='Bienvenue.md']");
+    rmSync(join(vault, "Brouillon.md"));
+    rmSync(join(vault, "Piste neuve.md"));
+    await until("removed from the tree", () => exec("return !document.querySelector(\".tree [data-path='Piste neuve.md']\")"));
+  });
+
   await test("search finds text and shows the time", async () => {
     await chord([CTRL, SHIFT], "f");
     await until("search panel", () => exec("return document.activeElement?.type === 'search'"));

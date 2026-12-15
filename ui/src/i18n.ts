@@ -113,6 +113,11 @@ const en = {
   "sort.modified-asc": "Modified (oldest)",
 
   "tags.title": "Tags",
+  "unresolved.title": "Broken links",
+  "unresolved.none": "Every link leads to a note or a file.",
+  "unresolved.count": "{n} link target(s) with no note or file",
+  "unresolved.create": "Create",
+  "unresolved.createTitle": "Create the note {name}",
   "tags.none": "No tags yet. Write #tag in a note or add tags: to its properties.",
   "panel.noNote": "Open a note to see this.",
   "links.title": "Links",
@@ -897,6 +902,11 @@ const fr: Record<Key, Text> = {
   "sort.modified-asc": "Modifiée (anciennes d’abord)",
 
   "tags.title": "Étiquettes",
+  "unresolved.title": "Liens cassés",
+  "unresolved.none": "Chaque lien mène à une note ou à un fichier.",
+  "unresolved.count": "{n} cible(s) de lien sans note ni fichier",
+  "unresolved.create": "Créer",
+  "unresolved.createTitle": "Créer la note {name}",
   "tags.none": "Aucune étiquette. Écrivez #étiquette dans une note ou ajoutez tags: dans ses propriétés.",
   "panel.noNote": "Ouvrez une note pour voir ceci.",
   "links.title": "Liens",

@@ -22,6 +22,8 @@ export interface PanelHost {
   searchFor?(query: string): void;
   /** Renames a property in every note that has it. */
   renamePropertyEverywhere?(name: string): Promise<void>;
+  /** Follows a link as a click would: opens its note or creates it. */
+  followLink?(target: string, sub: string | null, newTab: boolean): Promise<void>;
 }
 
 export interface Panel {
@@ -207,6 +209,46 @@ export class TagsPanel implements Panel {
       const b = h("button", { type: "button", class: "tag-item", style: `--level:${depth}` }, h("span", {}, `#${tag.tag}`), h("span", { class: "count" }, String(tag.count)));
       b.addEventListener("click", () => this.search(`tag:#${tag.tag}`));
       list.append(h("li", {}, b));
+    }
+    this.el.append(list);
+  }
+}
+
+/**
+ * Links that lead nowhere, across the vault (P30): each target with the
+ * notes that use it, and a button that creates the note.
+ */
+export class UnresolvedPanel implements Panel {
+  readonly id = "unresolved";
+  readonly el = h("div", { class: "panel unresolved-panel" });
+  private seq = 0;
+  constructor(private host: PanelHost) {}
+  title(): string {
+    return t("unresolved.title");
+  }
+  async refresh(): Promise<void> {
+    const mine = ++this.seq;
+    const all = await api.unresolvedLinks();
+    if (mine !== this.seq) return;
+    clear(this.el);
+    if (all.length === 0) {
+      this.el.append(h("p", { class: "muted" }, t("unresolved.none")));
+      return;
+    }
+    this.el.append(h("p", { class: "muted small" }, t("unresolved.count", { n: all.length })));
+    const list = h("ul", { class: "unresolved-list" });
+    for (const u of all) {
+      const isNote = !/\.[a-z0-9]{1,5}$/i.test(u.target) || u.target.toLowerCase().endsWith(".md");
+      const create = h("button", { type: "button", class: "unresolved-create", title: t("unresolved.createTitle", { name: u.target }) }, t("unresolved.create"));
+      create.disabled = !isNote || !this.host.followLink;
+      create.addEventListener("click", async () => {
+        await this.host.followLink?.(u.target, null, false);
+        await this.refresh();
+      });
+      const sources = h("ul", { class: "unresolved-sources" });
+      for (const src of u.sources) sources.append(h("li", {}, lineButton(src.replace(/\.md$/, ""), () => void this.host.open(src))));
+      const details = h("details", {}, h("summary", {}, h("span", { class: "unresolved-target" }, u.target), h("span", { class: "count" }, ` ${u.sources.length}`)), sources);
+      list.append(h("li", { class: "unresolved-item" }, details, create));
     }
     this.el.append(list);
   }

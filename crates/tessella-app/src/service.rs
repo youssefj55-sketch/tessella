@@ -24,6 +24,13 @@ use crate::settings::VaultSettings;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// A link target that no file answers, with the notes that link to it (P30).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct UnresolvedLink {
+    pub target: String,
+    pub sources: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct OpenInfo {
     pub root: String,
@@ -1154,6 +1161,23 @@ impl Workspace {
             .collect()
     }
 
+    /// Every unresolved link target of the vault, the most linked first.
+    pub fn unresolved_links(&self) -> Vec<UnresolvedLink> {
+        let mut out: Vec<UnresolvedLink> = self
+            .index
+            .unresolved()
+            .into_iter()
+            .map(|(target, sources)| UnresolvedLink { target, sources })
+            .collect();
+        out.sort_by(|a, b| {
+            b.sources
+                .len()
+                .cmp(&a.sources.len())
+                .then_with(|| a.target.to_lowercase().cmp(&b.target.to_lowercase()))
+        });
+        out
+    }
+
     pub fn unlinked(&self, path: &str) -> Vec<MentionHit> {
         self.index.unlinked_mentions(path)
     }
@@ -1751,6 +1775,25 @@ mod tests {
     }
 
     #[test]
+    fn unresolved_links_most_linked_first() {
+        let (_d, _s, w) = ws(&[
+            ("a.md", "[[Missing]] [[Later]] [[b]]"),
+            ("b.md", "[[missing]] ![[gone.png]]"),
+            ("c.md", "[[Later]]"),
+        ]);
+        let all = w.unresolved_links();
+        let targets: Vec<&str> = all.iter().map(|u| u.target.as_str()).collect();
+        assert_eq!(targets.len(), 3);
+        assert_eq!(all[0].sources.len(), 2);
+        assert!(targets.contains(&"gone.png"));
+        let missing = all
+            .iter()
+            .find(|u| u.target.eq_ignore_ascii_case("missing"))
+            .unwrap();
+        assert_eq!(missing.sources, vec!["a.md", "b.md"]);
+    }
+
+    #[test]
     fn rename_flow_and_switcher() {
         let (d, _s, mut w) = ws(&[
             ("Meeting Notes.md", "---\naliases: [MN, Réunion]\n---\nhi"),
@@ -1763,6 +1806,7 @@ mod tests {
         assert_eq!(w.switcher("mtng", 10, false)[0].path, "Meeting Notes.md");
         assert_eq!(w.switcher("", 10, false).len(), 3);
         assert!(w.switcher("mtng", 10, true).is_empty());
+        assert!(w.unresolved_links().is_empty());
         assert_eq!(w.switcher("notes", 10, true)[0].path, "Meeting Notes.md");
         let plan = w
             .plan_rename("Meeting Notes.md", "Archive/Meetings.md")

@@ -2442,6 +2442,13 @@ a.remote-image::before {
 .replace-sample ins::before { content: "+ "; }
 .replace-line { color: var(--text-muted); grid-row: span 2; text-align: right; }
 
+/* Broken links (P30) */
+.unresolved-list { list-style: none; margin: 0; padding: 0; }
+.unresolved-item { display: flex; align-items: flex-start; gap: 6px; padding: 2px 0; }
+.unresolved-item details { flex: 1; min-width: 0; }
+.unresolved-item summary { cursor: pointer; overflow-wrap: anywhere; }
+.unresolved-sources { list-style: none; margin: 2px 0 4px 12px; padding: 0; }
+
 /* CSS snippets */
 .snippet-list .snippet { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 .snippet-list .snippet label { flex: 1; display: flex; align-items: center; gap: 4px; }
