@@ -38,6 +38,9 @@ tauri-plugin-single-instance = "2"
 # Same version Tauri's webview uses: lets the recorder turn on the microphone
 # for one request at a time (see `allow_recording`).
 webkit2gtk = { version = "3.1", features = ["v2_40"] }
+# Desktop notifications over the session bus (already used by Tauri's
+# opener and single-instance plugins, so no new code is pulled in).
+zbus = "5.9"
 
 [dev-dependencies]
 tempfile = "3"

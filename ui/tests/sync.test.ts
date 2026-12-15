@@ -3,7 +3,7 @@ import { setInvoker, type SyncLastRun, type SyncStatus } from "../src/api";
 import { setLanguage } from "../src/i18n";
 import { closeModal } from "../src/ui/modal";
 import type { NoteView } from "../src/ui/note";
-import { statusLine, syncError, SyncPanel } from "../src/ui/sync";
+import { statusLine, syncError, syncNotice, SyncPanel } from "../src/ui/sync";
 
 const off: SyncStatus = { configured: false, running: false, vaultId: "", joinCode: "", deviceName: "", config: null, peers: 0, entries: 0, last: null };
 
@@ -169,5 +169,21 @@ describe("sync panel", () => {
     expect(statusLine(off)).toBe("");
     expect(statusLine(on(null))).toBe("Not synced yet");
     expect(statusLine({ ...on(run({ ok: false })), running: false })).toContain("Last sync failed");
+  });
+});
+
+describe("desktop notice after a sync (F113)", () => {
+  const since = Date.UTC(2026, 11, 14, 18, 0);
+  it("tells of a failure or conflicts once, and never of an older run", () => {
+    setLanguage("en");
+    const failed = on(run({ ok: false, errorCode: "network", error: "unreachable" }));
+    const notice = syncNotice(on(null), failed, since);
+    expect(notice?.summary).toBe("Tessella could not sync this vault");
+    expect(notice?.body).toBeTruthy();
+    expect(syncNotice(failed, failed, since)).toBeNull();
+    expect(syncNotice(null, failed, Date.UTC(2026, 11, 15))).toBeNull();
+    const conflicts = on(run({ conflicts: [["a/One.md", "a/One (laptop).md"], ["Two.md", "Two (laptop).md"]] }));
+    expect(syncNotice(null, conflicts, since)).toEqual({ summary: "2 note(s) were edited on two devices", body: "One, Two" });
+    expect(syncNotice(null, on(run()), since)).toBeNull();
   });
 });

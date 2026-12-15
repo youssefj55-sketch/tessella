@@ -26,6 +26,24 @@ function lastRunError(r: SyncLastRun): string | null {
   return null;
 }
 
+/**
+ * What to tell the desktop when a sync has just ended badly (F113): a
+ * failure or notes edited on two devices. `since` (ms) skips a run that
+ * ended before the window opened.
+ */
+export function syncNotice(before: SyncStatus | null, after: SyncStatus, since: number): { summary: string; body: string } | null {
+  const run = after.last;
+  if (!run || run.time < since || run.time === before?.last?.time) return null;
+  const error = lastRunError(run);
+  if (!run.ok || error) return { summary: t("notify.syncFailed"), body: error ?? "" };
+  if (run.conflicts.length) {
+    const names = run.conflicts.slice(0, 3).map(([note]) => basename(note));
+    if (run.conflicts.length > 3) names.push("…");
+    return { summary: t("notify.syncConflicts", { n: run.conflicts.length }), body: names.join(", ") };
+  }
+  return null;
+}
+
 /** The short line of the status bar. */
 export function statusLine(s: SyncStatus): string {
   if (!s.configured) return "";

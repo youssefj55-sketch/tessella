@@ -83,7 +83,7 @@ jobs:
         working-directory: ui
       - run: cargo install tauri-cli --version '^2' --locked && cargo install tauri-driver --locked
       - run: cargo clippy -p tessella-app --all-targets -- -D warnings
-      - run: cargo test -p tessella-app
+      - run: dbus-run-session -- cargo test -p tessella-app
       - run: cd crates/tessella-app && cargo tauri build --no-bundle
       - name: Sync server for the end-to-end sync test
         run: cargo build --release --locked -p tessella-sync --bin tessella-sync-server

@@ -384,6 +384,7 @@ export const api = {
   setProperty: (path: string, key: string, value: PropValue | null) => c<null>("set_property", { path, key, value }),
   renamePropertyKey: (path: string, old: string, newName: string) => c<null>("rename_property_key", { path, old, new: newName }),
   search: (query: string, sort: Sort = "name-asc", limit = 200) => c<SearchResult>("search", { query, sort, limit }),
+  notify: (summary: string, body: string) => c<null>("notify", { summary, body }),
   explainQuery: (query: string, fr: boolean) => c<string>("explain_query", { query, fr }),
   tql: (query: string, origin: string) => c<TqlResult>("tql", { query, origin, utcOffsetMin: -new Date().getTimezoneOffset() }),
   viewsOf: (path: string, text: string) => c<ViewSpec[]>("views_of", { path, text }),

@@ -4408,6 +4408,7 @@ dependencies = [
  "trash",
  "ureq",
  "webkit2gtk",
+ "zbus",
 ]
 
 [[package]]

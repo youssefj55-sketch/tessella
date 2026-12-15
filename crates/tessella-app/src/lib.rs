@@ -2,6 +2,7 @@
 //! wrappers over [`service::Workspace`]; the web interface lives in `ui/`.
 
 pub mod accent;
+pub mod notify;
 pub mod plugins;
 pub mod publish_cli;
 pub mod service;
@@ -571,6 +572,17 @@ fn explain_query(query: String, fr: bool) -> Res<String> {
     tessella_core::query::parse(&query)
         .map(|q| tessella_core::query::explain(&q, fr))
         .map_err(err)
+}
+
+/// Shows a desktop notification (F113). Sent from a worker thread so a
+/// slow or missing notification service never holds up the window.
+#[tauri::command]
+fn notify(summary: String, body: String) {
+    std::thread::spawn(move || {
+        if let Err(e) = notify::send(&summary, &body) {
+            eprintln!("tessella: notification not shown: {e}");
+        }
+    });
 }
 
 #[tauri::command]
@@ -1510,6 +1522,7 @@ pub fn run() {
             rename_property_key,
             search,
             explain_query,
+            notify,
             switcher,
             backlinks,
             outgoing,

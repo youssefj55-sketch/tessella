@@ -13,7 +13,7 @@ import { openMenu } from "./ui/menu";
 import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
-import { statusLine, SyncPanel } from "./ui/sync";
+import { statusLine, SyncPanel, syncNotice } from "./ui/sync";
 import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel } from "./ui/panels";
 import { settingsDialog } from "./ui/settings";
 import { askPrompts, CalendarPanel, clock, isoDate } from "./ui/periodic";
@@ -269,7 +269,10 @@ export class App implements NoteHost, PanelHost {
     platform.onSnippetsChanged?.(() => {
       if (this.info) void this.applySnippets();
     });
+    const since = Date.now();
     platform.onSyncStatus?.((st) => {
+      const notice = syncNotice(this.syncState, st, since);
+      if (notice && this.settings.systemNotifications !== false && !document.hasFocus()) void api.notify(notice.summary, notice.body);
       this.syncState = st;
       this.syncPanel?.update(st);
       this.updateStatus(this.lastSaveState);
