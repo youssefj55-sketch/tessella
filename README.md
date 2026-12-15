@@ -106,7 +106,7 @@ tessella sync now ~/Notes
 Documentation : [modèles et notes périodiques](docs/TEMPLATES.md),
 [requêtes TQL](docs/TQL.md), [vues](docs/VIEWS.md), [graphe](docs/GRAPH.md),
 [pièces jointes](docs/ATTACHMENTS.md), [synchro](docs/SYNC.md),
-[publication](docs/PUBLISH.md), [extensions](docs/PLUGINS.md), [liens tessella://](docs/URI.md).
+[publication](docs/PUBLISH.md), [extensions](docs/PLUGINS.md), [thèmes](docs/THEMES.md), [liens tessella://](docs/URI.md).
 
 ## Coffres Obsidian
 
