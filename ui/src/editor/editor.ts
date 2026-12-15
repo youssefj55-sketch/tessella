@@ -20,6 +20,7 @@ import { queryPreview } from "./querypreview";
 import { hashtag, tessellaMarkdown } from "./syntax";
 import { vimMode } from "./vim";
 import { slashCompletion } from "./slash";
+import { outsideMath, plainBracketsInMath } from "./math";
 import { hiddenComments } from "./comments";
 
 export type Mode = "live" | "source";
@@ -191,6 +192,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
       EditorState.allowMultipleSelections.of(true),
       indentOnInput(),
       bracketMatching(),
+      plainBracketsInMath,
       closeBrackets(),
       rectangularSelection(),
       crosshairCursor(),
@@ -200,7 +202,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
       EditorView.lineWrapping,
       markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [tessellaMarkdown], addKeymap: true }),
       syntaxHighlighting(highlight),
-      autocompletion({ override: [linkCompletion(src), tagCompletion(src), slashCompletion], icons: false }),
+      autocompletion({ override: [linkCompletion(src), tagCompletion(src), slashCompletion].map(outsideMath), icons: false }),
       linkClicks,
       keymap.of([
         { key: "Mod-b", run: toggleWrap("**") },
