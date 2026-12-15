@@ -681,7 +681,7 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
   complète, puis est passé seul deux fois et dans la suite complète suivante ; cause pas
   encore trouvée.
 
-## M11 — Rapport final : en cours, EN PAUSE (14 déc. 2026, 22 h 35, à la demande de l'utilisateur ; première pause à 21 h 45, reprise à 22 h 05)
+## M11 — Rapport final : en cours (pauses à la demande de l'utilisateur les 14 déc. à 21 h 45 et 22 h 35 ; reprise le 15 déc. à 7 h 20)
 
 ### Fait
 
@@ -720,13 +720,37 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
   (1 sauté : l'enregistreur audio, faute d'encodeur dans le conteneur), THIRD_PARTY à jour
   (751 dépendances compatibles). Rust inchangé depuis la pause précédente.
 
+### Audit de FEATURES.md et PAIN_POINTS.md (15 déc. 2026, 8 h)
+
+En relisant chaque ligne contre le code, plusieurs fonctions marquées « parité »,
+« meilleur » ou « natif » ne sont pas faites. Elles passent avant les mesures finales,
+qui doivent porter sur le code final :
+
+| Ligne | Manque |
+|---|---|
+| F15, P13 | Intégration d'une plage de titres `![[Note#A..C]]` |
+| F17 | « Lier » toutes les mentions non liées d'un coup |
+| F33 | Vue des propriétés de tout le coffre (avec compteurs) |
+| F54, P19 | Pas de fermeture automatique ni de suggestion de liens dans `$…$` |
+| F80 | « Expliquer la requête » dans le panneau de recherche (le cœur sait déjà le faire) |
+| F96 | Variables CSS des thèmes documentées |
+| F113 | Notifications du système |
+| P07 | Annotation de PDF (surlignages et notes dans une note compagnon) |
+| P17 | Comparer deux versions quelconques de l'historique (aujourd'hui : seulement avec le texte actuel) |
+| P18 | Réglage « correspondance exacte » pour les recherches floues |
+| P29 | Commande « pièces jointes non utilisées » (vers la corbeille) |
+| P30 | Panneau des liens non résolus avec création en un clic |
+| F63 | Temps du sélecteur rapide sur 100 000 notes jamais mesuré (objectif < 5 ms) |
+
 ### Point de reprise (dans l'ordre)
 
 1. Mesures complètes sur 1 000, 10 000 et 100 000 notes (10 essais, 60 s au repos) :
    `xvfb-run -a node scripts/bench/app.mjs --vault /tmp/vault-10000` (vaults à recréer
    avec `tessella-bench` s'ils n'existent plus) ; donner les deux mesures de frappe.
-2. Mesurer Obsidian en boîte noire (demander d'abord l'accord de l'utilisateur, car il
-   faut le télécharger et accepter ses conditions).
+2. ~~Mesurer Obsidian en boîte noire.~~ Abandonné le 15 déc. : les conditions d'utilisation
+   d'Obsidian (obsidian.md/terms) interdisent d'y accéder pour développer un produit
+   concurrent. Choix de l'utilisateur : comparer à des chiffres publiés par des tiers,
+   sources citées et marqués « non mesuré par nous ».
 3. BENCHMARK_REPORT.md, README complet, audit de FEATURES.md et PAIN_POINTS.md.
 4. Proposer le correctif de @lezer/markdown en amont seulement avec l'accord de
    l'utilisateur (publication).

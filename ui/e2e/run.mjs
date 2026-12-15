@@ -281,6 +281,17 @@ try {
     await until("panel emptied", () => exec("return document.querySelector('.links-panel')?.textContent.includes('Une idée liée') && !document.querySelector('.links-panel')?.textContent.includes('Mentionne Bienvenue')"));
   });
 
+  await test("the properties of the whole vault are listed and searchable (F33)", async () => {
+    await click(".tree [data-path='Bienvenue.md']");
+    await clickOnce("#tab-properties");
+    await until("vault properties", () => exec("return [...document.querySelectorAll('.vault-prop .prop-find')].some((b) => b.textContent.startsWith('tags'))"));
+    await exec("[...document.querySelectorAll('.vault-prop .prop-find')].find((b) => b.textContent.startsWith('tags')).click(); return true;");
+    await until("search for the property", () => exec("return document.querySelector('.search-panel input, .sidebar input[type=search]')?.value === '[tags]'"));
+    await until("results", () => exec("return document.querySelector('.search-panel')?.textContent.includes('Bienvenue')"));
+    await clickOnce("#tab-links");
+    await clickOnce("#tab-files");
+  });
+
   await test("search finds text and shows the time", async () => {
     await chord([CTRL, SHIFT], "f");
     await until("search panel", () => exec("return document.activeElement?.type === 'search'"));

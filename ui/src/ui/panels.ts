@@ -1,7 +1,7 @@
 // Side panels: search, tags, links (backlinks, outgoing, unlinked mentions),
 // outline, properties and version history.
 
-import { api, propText, type Commit, type DiffHunk, type MentionHit, type PropKind, type PropValue, type Sort, type Version } from "../api";
+import { api, propText, type Commit, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort, type Version } from "../api";
 import { t, formatTime } from "../i18n";
 import { basename, clear, h, highlightedBytes } from "./dom";
 import { confirm, notice, prompt } from "./modal";
@@ -18,6 +18,10 @@ export interface PanelHost {
   /** Bookmarks the search (or removes its bookmark). */
   bookmarkSearch?(query: string): void;
   replaceInVault?(query: string): void;
+  /** Shows a search in the search panel. */
+  searchFor?(query: string): void;
+  /** Renames a property in every note that has it. */
+  renamePropertyEverywhere?(name: string): Promise<void>;
 }
 
 export interface Panel {
@@ -46,7 +50,7 @@ export function linkMentions(text: string, hits: { start: number; end: number }[
   const spans = hits
     .map((m) => ({ from: byteToIndex(text, m.start), to: byteToIndex(text, m.end) }))
     .sort((a, b) => a.from - b.from)
-    .filter((m, i, all) => i === 0 || m.from >= all[i - 1].to);
+    .filter((m, i, all) => i === 0 || m.from >= all[i - 1]!.to);
   let out = text;
   for (const { from, to } of spans.reverse()) {
     const shown = text.slice(from, to);
@@ -389,9 +393,12 @@ export class PropertiesPanel implements Panel {
   async refresh(): Promise<void> {
     const mine = ++this.seq;
     const note = this.host.current();
+    const all = await api.properties();
+    if (mine !== this.seq) return;
     clear(this.el);
     if (!note) {
       this.el.append(h("p", { class: "muted" }, t("panel.noNote")));
+      this.el.append(this.vaultProperties(all));
       return;
     }
     const meta = await api.meta(note.text());
@@ -425,6 +432,21 @@ export class PropertiesPanel implements Panel {
     this.el.append(table);
     if (note.utf8) this.el.append(add);
     this.el.append(h("p", { class: "muted small" }, t("props.words", { n: meta.words })));
+    this.el.append(this.vaultProperties(all));
+  }
+
+  /** Every property of the vault with the number of notes using it (F33). */
+  private vaultProperties(all: PropertyInfo[]): HTMLElement {
+    const list = h("ul", { class: "plain-list vault-props", "aria-label": t("props.vault") });
+    for (const p of [...all].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))) {
+      const find = h("button", { type: "button", class: "prop-find", title: t("props.find", { name: p.name }) }, h("span", {}, p.name), h("span", { class: "muted small" }, ` ${t(`props.kind.${p.kind}`)}`), h("span", { class: "count" }, String(p.count)));
+      find.addEventListener("click", () => this.host.searchFor?.(`[${p.name}]`));
+      const ren = h("button", { type: "button", class: "icon", "aria-label": t("props.renameAll", { name: p.name }), title: t("props.renameAll", { name: p.name }) }, "✎");
+      ren.addEventListener("click", () => void this.host.renamePropertyEverywhere?.(p.name).then(() => this.refresh()));
+      list.append(h("li", { class: "vault-prop" }, find, ren));
+    }
+    if (all.length === 0) list.append(h("li", { class: "muted" }, t("props.vaultNone")));
+    return section(t("props.vault"), all.length, list);
   }
 
   private async set(note: NoteView, key: string, value: PropValue | null): Promise<void> {

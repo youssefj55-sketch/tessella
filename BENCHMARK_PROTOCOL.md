@@ -1,5 +1,12 @@
 # BENCHMARK_PROTOCOL.md — protocole de mesure reproductible
 
+> **Décision du 15 déc. 2026.** La colonne « Obsidian (boîte noire) » ci-dessous n'a pas
+> été appliquée. Les conditions d'utilisation d'Obsidian (obsidian.md/terms) interdisent
+> d'accéder au logiciel pour développer un produit concurrent, ce qu'est Tessella ; la
+> consigne du projet demande de les respecter. BENCHMARK_REPORT.md compare donc Tessella
+> à ses propres objectifs chiffrés, et cite à part des mesures d'Obsidian publiées par
+> des tiers, marquées « non mesuré par nous ».
+
 But : comparer Tessella et Obsidian **sur la même machine**, avec les mêmes vaults,
 Obsidian étant mesuré uniquement en **boîte noire** (utilisation normale, aucune
 inspection de son code, de sa console ou de son trafic).

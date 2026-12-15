@@ -2583,3 +2583,31 @@ a.remote-image::before {
 .panel-actions {
   margin: 2px 0 8px;
 }
+
+.vault-prop {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vault-prop .prop-find {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  text-align: start;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: inherit;
+}
+
+.vault-prop .prop-find:hover,
+.vault-prop .prop-find:focus-visible {
+  background: var(--bg-hover);
+}
+
+.vault-prop .prop-find .count {
+  margin-inline-start: auto;
+}

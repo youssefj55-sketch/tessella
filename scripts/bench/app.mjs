@@ -246,7 +246,7 @@ try {
   await actions(ctrl("\uE011"));
   for (let i = 0; i < 2500; i += 100) await actions(Array.from({ length: 100 }, () => [{ type: "keyDown", value: "" }, { type: "keyUp", value: "" }]).flat());
   await actions([{ type: "keyDown", value: "" }, { type: "keyUp", value: "" }]);
-  // Key event to the second frame after it: the frame that shows the character.
+  // Key event to the second frame after it: an upper bound for when the character shows.
   await exec(`
     window.__lat = [];
     window.__parts = [];
@@ -319,6 +319,11 @@ try {
   result.typingMs = { ...stats(lat), keystrokes: lat.length, method: "keydown event timeStamp to the second requestAnimationFrame, in the page; keys sent by WebDriver at 10 per second into a 5 000-line note" };
   result.typingRaw = lat.map((x) => Math.round(x * 100) / 100);
   console.log("typing:", result.typingMs);
+  // The frame that runs right after the key: the browser draws the character
+  // in it unless the work overruns. The second frame above is an upper bound.
+  const firstFrame = (await exec("return window.__parts")).map((p) => p[1]);
+  result.typingFirstFrameMs = { ...stats(firstFrame), keystrokes: firstFrame.length, method: "keydown event timeStamp to the first requestAnimationFrame after it, same keys" };
+  console.log("typing, first frame:", result.typingFirstFrameMs);
   if (process.env.BENCH_DIAG) {
     const parts = await exec("return window.__parts");
     const probe = await exec("return window.__probe");
