@@ -42,8 +42,9 @@ xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
     sleep 0.5
   done
   xwininfo -root -tree | grep "\"Tessella" || { cat /tmp/app.log; exit 1; }
-  # Give the page time to load the vault, then check the process is still alive.
-  for i in $(seq 1 40); do ls /tmp/home/.cache/tessella/vaults/*/ >/dev/null 2>&1 && break; sleep 0.5; done
+  # Give the page time to load the vault (up to 2 minutes: an emulated arm64
+  # run is slow; a native one is done in a second), then check it is alive.
+  for i in $(seq 1 240); do ls /tmp/home/.cache/tessella/vaults/*/ >/dev/null 2>&1 && break; sleep 0.5; done
   sleep 2
   kill -0 $pid || { cat /tmp/app.log; exit 1; }
   kill $pid; wait $pid 2>/dev/null || true
