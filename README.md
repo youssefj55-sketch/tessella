@@ -20,17 +20,23 @@ The interface is available in English and French. See [Install](#installer) and
 
 - **Écrire** : éditeur CodeMirror 6 en mode source, aperçu en direct ou lecture ; encadrés
   (callouts), maths KaTeX, diagrammes Mermaid avec zoom, tableaux, tâches, notes de bas de
-  page, surlignage, commentaires `%%`, mode Vim, commandes `/`.
+  page, surlignage, commentaires `%%`, mode Vim, commandes `/`. Pas de fermeture
+  automatique ni de suggestions dans les maths `$…$`.
 - **Relier** : wikilinks et liens Markdown, liens vers un titre ou un bloc, intégrations
-  (y compris de plages de titres), alias, rétroliens, mentions non liées. Renommer une
-  note, un titre ou un bloc met à jour tous les liens qui le visent.
+  (y compris de plages de titres), alias, rétroliens, mentions non liées (à lier une par
+  une ou toutes à la fois), panneau des liens non résolus avec création de la note en un
+  clic. Renommer une note, un titre ou un bloc met à jour tous les liens qui le visent.
 - **Retrouver** : recherche plein texte avec opérateurs (`tag:`, `path:`, `line:`,
   `[prop:valeur]`, regex…), insensible aux accents, rechercher-remplacer dans tout le
-  coffre avec aperçu, sélecteur rapide, palette de commandes.
+  coffre avec aperçu, requête expliquée en mots, sélecteur rapide, palette de commandes,
+  réglage « correspondance exacte » pour qui préfère éviter le flou.
 - **Organiser** : propriétés typées (le frontmatter n'est réécrit que pour la clé modifiée),
   langage de requête TQL (`TABLE`, `LIST`, `TASK`) dans des blocs de requête, vues tableau,
   cartes, liste, kanban et calendrier, lecture des fichiers `.base`, notes du jour à
-  l'année, modèles sans code exécuté, Canvas (JSON Canvas 1.0).
+  l'année, modèles sans code exécuté, Canvas (JSON Canvas 1.0), liste de toutes les
+  propriétés du coffre, pièces jointes non utilisées à envoyer à la corbeille.
+- **Lire et annoter des PDF** : surlignages et commentaires enregistrés dans une note
+  Markdown compagnon (`X.annotations.md`) ; le PDF n'est jamais modifié.
 - **Voir** : graphe global en WebGL2 et graphe local, filtrés avec la même syntaxe que la
   recherche, navigables au clavier.
 - **Garder** : écritures atomiques, historique des versions hors du coffre avec
@@ -44,7 +50,8 @@ The interface is available in English and French. See [Install](#installer) and
 - **Étendre sans risque** : extensions isolées dans des Web Workers, sans accès au disque
   ni au réseau sauf permissions accordées coffre par coffre ; API TypeScript typée.
 - **Ubuntu** : suit le thème clair/sombre et la couleur d'accent du système, ouvre les
-  `.md` depuis Fichiers, notifications natives, liens `tessella://`.
+  `.md` depuis Fichiers, notification du bureau quand une synchro en arrière-plan échoue
+  ou laisse un conflit, liens `tessella://`.
 - **Accessibilité** : tout au clavier, rôles ARIA, testée avec axe-core (WCAG 2.1 A et AA)
   dans le vrai WebKit ; interface en français et en anglais.
 
@@ -64,6 +71,15 @@ du coffre (`~/.config/tessella`, `~/.local/share/tessella`).
 Les mesures, la machine, la méthode et leurs limites sont dans
 [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md), avec les résultats bruts dans
 [`bench-results/`](bench-results/). Aucun chiffre n'y est estimé.
+
+En bref, sur une machine virtuelle sans GPU (4 cœurs, 16 Gio) :
+
+| | 1 000 notes | 10 000 notes | 100 000 notes |
+|---|---|---|---|
+| Démarrage à froid (note éditable) | 1,4 s | 1,9 s | 4,5 s |
+| RAM au repos, tous processus | 414 Mio | 483 Mio | 1 019 Mio |
+| Recherche, pire médiane | 2,0 ms | 2,7 ms | 15,1 ms |
+| Frappe, touche → image du caractère (médiane) | 11 ms | 11 ms | 10 ms |
 
 ## Installer
 

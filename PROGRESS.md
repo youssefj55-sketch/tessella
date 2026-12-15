@@ -742,15 +742,60 @@ finales, qui portent sur le code final. Toutes sont faites :
 | P30 | Panneau des liens non résolus avec création en un clic | fait (5e42fd6), cœur + vitest + e2e |
 | F63 | Sélecteur rapide < 5 ms sur 100 000 notes | fait (cbe96ac, 25b3afa) : médiane 0,9 à 3,9 ms ; un maximum isolé à 19,7 ms |
 
+### Mesures finales (15 déc. 2026, 8 h 30 à 11 h)
+
+- Cœur : `bench-results/core-{1000,10000,100000}.json` refaits sur le code final, avec le
+  sélecteur rapide ; `scripts/bench_check.py` passe.
+- Sélecteur rapide (F63) : 45 à 75 ms sur 100 000 notes à la première mesure, au-dessus
+  de l'objectif de 5 ms. Chaque fichier garde maintenant son libellé replié, une recherche
+  d'octets écarte la plupart des fichiers avant le calcul du score, et le score se calcule
+  en parallèle : 0,9 à 3,6 ms en médiane.
+- **Erreur trouvée dans le banc de l'application.** `scripts/bench/app.mjs` lançait
+  l'application sur une note d'un sous-dossier ; sans dossier `.tessella` ni `.obsidian`,
+  l'application ouvrait ce sous-dossier (50 notes) comme coffre. Démarrage et RAM au repos
+  mesuraient donc 50 notes à toutes les tailles (1,2 s et 394 Mio partout). La frappe et
+  la RAM en charge, lancées sur une note à la racine, n'étaient pas touchées. Ces premiers
+  chiffres sont écartés et n'apparaissent pas dans le rapport.
+- Deux défauts de l'application corrigés au passage :
+  - une note ouverte depuis Fichiers dans un coffre sans dossier repère ouvrait son
+    dossier seul ; un coffre déjà ouvert compte maintenant comme repère ;
+  - l'index n'était écrit sur le disque qu'à la fermeture de la fenêtre ; une session
+    tuée ou fermée par la déconnexion le reconstruisait au lancement suivant (13 s à
+    100 000 notes). Il est maintenant écrit 3 s après l'ouverture quand la copie sur le
+    disque manque ou est en retard.
+- Le banc déclare le coffre comme déjà ouvert, laisse le premier lancement écrire l'index
+  et vérifie qu'un seul index, celui du coffre entier, a été écrit.
+- Recherche : Ctrl+Maj+F sélectionne la requête précédente, pour que la frappe la
+  remplace (trouvé par un test e2e).
+- Captures demandées par l'utilisateur : deux messages restaient en anglais dans
+  l'interface française. Le refus d'un lien `tessella://` donne maintenant un code que
+  la fenêtre traduit (`uri.why.*`) ; l'autre message était un avis affiché avant le
+  passage au français dans le test.
+- Réglages du coffre : la fenêtre gardait parfois l'ancienne version après plusieurs
+  changements rapides, et Alt+D juste après la fermeture des réglages pouvait ignorer le
+  modèle. Les enregistrements passent maintenant dans l'ordre, sur une copie, et les
+  commandes des notes périodiques et des modèles attendent le dernier.
+- Test e2e Git : attend que le panneau liste la modification locale avant de cliquer sur
+  Synchroniser (le panneau se redessinait sous le clic).
+- e2e complet deux fois de suite : 42 sur 43, l'enregistreur audio ignoré (pas de
+  greffons GStreamer Opus dans la machine de test).
+- Mesures de l'application refaites sur le commit `9a0e00f`, sans autre programme en
+  cours.
+
 ### Point de reprise (dans l'ordre)
 
-1. Mesures complètes sur 1 000, 10 000 et 100 000 notes (10 essais, 60 s au repos) :
-   `xvfb-run -a node scripts/bench/app.mjs --vault /tmp/vault-10000` (vaults à recréer
-   avec `tessella-bench` s'ils n'existent plus) ; donner les deux mesures de frappe.
+1. ~~Mesures complètes sur 1 000, 10 000 et 100 000 notes.~~ Faites le 15 déc. sur
+   `9a0e00f` ; voir BENCHMARK_REPORT.md.
 2. ~~Mesurer Obsidian en boîte noire.~~ Abandonné le 15 déc. : les conditions d'utilisation
    d'Obsidian (obsidian.md/terms) interdisent d'y accéder pour développer un produit
    concurrent. Choix de l'utilisateur : comparer à des chiffres publiés par des tiers,
    sources citées et marqués « non mesuré par nous ».
-3. BENCHMARK_REPORT.md, README complet, audit de FEATURES.md et PAIN_POINTS.md.
+3. ~~BENCHMARK_REPORT.md, README complet, audit de FEATURES.md et PAIN_POINTS.md.~~
+   Faits le 15 déc.
+5. Reste ouvert : RAM de la page à 100 000 notes (ne charger que les dossiers visibles) ;
+   graphe à 60 i/s à vérifier sur une machine avec GPU ; enregistreur audio à essayer sur
+   un vrai bureau ; un échec isolé du test réseau local de `tessella-sync`
+   (`devices_sync_directly_over_the_local_network`), non reproduit en une vingtaine
+   d'essais.
 4. Proposer le correctif de @lezer/markdown en amont seulement avec l'accord de
    l'utilisateur (publication).
