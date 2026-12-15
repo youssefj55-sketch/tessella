@@ -293,7 +293,7 @@ try {
   });
 
   await test("a broken link is listed and its note created in one click (P30)", async () => {
-    write("Brouillon.md", "Voir [[Piste neuve]] demain.\n");
+    write("Esquisse.md", "Voir [[Piste neuve]] demain.\n");
     await clickOnce("#tab-unresolved");
     await until("listed", () => exec("return [...document.querySelectorAll('.unresolved-target')].some((s) => s.textContent === 'Piste neuve')"));
     await exec("const i = [...document.querySelectorAll('.unresolved-item')].find((li) => li.querySelector('.unresolved-target').textContent === 'Piste neuve'); i.querySelector('.unresolved-create').click(); return true;");
@@ -301,7 +301,7 @@ try {
     await until("no longer listed", () => exec("return ![...document.querySelectorAll('.unresolved-target')].some((s) => s.textContent === 'Piste neuve')"));
     await clickOnce("#tab-files");
     await click(".tree [data-path='Bienvenue.md']");
-    rmSync(join(vault, "Brouillon.md"));
+    rmSync(join(vault, "Esquisse.md"));
     rmSync(join(vault, "Piste neuve.md"));
     await until("removed from the tree", () => exec("return !document.querySelector(\".tree [data-path='Piste neuve.md']\")"));
   });
@@ -393,6 +393,9 @@ try {
     await keys("^p", "history");
     await keys(ENTER);
     await until("versions", () => exec("return document.querySelectorAll('.history-panel .plain-list li').length >= 1"));
+    // Any two texts can be compared (P17).
+    await exec("document.querySelector('.history-panel .plain-list .result-line').click(); return true;");
+    await until("compare", () => exec("const s = document.querySelector('.history-compare select'); return !!s && s.options.length >= 1 && document.querySelector('.history-detail pre') !== null"));
     if (existsSync(join(vault, ".tessella"))) throw new Error("wrote into the vault");
     const inVault = readdirSync(vault);
     if (inVault.some((f) => /tessella|\.tmp/i.test(f))) throw new Error(`stray files: ${inVault}`);

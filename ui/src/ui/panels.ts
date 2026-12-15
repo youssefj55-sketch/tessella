@@ -1,7 +1,7 @@
 // Side panels: search, tags, links (backlinks, outgoing, unlinked mentions),
 // outline, properties and version history.
 
-import { api, propText, type Commit, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort, type Version } from "../api";
+import { api, propText, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort } from "../api";
 import { t, formatTime, currentLanguage } from "../i18n";
 import { basename, clear, h, highlightedBytes } from "./dom";
 import { confirm, notice, prompt } from "./modal";
@@ -565,58 +565,88 @@ export class HistoryPanel implements Panel {
     ]);
     if (mine !== this.seq) return;
     const detail = h("div", { class: "history-detail" });
+    // Every earlier text of the note, local versions and Git commits alike,
+    // so that any two can be compared (P17).
+    const points: HistoryPoint[] = [
+      ...versions.map((v): HistoryPoint => ({
+        key: `v:${v.hash}`,
+        label: `${formatTime(v.time)} · ${t(`reason.${v.reason}`)}`,
+        when: formatTime(v.time),
+        text: () => api.versionText(note.path, v.hash),
+        restoreBody: t("history.restoreBody", { time: formatTime(v.time) }),
+        restore: async () => {
+          await api.restore(note.path, v.hash);
+        },
+      })),
+      ...(commits ?? []).map((c): HistoryPoint => ({
+        key: `g:${c.hash}`,
+        label: `${formatTime(c.time * 1000)} · ${c.subject}`,
+        when: formatTime(c.time * 1000),
+        text: () => api.gitShow(c.hash, note.path),
+        restoreBody: t("git.restoreBody", { subject: c.subject }),
+        // The current text is the base, so the save writes the old text and
+        // records the replaced one in the history.
+        restore: async () => {
+          await api.save(note.path, await api.gitShow(c.hash, note.path), note.text());
+        },
+      })),
+    ];
+    const button = (p: HistoryPoint): HTMLElement => lineButton(p.label, () => void this.show(note, p, points, detail));
     if (versions.length === 0) this.el.append(h("p", { class: "muted" }, t("history.none")));
     else {
       const list = h("ul", { class: "plain-list" });
-      for (const v of versions) {
-        const b = lineButton(`${formatTime(v.time)} · ${t(`reason.${v.reason}`)}`, () => void this.showVersion(note, v, detail));
-        list.append(h("li", {}, b));
-      }
+      for (const p of points.slice(0, versions.length)) list.append(h("li", {}, button(p)));
       this.el.append(h("p", { class: "muted small" }, t("history.where")), list);
     }
     if (commits) {
       const list = h("ul", { class: "plain-list" });
-      for (const c of commits) {
-        const b = lineButton(`${formatTime(c.time * 1000)} · ${c.subject}`, () => void this.showCommit(note, c, detail));
+      commits.forEach((c, i) => {
+        const b = button(points[versions.length + i]!);
         b.title = `${c.hash.slice(0, 10)} · ${c.author}`;
         list.append(h("li", {}, b));
-      }
+      });
       this.el.append(section(t("git.history"), commits.length, commits.length ? list : h("p", { class: "muted small" }, t("git.historyNone"))));
     }
     this.el.append(detail);
   }
 
-  private async showCommit(note: NoteView, c: Commit, detail: HTMLElement): Promise<void> {
-    const old = await api.gitShow(c.hash, note.path);
-    const hunks = await api.diff(old, note.text());
-    clear(detail);
+  /** Shows what changed from `from` to the current text or to another earlier text. */
+  private async show(note: NoteView, from: HistoryPoint, points: HistoryPoint[], detail: HTMLElement): Promise<void> {
+    const old = await from.text();
+    const against = h("select", { "aria-label": t("history.compareWith") }) as HTMLSelectElement;
+    against.append(h("option", { value: "" }, t("history.current")));
+    for (const p of points) if (p.key !== from.key) against.append(h("option", { value: p.key }, p.label));
+    const title = h("h3", {});
+    const body = h("div", {});
+    const draw = async (): Promise<void> => {
+      const other = points.find((p) => p.key === against.value);
+      const hunks = await api.diff(old, other ? await other.text() : note.text());
+      title.textContent = other ? t("history.diffBetween", { from: from.when, to: other.when }) : t("history.diffTitle", { time: from.when });
+      clear(body);
+      body.append(renderDiff(hunks));
+    };
+    against.addEventListener("change", () => void draw());
     const restore = h("button", { type: "button", class: "primary" }, t("history.restore"));
     restore.addEventListener("click", async () => {
-      if (!(await confirm(t("history.restore"), t("git.restoreBody", { subject: c.subject }), t("history.restore")))) return;
+      if (!(await confirm(t("history.restore"), from.restoreBody, t("history.restore")))) return;
       await note.save();
-      // The current text is the base, so the save writes the old text and
-      // records the replaced one in the history.
-      await api.save(note.path, old, note.text());
+      await from.restore();
       await note.reload();
       notice(t("history.restored"));
       await this.refresh();
     });
-    detail.append(h("h3", {}, t("history.diffTitle", { time: formatTime(c.time * 1000) })), renderDiff(hunks), restore);
+    clear(detail);
+    detail.append(title, h("label", { class: "history-compare" }, t("history.compareWith"), " ", against), body, restore);
+    await draw();
   }
+}
 
-  private async showVersion(note: NoteView, v: Version, detail: HTMLElement): Promise<void> {
-    const old = await api.versionText(note.path, v.hash);
-    const hunks = await api.diff(old, note.text());
-    clear(detail);
-    const restore = h("button", { type: "button", class: "primary" }, t("history.restore"));
-    restore.addEventListener("click", async () => {
-      if (!(await confirm(t("history.restore"), t("history.restoreBody", { time: formatTime(v.time) }), t("history.restore")))) return;
-      await note.save();
-      await api.restore(note.path, v.hash);
-      await note.reload();
-      notice(t("history.restored"));
-      await this.refresh();
-    });
-    detail.append(h("h3", {}, t("history.diffTitle", { time: formatTime(v.time) })), renderDiff(hunks), restore);
-  }
+/** One earlier text of a note: a local version or a Git commit. */
+interface HistoryPoint {
+  key: string;
+  label: string;
+  when: string;
+  text(): Promise<string>;
+  restoreBody: string;
+  restore(): Promise<void>;
 }
