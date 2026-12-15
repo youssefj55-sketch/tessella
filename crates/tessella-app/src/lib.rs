@@ -981,8 +981,15 @@ fn toggle_task(
 }
 
 #[tauri::command]
-fn switcher(state: State<AppState>, query: String, limit: Option<usize>) -> Res<Vec<SwitchItem>> {
-    with_ws(&state, |w| Ok(w.switcher(&query, limit.unwrap_or(50))))
+fn switcher(
+    state: State<AppState>,
+    query: String,
+    limit: Option<usize>,
+    exact: Option<bool>,
+) -> Res<Vec<SwitchItem>> {
+    with_ws(&state, |w| {
+        Ok(w.switcher(&query, limit.unwrap_or(50), exact.unwrap_or(false)))
+    })
 }
 
 #[tauri::command]

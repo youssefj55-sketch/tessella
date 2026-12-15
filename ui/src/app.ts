@@ -4,7 +4,7 @@
 import { countText } from "./ui/count";
 import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Bookmark, type Settings, type SwitchItem, type SyncStatus, type UriOutcome, type VaultSettings } from "./api";
 import * as commands from "./commands";
-import { rank } from "./fuzzy";
+import { rank, setExactMatch } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
 import * as theme from "./theme";
 import { basename, clear, dirname, extension, h, highlighted } from "./ui/dom";
@@ -194,6 +194,7 @@ export class App implements NoteHost, PanelHost {
     this.root = root;
     this.settings = settings;
     commands.setOverrides(settings.keys);
+    setExactMatch(settings.exactMatch === true);
     setLanguage(settings.language);
     theme.apply(settings);
     theme.watchSystem(() => theme.apply(this.settings));
@@ -587,6 +588,7 @@ export class App implements NoteHost, PanelHost {
     this.info = info;
     this.settings = await api.settingsGet();
     commands.setOverrides(this.settings.keys);
+    setExactMatch(this.settings.exactMatch === true);
     this.vaultSet = await api.vaultSettingsGet();
     void this.applySnippets();
     this.buildLayout();
@@ -652,6 +654,7 @@ export class App implements NoteHost, PanelHost {
     this.info = info;
     this.settings = await api.settingsGet();
     commands.setOverrides(this.settings.keys);
+    setExactMatch(this.settings.exactMatch === true);
     this.vaultSet = await api.vaultSettingsGet();
     void this.applySnippets();
     this.buildLayout();
@@ -1885,6 +1888,7 @@ export class App implements NoteHost, PanelHost {
     const before = this.settings;
     this.settings = await api.settingsSet(s);
     commands.setOverrides(this.settings.keys);
+    setExactMatch(this.settings.exactMatch === true);
     theme.apply(this.settings);
     for (const tab of this.tabs) if (tab.view instanceof GraphView) tab.view.restyle();
     this.localGraph.graph?.restyle();

@@ -148,6 +148,53 @@ pub fn score(query: &str, candidate: &str, name_start: usize) -> Option<FuzzyMat
     Some(FuzzyMatch { score, positions })
 }
 
+/// Exact matching, for people who find fuzzy results noisy: every word of
+/// the query must appear whole in the candidate, in order, ignoring case
+/// and accents. Matches in the file name, at word starts and in shorter
+/// candidates come first.
+pub fn exact(query: &str, candidate: &str, name_start: usize) -> Option<FuzzyMatch> {
+    let words: Vec<Vec<char>> = query
+        .split_whitespace()
+        .map(|w| w.chars().map(fold_char).collect())
+        .collect();
+    if words.is_empty() {
+        return Some(FuzzyMatch {
+            score: 0,
+            positions: Vec::new(),
+        });
+    }
+    let chars: Vec<char> = candidate.chars().collect();
+    let folded: Vec<char> = chars.iter().map(|&c| fold_char(c)).collect();
+    let starts_word =
+        |i: usize| is_boundary(if i == 0 { None } else { Some(chars[i - 1]) }, chars[i]);
+    let mut at = 0;
+    let mut score = 0i64;
+    let mut positions = Vec::new();
+    for w in &words {
+        if at + w.len() > folded.len() {
+            return None;
+        }
+        // Prefer a start of word, then the file name, then the first one.
+        let start = (at..=folded.len() - w.len())
+            .filter(|&i| folded[i..i + w.len()] == w[..])
+            .max_by_key(|&i| (starts_word(i), i >= name_start, std::cmp::Reverse(i)))?;
+        score += 100 * w.len() as i64;
+        if starts_word(start) {
+            score += 30;
+        }
+        if start >= name_start {
+            score += 10;
+            if start == name_start {
+                score += 20;
+            }
+        }
+        positions.extend(start..start + w.len());
+        at = start + w.len();
+    }
+    score -= (folded.len() / 2) as i64;
+    Some(FuzzyMatch { score, positions })
+}
+
 /// Character index where the file name starts in a vault path.
 pub fn name_start(path: &str) -> usize {
     match path.rfind('/') {
@@ -188,5 +235,22 @@ mod tests {
         assert!(s("idea", "x/ideas.md") > s("idea", "ideas/x.md"));
         // Shorter wins on equal matches.
         assert!(s("todo", "todo.md") > s("todo", "todo list for later.md"));
+    }
+
+    #[test]
+    fn exact_words() {
+        let e = |q: &str, c: &str| exact(q, c, name_start(c));
+        assert!(e("mtng", "Meeting Notes").is_none());
+        let m = e("note", "Projets/Meeting Notes").unwrap();
+        assert_eq!(m.positions, vec![16, 17, 18, 19]);
+        // Accents and case are ignored; words must come in order.
+        assert!(e("ete reunion", "Été/Réunion du lundi").is_some());
+        assert!(e("reunion ete", "Été/Réunion du lundi").is_none());
+        // A word start in the file name beats a match inside a folder word.
+        let a = e("plan", "Explanations/Plan").unwrap();
+        assert_eq!(a.positions[0], 13);
+        assert!(e("plan", "Plan").unwrap().score > a.score);
+        assert_eq!(e("  ", "x").unwrap().score, 0);
+        assert!(e("abc", "ab").is_none());
     }
 }

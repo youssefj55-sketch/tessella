@@ -29,6 +29,12 @@ pub struct Settings {
     /// After an automatic commit, also pull and push.
     pub git_auto_sync: bool,
     pub recent_vaults: Vec<RecentVault>,
+    /// Match whole words in the quick switcher, the palette and link
+    /// suggestions instead of fuzzy matching.
+    pub exact_match: bool,
+    /// Show a desktop notification when background sync fails or leaves
+    /// conflicts while the window is not in front.
+    pub system_notifications: bool,
     /// Key bindings chosen by the user, by command id; an empty list
     /// removes the command's default keys.
     pub keys: std::collections::BTreeMap<String, Vec<String>>,
@@ -57,6 +63,8 @@ impl Default for Settings {
             git_auto_commit_minutes: 0,
             git_auto_sync: false,
             recent_vaults: Vec::new(),
+            exact_match: false,
+            system_notifications: true,
             keys: Default::default(),
         }
     }

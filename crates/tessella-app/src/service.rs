@@ -1076,7 +1076,10 @@ impl Workspace {
         Ok(new_status)
     }
 
-    pub fn switcher(&self, q: &str, limit: usize) -> Vec<SwitchItem> {
+    /// Notes and aliases for the quick switcher. `exact` asks for whole
+    /// words instead of fuzzy matching (a setting).
+    pub fn switcher(&self, q: &str, limit: usize, exact: bool) -> Vec<SwitchItem> {
+        let matcher = if exact { fuzzy::exact } else { fuzzy::score };
         let mut out: Vec<SwitchItem> = Vec::new();
         if q.trim().is_empty() {
             // Most recently modified first.
@@ -1100,7 +1103,7 @@ impl Workspace {
         }
         for f in self.index.files() {
             let shown = f.path.strip_suffix(".md").unwrap_or(&f.path);
-            if let Some(m) = fuzzy::score(q, shown, fuzzy::name_start(shown)) {
+            if let Some(m) = matcher(q, shown, fuzzy::name_start(shown)) {
                 out.push(SwitchItem {
                     path: f.path.clone(),
                     label: shown.to_string(),
@@ -1112,7 +1115,7 @@ impl Workspace {
         }
         for (_, path, note) in self.index.notes() {
             for a in note.aliases.iter() {
-                if let Some(m) = fuzzy::score(q, a, 0) {
+                if let Some(m) = matcher(q, a, 0) {
                     out.push(SwitchItem {
                         path: path.to_string(),
                         label: a.to_string(),
@@ -1754,11 +1757,13 @@ mod tests {
             ("b.md", "[[Meeting Notes]]"),
             ("img.png", "x"),
         ]);
-        let items = w.switcher("reun", 10);
+        let items = w.switcher("reun", 10, false);
         assert_eq!(items[0].label, "Réunion");
         assert!(items[0].is_alias);
-        assert_eq!(w.switcher("mtng", 10)[0].path, "Meeting Notes.md");
-        assert_eq!(w.switcher("", 10).len(), 3);
+        assert_eq!(w.switcher("mtng", 10, false)[0].path, "Meeting Notes.md");
+        assert_eq!(w.switcher("", 10, false).len(), 3);
+        assert!(w.switcher("mtng", 10, true).is_empty());
+        assert_eq!(w.switcher("notes", 10, true)[0].path, "Meeting Notes.md");
         let plan = w
             .plan_rename("Meeting Notes.md", "Archive/Meetings.md")
             .unwrap();

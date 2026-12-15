@@ -499,6 +499,10 @@ const en = {
   "settings.autosaveHelp": "Notes are always saved; this is how long Tessella waits after you stop typing.",
   "settings.privacy": "Privacy",
   "settings.remoteMedia": "Load images from the internet",
+  "settings.exactMatch": "Exact matching",
+  "settings.exactMatchHelp": "In the quick switcher, the palette and suggestions, every word you type must appear whole (case and accents still ignored).",
+  "settings.systemNotifications": "Desktop notifications",
+  "settings.systemNotificationsHelp": "When the window is in the background, tell you if a sync fails or leaves conflicts.",
   "settings.remoteMediaHelp": "When off, notes never contact a web server by themselves.",
   "settings.noTelemetry": "Tessella collects nothing and has no account. Settings are stored in ~/.config/tessella.",
 
@@ -1277,6 +1281,10 @@ const fr: Record<Key, Text> = {
   "settings.autosaveHelp": "Les notes sont toujours enregistrées ; c’est le délai après la dernière frappe.",
   "settings.privacy": "Confidentialité",
   "settings.remoteMedia": "Charger les images depuis Internet",
+  "settings.exactMatch": "Correspondance exacte",
+  "settings.exactMatchHelp": "Dans le sélecteur rapide, la palette et les suggestions, chaque mot tapé doit apparaître en entier (casse et accents toujours ignorés).",
+  "settings.systemNotifications": "Notifications du bureau",
+  "settings.systemNotificationsHelp": "Quand la fenêtre est en arrière-plan, vous prévient si une synchronisation échoue ou laisse des conflits.",
   "settings.remoteMediaHelp": "Désactivé, les notes ne contactent jamais un serveur web d’elles-mêmes.",
   "settings.noTelemetry": "Tessella ne collecte rien et n’a pas de compte. Les réglages sont dans ~/.config/tessella.",
 

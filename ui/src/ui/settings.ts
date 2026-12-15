@@ -65,6 +65,7 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     row(t("settings.spellcheck"), toggle(s.spellcheck, (v) => void update({ spellcheck: v }))),
     row(t("settings.vim"), toggle(s.vim, (v) => void update({ vim: v })), t("settings.vimHelp")),
     row(t("settings.autosave"), autosave, t("settings.autosaveHelp")),
+    row(t("settings.exactMatch"), toggle(s.exactMatch === true, (v) => void update({ exactMatch: v })), t("settings.exactMatchHelp")),
     ...(editKeys ? [row(t("keys.title"), h("button", { type: "button", onclick: () => editKeys() }, t("keys.customize")))] : []),
     h("h3", {}, t("settings.git")),
     row(
@@ -77,6 +78,7 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
       t("settings.gitAutoHelp"),
     ),
     row(t("settings.gitAutoSync"), toggle(s.gitAutoSync, (v) => void update({ gitAutoSync: v }))),
+    row(t("settings.systemNotifications"), toggle(s.systemNotifications !== false, (v) => void update({ systemNotifications: v })), t("settings.systemNotificationsHelp")),
     h("h3", {}, t("settings.privacy")),
     row(t("settings.remoteMedia"), toggle(s.remoteMedia, (v) => void update({ remoteMedia: v })), t("settings.remoteMediaHelp")),
     h("p", { class: "muted small" }, t("settings.noTelemetry")),

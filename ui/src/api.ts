@@ -1,6 +1,8 @@
 // Typed access to the Rust side. Every call goes through `call`, which tests
 // replace with an in-memory fake (see tests/fake.ts).
 
+import { exactMatch } from "./fuzzy";
+
 export interface OpenInfo { root: string; name: string; notes: number; files: number; from_cache: boolean; ms: number }
 export type FileKind = "note" | "canvas" | "base" | "image" | "audio" | "video" | "pdf" | "file";
 export interface FileInfo { path: string; kind: FileKind; size: number; mtime: number }
@@ -80,6 +82,10 @@ export interface Settings {
   gitAutoCommitMinutes: number;
   gitAutoSync: boolean;
   recentVaults: RecentVault[];
+  /** Whole-word matching instead of fuzzy matching in pickers. */
+  exactMatch: boolean;
+  /** Desktop notification when background sync fails or conflicts. */
+  systemNotifications: boolean;
   /** Key bindings chosen by the user, by command id. */
   keys?: Record<string, string[]>;
 }
@@ -407,7 +413,7 @@ export const api = {
     c<[string, number]>("template_insert", { template, path, text, at, answers, clock }),
   createFromTemplate: (template: string | null, path: string, answers: Record<string, string>, clock: Clock) => c<Created>("create_from_template", { template, path, answers, clock }),
   toggleTask: (path: string, line: number, text: string, doneDate: string | null) => c<string>("toggle_task", { path, line, text, doneDate }),
-  switcher: (query: string, limit = 50) => c<SwitchItem[]>("switcher", { query, limit }),
+  switcher: (query: string, limit = 50) => c<SwitchItem[]>("switcher", { query, limit, exact: exactMatch() }),
   backlinks: (path: string) => c<BacklinkHit[]>("backlinks", { path }),
   outgoing: (path: string) => c<OutLink[]>("outgoing", { path }),
   unlinked: (path: string) => c<MentionHit[]>("unlinked", { path }),

@@ -64,11 +64,53 @@ export function fuzzy(query: string, candidate: string): Match | null {
   return { score: score - Math.floor(n / 2), positions };
 }
 
+/**
+ * Exact matching (a setting): every word of the query appears whole, in
+ * order, ignoring case and accents. Word starts and shorter texts first.
+ */
+export function exact(query: string, candidate: string): Match | null {
+  const words = query.split(/\s+/).filter((w) => w.length > 0).map((w) => [...w].map(fold));
+  if (words.length === 0) return { score: 0, positions: [] };
+  const chars = [...candidate];
+  const folded = chars.map(fold);
+  const positions: number[] = [];
+  let score = 0;
+  let at = 0;
+  for (const w of words) {
+    let start = -1;
+    for (let i = at; i + w.length <= folded.length; i++) {
+      if (!w.every((c, k) => folded[i + k] === c)) continue;
+      if (start < 0) start = i;
+      if (isBoundary(chars[i - 1], chars[i]!)) {
+        start = i;
+        break;
+      }
+    }
+    if (start < 0) return null;
+    score += 100 * w.length + (isBoundary(chars[start - 1], chars[start]!) ? 30 : 0);
+    for (let k = 0; k < w.length; k++) positions.push(start + k);
+    at = start + w.length;
+  }
+  return { score: score - Math.floor(chars.length / 2), positions };
+}
+
+let exactMode = false;
+
+/** Use exact matching everywhere notes, tags and commands are picked. */
+export function setExactMatch(on: boolean): void {
+  exactMode = on;
+}
+
+export function exactMatch(): boolean {
+  return exactMode;
+}
+
 /** Candidates that match, best first. */
 export function rank<T>(query: string, items: T[], text: (t: T) => string): { item: T; match: Match }[] {
   const out: { item: T; match: Match }[] = [];
+  const match1 = exactMode ? exact : fuzzy;
   for (const item of items) {
-    const match = fuzzy(query, text(item));
+    const match = match1(query, text(item));
     if (match) out.push({ item, match });
   }
   return out.sort((a, b) => b.match.score - a.match.score);
