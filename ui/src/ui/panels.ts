@@ -2,7 +2,7 @@
 // outline, properties and version history.
 
 import { api, propText, type Commit, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort, type Version } from "../api";
-import { t, formatTime } from "../i18n";
+import { t, formatTime, currentLanguage } from "../i18n";
 import { basename, clear, h, highlightedBytes } from "./dom";
 import { confirm, notice, prompt } from "./modal";
 import type { NoteView } from "./note";
@@ -79,6 +79,8 @@ export class SearchPanel implements Panel {
   private results: HTMLElement;
   private summary: HTMLElement;
   private sort: HTMLSelectElement;
+  private explain: HTMLInputElement;
+  private explained: HTMLElement;
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -99,7 +101,19 @@ export class SearchPanel implements Panel {
     });
     const repl = host.replaceInVault ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.vault-replace"), title: t("cmd.vault-replace") }, "⇄") : null;
     repl?.addEventListener("click", () => host.replaceInVault?.(this.input.value.trim()));
-    this.el = h("div", { class: "panel search-panel" }, h("div", { class: "panel-toolbar" }, this.input, this.sort, mark, repl), h("details", { class: "search-help" }, h("summary", {}, t("search.helpTitle")), h("pre", {}, t("search.help"))), this.summary, this.results);
+    this.explain = h("input", { type: "checkbox" });
+    this.explain.addEventListener("change", () => void this.refresh());
+    this.explained = h("p", { class: "search-explain muted small", hidden: true });
+    this.el = h(
+      "div",
+      { class: "panel search-panel" },
+      h("div", { class: "panel-toolbar" }, this.input, this.sort, mark, repl),
+      h("details", { class: "search-help" }, h("summary", {}, t("search.helpTitle")), h("pre", {}, t("search.help"))),
+      h("label", { class: "search-explain-toggle small" }, this.explain, ` ${t("search.explain")}`),
+      this.explained,
+      this.summary,
+      this.results,
+    );
     this.input.addEventListener("input", () => {
       if (this.timer) clearTimeout(this.timer);
       this.timer = setTimeout(() => void this.refresh(), 120);
@@ -125,10 +139,21 @@ export class SearchPanel implements Panel {
   async refresh(): Promise<void> {
     const q = this.input.value.trim();
     const mine = ++this.seq;
+    this.explained.hidden = true;
     if (!q) {
       clear(this.results);
       this.summary.textContent = "";
       return;
+    }
+    if (this.explain.checked) {
+      api.explainQuery(q, currentLanguage() === "fr").then(
+        (text) => {
+          if (mine !== this.seq) return;
+          this.explained.textContent = text;
+          this.explained.hidden = false;
+        },
+        () => undefined,
+      );
     }
     const start = performance.now();
     let res;

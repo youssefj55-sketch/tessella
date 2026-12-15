@@ -104,6 +104,7 @@ const en = {
   "search.more": ["{n} more note not shown", "{n} more notes not shown"],
   "search.error": "Search failed: {error}",
   "search.helpTitle": "Search syntax",
+  "search.explain": "Explain the query",
   "search.help":
     'word other     both words\nword OR other  either\n-word          without\n"exact words"  phrase\n/regex/        regular expression\ntag:#project   tag (and nested tags)\npath:folder    in a folder\nfile:name      in the file name\nline:(a b)     on the same line\nsection:(a b)  in the same section\ntask-todo:x    open tasks\n[status:done]  property value',
   "sort.name-asc": "Name (A to Z)",
@@ -881,6 +882,7 @@ const fr: Record<Key, Text> = {
   "search.more": ["{n} autre note non affichée", "{n} autres notes non affichées"],
   "search.error": "La recherche a échoué : {error}",
   "search.helpTitle": "Syntaxe de recherche",
+  "search.explain": "Expliquer la requête",
   "search.help":
     'mot autre      les deux mots\nmot OR autre   l’un ou l’autre\n-mot           sans ce mot\n"mots exacts"  expression\n/regex/        expression régulière\ntag:#projet    étiquette (et sous-étiquettes)\npath:dossier   dans un dossier\nfile:nom       dans le nom du fichier\nline:(a b)     sur la même ligne\nsection:(a b)  dans la même section\ntask-todo:x    tâches ouvertes\n[statut:fait]  valeur de propriété',
   "sort.name-asc": "Nom (A à Z)",

@@ -565,6 +565,14 @@ fn search(
     })
 }
 
+/// A search query in words (F80); needs no vault.
+#[tauri::command]
+fn explain_query(query: String, fr: bool) -> Res<String> {
+    tessella_core::query::parse(&query)
+        .map(|q| tessella_core::query::explain(&q, fr))
+        .map_err(err)
+}
+
 #[tauri::command]
 fn tql(
     state: State<AppState>,
@@ -1494,6 +1502,7 @@ pub fn run() {
             attach,
             rename_property_key,
             search,
+            explain_query,
             switcher,
             backlinks,
             outgoing,

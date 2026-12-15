@@ -300,6 +300,10 @@ try {
     const summary = await exec("return document.querySelector('.panel-summary').textContent");
     if (!/1 note/.test(summary)) throw new Error(summary);
     await shot("search");
+    // The query in words (F80).
+    await exec("document.querySelector('.search-explain-toggle input').click(); return true;");
+    await until("explained", () => exec("const p = document.querySelector('.search-explain'); return !p.hidden && /rapide/.test(p.textContent)"));
+    await exec("document.querySelector('.search-explain-toggle input').click(); return true;");
   });
 
   await test("renaming from the title updates links in other notes", async () => {
