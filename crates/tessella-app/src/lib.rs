@@ -10,6 +10,7 @@ pub mod settings;
 pub mod snippets;
 pub mod sync;
 pub mod sync_cli;
+pub mod titlebar;
 pub mod uri;
 mod site_assets {
     include!(concat!(env!("OUT_DIR"), "/site_assets.rs"));
@@ -279,7 +280,13 @@ fn bench_mark(label: String) {
     }
 }
 
-/// The desktop's accent colour, for when the user has not chosen one.
+/// Gives the window frame the light or dark variant of the app's theme.
+#[tauri::command]
+fn window_theme(window: tauri::WebviewWindow, mode: String) {
+    titlebar::apply(&window, mode == "dark");
+}
+
+/// The desktop's accent colour, for when the user chose to follow it.
 #[tauri::command]
 async fn system_accent() -> Option<String> {
     tauri::async_runtime::spawn_blocking(accent::system)
@@ -1522,6 +1529,7 @@ pub fn run() {
             take_pending_open,
             take_pending_uri,
             system_accent,
+            window_theme,
             bench_mark,
             audio_arm,
             settings_get,

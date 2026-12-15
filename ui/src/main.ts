@@ -1,6 +1,7 @@
 import "katex/dist/katex.min.css";
 import { api, onWrite, type SyncStatus, type UriOutcome } from "./api";
 import { App, type Platform } from "./app";
+import { installTooltips } from "./ui/tooltip";
 
 const platform: Platform = {
   async pickFolder(title) {
@@ -62,6 +63,7 @@ async function boot(): Promise<void> {
   // Tell the other windows what this one changed, so they show it too.
   onWrite((paths) => platform.broadcast?.("tessella:wrote", { paths }));
   const root = document.getElementById("app")!;
+  installTooltips();
   const settings = await api.settingsGet();
   const app = new App(root, settings, platform);
   await app.start();

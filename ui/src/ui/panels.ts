@@ -2,9 +2,10 @@
 // outline, properties and version history.
 
 import { api, propText, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort } from "../api";
+import { icon } from "./icons";
 import { t, formatTime, currentLanguage } from "../i18n";
 import { basename, clear, h, highlightedBytes } from "./dom";
-import { confirm, notice, prompt } from "./modal";
+import { announce, confirm, notice, prompt } from "./modal";
 import type { NoteView } from "./note";
 import { footnotes } from "./footnotes";
 
@@ -95,13 +96,13 @@ export class SearchPanel implements Panel {
     );
     this.summary = h("div", { class: "panel-summary", role: "status", "aria-live": "polite" });
     this.results = h("div", { class: "panel-results" });
-    const mark = host.bookmarkSearch ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.bookmark-search"), title: t("cmd.bookmark-search") }, "☆") : null;
+    const mark = host.bookmarkSearch ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.bookmark-search"), title: t("cmd.bookmark-search") }, icon("star")) : null;
     mark?.addEventListener("click", () => {
       const q = this.input.value.trim();
       if (q) host.bookmarkSearch?.(q);
       else notice(t("bookmarks.noSearch"), "error");
     });
-    const repl = host.replaceInVault ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.vault-replace"), title: t("cmd.vault-replace") }, "⇄") : null;
+    const repl = host.replaceInVault ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.vault-replace"), title: t("cmd.vault-replace") }, icon("replace")) : null;
     repl?.addEventListener("click", () => host.replaceInVault?.(this.input.value.trim()));
     this.explain = h("input", { type: "checkbox" });
     this.explain.addEventListener("change", () => void this.refresh());
@@ -284,7 +285,6 @@ export class LinksPanel implements Panel {
       title.addEventListener("click", (e) => void this.host.open(source, { newTab: e.ctrlKey }));
       backList.append(h("div", { class: "result" }, title, lines));
     }
-    if (back.length === 0) backList.append(h("p", { class: "muted" }, t("links.noBacklinks")));
     const outList = h("ul", { class: "plain-list" });
     for (const o of out) {
       const label = `${o.embed ? "!" : ""}${o.target}${o.subpath ? `#${o.subpath}` : ""}`;
@@ -295,7 +295,6 @@ export class LinksPanel implements Panel {
       if (!o.resolved) b.classList.add("unresolved");
       outList.append(h("li", {}, b));
     }
-    if (out.length === 0) outList.append(h("li", { class: "muted" }, t("links.noOutgoing")));
     const unlinkedList = h("div", {});
     if (unlinked.length > 1) {
       const all = h("button", { type: "button", class: "small" }, t("links.linkAll", { n: unlinked.length }));
@@ -307,8 +306,11 @@ export class LinksPanel implements Panel {
       unlinkedList.append(h("div", { class: "panel-actions" }, all));
     }
     for (const m of unlinked) unlinkedList.append(this.mention(m, path));
-    if (unlinked.length === 0) unlinkedList.append(h("p", { class: "muted" }, t("links.noUnlinked")));
-    this.el.append(section(t("links.backlinks"), back.length, backList), section(t("links.outgoing"), out.length, outList), section(t("links.unlinked"), unlinked.length, unlinkedList));
+    // Only the sections that hold something; one quiet line when none does.
+    if (back.length) this.el.append(section(t("links.backlinks"), back.length, backList));
+    if (out.length) this.el.append(section(t("links.outgoing"), out.length, outList));
+    if (unlinked.length) this.el.append(section(t("links.unlinked"), unlinked.length, unlinkedList));
+    if (!back.length && !out.length && !unlinked.length) this.el.append(h("p", { class: "panel-empty" }, t("links.none")));
   }
 
   /** Links mentions, one save per note; the positions are from the last refresh. */
@@ -361,7 +363,7 @@ export class OutlinePanel implements Panel {
         const label = `[^${f.label}]`;
         const b = f.line >= 0 ? lineButton(`${label} ${f.text}`, () => go(f.line)) : h("span", { class: "result-line unresolved" }, `${label} ${t("footnotes.missing")}`);
         const refs = f.refs.map((r, i) => {
-          const back = h("button", { type: "button", class: "icon", "aria-label": t("footnotes.ref", { label, n: i + 1 }), title: t("footnotes.ref", { label, n: i + 1 }) }, "↩");
+          const back = h("button", { type: "button", class: "icon", "aria-label": t("footnotes.ref", { label, n: i + 1 }), title: t("footnotes.ref", { label, n: i + 1 }) }, icon("back"));
           back.addEventListener("click", () => go(r));
           return back;
         });
@@ -487,7 +489,7 @@ export class PropertiesPanel implements Panel {
           await this.refresh();
         }
       });
-      const del = h("button", { type: "button", class: "icon", "aria-label": t("props.remove", { key }) }, "×");
+      const del = h("button", { type: "button", class: "icon", "aria-label": t("props.remove", { key }) }, icon("close"));
       del.addEventListener("click", () => void this.set(note, key, null));
       table.append(h("div", { class: "prop-row", role: "row" }, h("span", { role: "rowheader" }, keyBtn), h("span", { role: "cell" }, el), h("span", { role: "cell" }, del)));
     }
@@ -508,7 +510,7 @@ export class PropertiesPanel implements Panel {
     for (const p of [...all].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))) {
       const find = h("button", { type: "button", class: "prop-find", title: t("props.find", { name: p.name }) }, h("span", {}, p.name), h("span", { class: "muted small" }, ` ${t(`props.kind.${p.kind}`)}`), h("span", { class: "count" }, String(p.count)));
       find.addEventListener("click", () => this.host.searchFor?.(`[${p.name}]`));
-      const ren = h("button", { type: "button", class: "icon", "aria-label": t("props.renameAll", { name: p.name }), title: t("props.renameAll", { name: p.name }) }, "✎");
+      const ren = h("button", { type: "button", class: "icon", "aria-label": t("props.renameAll", { name: p.name }), title: t("props.renameAll", { name: p.name }) }, icon("pencil"));
       ren.addEventListener("click", () => void this.host.renamePropertyEverywhere?.(p.name).then(() => this.refresh()));
       list.append(h("li", { class: "vault-prop" }, find, ren));
     }
@@ -632,7 +634,7 @@ export class HistoryPanel implements Panel {
       await note.save();
       await from.restore();
       await note.reload();
-      notice(t("history.restored"));
+      announce(t("history.restored"));
       await this.refresh();
     });
     clear(detail);

@@ -2,6 +2,7 @@
 // order. They are kept with the vault's settings, outside the vault.
 
 import type { Bookmark } from "../api";
+import { icon } from "./icons";
 import { t } from "../i18n";
 import { basename, clear, h } from "./dom";
 import type { Panel } from "./panels";
@@ -102,13 +103,13 @@ export class BookmarksPanel implements Panel {
         else return;
         e.preventDefault();
       });
-      const up = h("button", { type: "button", class: "icon", "aria-label": t("bookmarks.up", { name: bookmarkLabel(b) }), title: t("bookmarks.upHint") }, "↑");
+      const up = h("button", { type: "button", class: "icon", "aria-label": t("bookmarks.up", { name: bookmarkLabel(b) }), title: t("bookmarks.upHint") }, icon("up"));
       up.disabled = i === 0;
       up.addEventListener("click", () => move(-1));
-      const down = h("button", { type: "button", class: "icon", "aria-label": t("bookmarks.down", { name: bookmarkLabel(b) }), title: t("bookmarks.downHint") }, "↓");
+      const down = h("button", { type: "button", class: "icon", "aria-label": t("bookmarks.down", { name: bookmarkLabel(b) }), title: t("bookmarks.downHint") }, icon("down"));
       down.disabled = i === list.length - 1;
       down.addEventListener("click", () => move(1));
-      const del = h("button", { type: "button", class: "icon", "aria-label": t("bookmarks.remove", { name: bookmarkLabel(b) }), title: t("bookmarks.removeHint") }, "✕");
+      const del = h("button", { type: "button", class: "icon", "aria-label": t("bookmarks.remove", { name: bookmarkLabel(b) }), title: t("bookmarks.removeHint") }, icon("close"));
       del.addEventListener("click", () => this.remove(i));
       ul.append(h("li", { class: "bookmark", "data-kind": b.kind }, open, h("span", { class: "bookmark-actions" }, up, down, del)));
     });

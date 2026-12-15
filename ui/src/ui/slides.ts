@@ -7,6 +7,7 @@
 // to file" writes the PDF; nothing leaves the computer.
 
 import { t } from "../i18n";
+import { icon } from "./icons";
 import { h } from "./dom";
 
 /** The Markdown of each slide, with the starting line of each in the note. */
@@ -67,9 +68,9 @@ export class Presentation {
     this.before = document.activeElement;
     this.stage = h("div", { class: "slide reading markdown", "aria-live": "polite" });
     this.counter = h("span", { class: "slide-counter" });
-    const prev = h("button", { type: "button", class: "icon", "aria-label": t("slides.prev"), title: t("slides.prev") }, "‹");
-    const next = h("button", { type: "button", class: "icon", "aria-label": t("slides.next"), title: t("slides.next") }, "›");
-    const close = h("button", { type: "button", class: "icon", "aria-label": t("slides.close"), title: t("slides.close") }, "✕");
+    const prev = h("button", { type: "button", class: "icon", "aria-label": t("slides.prev"), title: t("slides.prev") }, icon("chevronLeft"));
+    const next = h("button", { type: "button", class: "icon", "aria-label": t("slides.next"), title: t("slides.next") }, icon("chevron"));
+    const close = h("button", { type: "button", class: "icon", "aria-label": t("slides.close"), title: t("slides.close") }, icon("close"));
     prev.addEventListener("click", () => void this.go(this.i - 1));
     next.addEventListener("click", () => void this.go(this.i + 1));
     close.addEventListener("click", () => this.close());

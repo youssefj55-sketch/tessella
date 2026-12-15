@@ -33,6 +33,32 @@ describe("theme variables (F96)", () => {
 
   it("each has a dark value when its light one is a fixed colour", () => {
     const dark = /:root\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(css)![1]!;
-    for (const v of ["--bg", "--bg-side", "--bg-raised", "--text", "--text-muted", "--border", "--link", "--tag"]) expect(dark).toContain(`${v}:`);
+    for (const v of ["--bg", "--bg-side", "--bg-raised", "--text", "--text-muted", "--accent", "--bg-select", "--bg-hover", "--sep", "--seg-bg", "--seg-active"]) expect(dark).toContain(`${v}:`);
+  });
+});
+
+describe("theme colours (WCAG AA)", () => {
+  const block = (re: RegExp) => {
+    const out: Record<string, string> = {};
+    for (const m of re.exec(css)![1]!.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[m[1]!] = m[2]!.trim();
+    return out;
+  };
+  const light = block(/:root\s*\{([^}]*)\}/);
+  const dark = { ...light, ...block(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/) };
+
+  it("uses the palette of the design", () => {
+    expect([light["--bg"], light["--bg-side"], light["--text"], light["--text-muted"], light["--accent"]]).toEqual(["#fbfaf7", "#f5f3ee", "#2b2a28", "#6b6862", "#a84b24"]);
+    expect([dark["--bg"], dark["--bg-side"], dark["--text"], dark["--text-muted"], dark["--accent"]]).toEqual(["#1e1f22", "#1a1b1e", "#dcdddf", "#9a9ca1", "#e08a5b"]);
+  });
+
+  it("keeps text, secondary text and links at 4.5:1 or more on every surface", async () => {
+    const { contrast } = await import("../src/theme");
+    for (const pal of [light, dark]) {
+      for (const bg of ["--bg", "--bg-side"]) {
+        for (const fg of ["--text", "--text-muted", "--accent", "--danger"]) {
+          expect(contrast(pal[fg]!, pal[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 });

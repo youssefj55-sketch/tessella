@@ -3,6 +3,7 @@
 // smallest editor change that turns one text into another.
 
 import { api, type CalendarNote, type Clock, type Period, type TemplatePrompt, type VaultSettings } from "../api";
+import { icon } from "./icons";
 import { currentLanguage, t } from "../i18n";
 import { clear, h } from "./dom";
 import type { Panel } from "./panels";
@@ -106,7 +107,7 @@ export class CalendarPanel implements Panel {
     this.month = today.slice(0, 8) + "01";
     this.titleBtn = h("button", { type: "button", class: "calendar-title" });
     this.titleBtn.addEventListener("click", (e) => void this.host.openPeriodic("month", this.month, e.ctrlKey || e.metaKey));
-    const nav = (label: string, text: string, on: () => void) => {
+    const nav = (label: string, text: Node, on: () => void) => {
       const b = h("button", { type: "button", class: "icon", "aria-label": label, title: label }, text);
       b.addEventListener("click", on);
       return b;
@@ -118,10 +119,10 @@ export class CalendarPanel implements Panel {
       h(
         "div",
         { class: "calendar-head" },
-        nav(t("calendar.prev"), "‹", () => this.go(-1)),
+        nav(t("calendar.prev"), icon("chevronLeft"), () => this.go(-1)),
         this.titleBtn,
-        nav(t("calendar.next"), "›", () => this.go(1)),
-        nav(t("calendar.today"), "•", () => {
+        nav(t("calendar.next"), icon("chevron"), () => this.go(1)),
+        nav(t("calendar.today"), icon("today"), () => {
           this.month = isoDate(new Date()).slice(0, 8) + "01";
           this.focusDate = isoDate(new Date());
           void this.refresh();

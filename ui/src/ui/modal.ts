@@ -2,6 +2,7 @@
 // text prompt, a confirmation, and short notices read out by screen readers.
 
 import { t } from "../i18n";
+import { icon } from "./icons";
 import { clear, h } from "./dom";
 
 let open: { close: () => void } | null = null;
@@ -209,14 +210,39 @@ export function confirm(label: string, body: Node | string, okLabel: string, dan
 export function show(label: string, content: Node, wide = false, onClose: () => void = () => undefined): () => void {
   const { box, close } = shell(label, onClose);
   box.classList.toggle("wide", wide);
-  box.append(h("div", { class: "modal-header" }, h("h2", { class: "modal-title" }, label), h("button", { type: "button", class: "icon", "aria-label": t("common.close"), onclick: () => close() }, "×")), content);
+  box.append(h("div", { class: "modal-header" }, h("h2", { class: "modal-title" }, label), h("button", { type: "button", class: "icon", "aria-label": t("common.close"), onclick: () => close() }, icon("close"))), content);
   (box.querySelector<HTMLElement>("button, input, [tabindex='0']") ?? box).focus();
   return close;
 }
 
 let region: HTMLElement | null = null;
 
+let quiet: HTMLElement | null = null;
+
+/**
+ * Says something to screen readers only. For results the screen already shows
+ * (a bookmark added, a card moved): a toast is kept for errors and long operations.
+ */
+export function announce(text: string): void {
+  if (!quiet || !quiet.isConnected) {
+    quiet = h("div", { class: "sr-only", role: "status", "aria-live": "polite" });
+    document.body.append(quiet);
+  }
+  // A new node each time, so the same words said twice are read twice.
+  quiet.replaceChildren(h("span", {}, text));
+}
+
+/** A toast: for errors, warnings and the end of long operations. */
+/** The core's errors ("already exists: a.md") in the user's language; other text as it is. */
+export function errorText(text: string): string {
+  const m = /^(?:Error: )?(already exists|not found|invalid path|I\/O error): ([\s\S]*)$/.exec(text);
+  if (!m) return text;
+  const key = { "already exists": "error.exists", "not found": "error.notFound", "invalid path": "error.invalidPath", "I/O error": "error.io" }[m[1]!]!;
+  return t(key, { detail: m[2]! });
+}
+
 export function notice(text: string, kind: "info" | "error" = "info", ms = 4000): void {
+  if (kind === "error") text = errorText(text);
   if (!region || !region.isConnected) {
     region = h("div", { class: "notices", role: "status", "aria-live": "polite" });
     document.body.append(region);

@@ -150,6 +150,14 @@ async function clickOnce(css) {
     }
   }
 }
+/** Shows a side panel: from its tab, or from the "…" menu of its sidebar. */
+async function openPanel(side, id) {
+  if (await exec("return document.getElementById(arguments[0]) !== null", `tab-${id}`)) return clickOnce(`#tab-${id}`);
+  await clickOnce(`#more-${side}`);
+  await until(`${id} in the menu`, () => exec("return document.querySelector(`.menu [data-id=${arguments[0]}]`) !== null", id));
+  await clickOnce(`.menu [data-id=${id}]`);
+  await until(`${id} shown`, () => exec("return document.getElementById(arguments[0]) !== null", `panel-${id}`));
+}
 /** Clicks an element; file-tree rows bring the Files panel back first. */
 async function click(css) {
   if (css.startsWith(".tree") && !(await exec("return document.querySelector('.tree') !== null"))) {
@@ -176,6 +184,7 @@ const SHIFT = "\uE008";
 const LEFT = "\uE012";
 const RIGHT = "\uE014";
 const DOWN = "\uE015";
+const F2 = "\uE032";
 /** Presses `key` while holding the modifier keys. */
 async function chord(mods, key) {
   const actions = [...mods.map((m) => ({ type: "keyDown", value: m })), { type: "keyDown", value: key }, { type: "keyUp", value: key }, ...mods.reverse().map((m) => ({ type: "keyUp", value: m }))];
@@ -319,7 +328,7 @@ try {
 
   await test("a broken link is listed and its note created in one click (P30)", async () => {
     write("Esquisse.md", "Voir [[Piste neuve]] demain.\n");
-    await clickOnce("#tab-unresolved");
+    await openPanel("left", "unresolved");
     await until("listed", () => exec("return [...document.querySelectorAll('.unresolved-target')].some((s) => s.textContent === 'Piste neuve')"));
     await exec("const i = [...document.querySelectorAll('.unresolved-item')].find((li) => li.querySelector('.unresolved-target').textContent === 'Piste neuve'); i.querySelector('.unresolved-create').click(); return true;");
     await until("note created", () => existsSync(join(vault, "Piste neuve.md")));
@@ -345,10 +354,12 @@ try {
     await exec("document.querySelector('.search-explain-toggle input').click(); return true;");
   });
 
-  await test("renaming from the title updates links in other notes", async () => {
+  await test("renaming a note (F2) updates links in other notes", async () => {
     await click(".tree [data-path='Idées.md']");
-    await until("Idées active", () => exec("return document.querySelector('.title-input').value === 'Idées'"));
-    await exec("const i = document.querySelector('.title-input'); i.value = 'Idées vives'; i.dispatchEvent(new Event('change')); return true;");
+    await until("Idées active", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Idées'"));
+    await keys(F2);
+    await until("rename prompt", () => exec("return document.activeElement?.classList.contains('modal-input') && document.activeElement.value === 'Idées'"));
+    await keys("^a", "Idées vives", ENTER);
     await until("renamed on disk", () => existsSync(join(vault, "Idées vives.md")) && !existsSync(join(vault, "Idées.md")));
     await until("link rewritten", () => read("Bienvenue.md").includes("[[Idées vives]]"));
     await until("tab title", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Idées vives'"));
@@ -357,7 +368,7 @@ try {
   await test("changes made by another program appear in the open note", async () => {
     await click(".tree [data-path='Projets']");
     await click(".tree [data-path='Projets/Roadmap.md']");
-    await until("Roadmap active", () => exec("return document.querySelector('.title-input').value === 'Roadmap'"));
+    await until("Roadmap active", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Roadmap'"));
     write("Projets/Roadmap.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n3. Ajouté ailleurs\n\nMentionne Bienvenue sans lien.\n");
     await until("editor updated", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('Ajouté ailleurs')"), 8000);
   });
@@ -374,7 +385,7 @@ try {
 
   await test("reading view renders math, callouts and code (Ctrl+E)", async () => {
     await click(".tree [data-path='Bienvenue.md']");
-    await until("Bienvenue", () => exec("return document.querySelector('.title-input').value === 'Bienvenue'"));
+    await until("Bienvenue", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Bienvenue'"));
     await keys("^e");
     await until("reading", () => exec("const r = document.querySelector('.note-view:not([hidden]) .reading'); return r && !r.hidden && r.querySelector('.katex') && r.querySelector('.callout') && r.querySelector('code .tok-keyword')"));
     await shot("reading-view");
@@ -391,14 +402,15 @@ try {
 
   await test("new note (Ctrl+N) and delete to the trash", async () => {
     await click(".tree [data-path='Bienvenue.md']");
-    await until("Bienvenue", () => exec("return document.querySelector('.title-input').value === 'Bienvenue'"));
+    await until("Bienvenue", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Bienvenue'"));
     await keys("^n");
     await until("Untitled created", () => existsSync(join(vault, "Untitled.md"))).catch(async (e) => {
       const ctx = await exec("return [document.activeElement?.outerHTML.slice(0, 120), document.querySelector('.notices')?.textContent]");
       throw new Error(`${e.message} files=${readdirSync(vault)} ctx=${JSON.stringify(ctx)}`);
     });
-    await until("title focused", () => exec("return document.activeElement?.classList.contains('title-input')"));
-    await keys("Brouillon", ENTER);
+    await until("name asked", () => exec("return document.activeElement?.classList.contains('modal-input') && document.activeElement.value === 'Untitled'"));
+    await keys("^a", "Brouillon", ENTER);
+    await until("editor focused", () => exec("return document.activeElement?.classList.contains('cm-content')"));
     await until("renamed", () => existsSync(join(vault, "Brouillon.md")));
     await keys("Texte du brouillon.");
     await until("saved", () => existsSync(join(vault, "Brouillon.md")) && read("Brouillon.md").includes("Texte du brouillon."));
@@ -454,7 +466,7 @@ try {
   });
 
   await test("git: create a repository, commit, and synchronise with another clone", async () => {
-    await clickOnce("#tab-git");
+    await openPanel("left", "git");
     await until("init button", () => exec("return [...document.querySelectorAll('.git-panel button')].some(b => b.textContent === 'Create a Git repository')"));
     await exec("[...document.querySelectorAll('.git-panel button')].find(b => b.textContent === 'Create a Git repository').click(); return true;");
     await until("confirm", () => exec("return document.querySelector('.modal-buttons .primary') !== null"));
@@ -477,7 +489,7 @@ try {
     write("Projets/Roadmap.md", read("Projets/Roadmap.md") + "\nAjout local\n");
     await click(".tree [data-path='Bienvenue.md']");
     await until("Bienvenue open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Bienvenue'"));
-    await clickOnce("#tab-git");
+    await openPanel("left", "git");
     // Wait until the panel has seen the local change, so that it is not redrawn under the click.
     await until("local change listed", () => exec("return [...document.querySelectorAll('.git-panel .result-line')].some((l) => l.textContent.includes('Roadmap'))"));
     await until("sync enabled", () => exec("const b = [...document.querySelectorAll('.git-actions button')][1]; return b && !b.disabled"));
@@ -504,7 +516,7 @@ try {
     });
     try {
       await until("sync server", async () => (await fetch(`http://127.0.0.1:${port}/v1/health`).catch(() => null))?.ok === true, 15000);
-      await clickOnce("#tab-sync");
+      await openPanel("left", "sync");
       await until("set-up button", () => exec("return [...document.querySelectorAll('.sync-panel button')].some(b => b.textContent === 'Set up sync for this vault')"));
       await exec("[...document.querySelectorAll('.sync-panel button')].find(b => b.textContent === 'Set up sync for this vault').click(); return true;");
       await until("form", () => exec("return document.querySelector('.sync-form') !== null"));
@@ -543,7 +555,7 @@ try {
       cli("now", other);
       await click(".tree [data-path='Idées vives.md']");
       await until("note open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title').textContent === 'Idées vives'"));
-      await clickOnce("#tab-sync");
+      await openPanel("left", "sync");
       await until("sync now", () => exec("return [...document.querySelectorAll('.sync-panel button')].some(b => b.textContent === 'Sync now' && !b.disabled)"));
       await exec("[...document.querySelectorAll('.sync-panel button')].find(b => b.textContent === 'Sync now').click(); return true;");
       await until("arrived", () => read("Idées vives.md").includes("Depuis le second appareil"), 30000);
@@ -558,7 +570,8 @@ try {
         },
         30000,
       );
-      await until("status bar", () => exec("return document.querySelector('.statusbar .sync-indicator')?.textContent.startsWith('Synced')"));
+      // The status bar speaks of the sync only when it fails.
+      await until("synced", () => exec("return document.querySelector('.sync-panel .sync-state')?.textContent.startsWith('Synced') && !document.querySelector('.statusbar .sync-indicator')"));
       await shot("sync-panel");
       await clickOnce("#tab-files");
     } finally {
@@ -568,7 +581,7 @@ try {
 
   await test("query blocks show live results and tick tasks in other notes", async () => {
     await click(".tree [data-path='Tableau.md']");
-    await until("Tableau", () => exec("return document.querySelector('.title-input').value === 'Tableau'"));
+    await until("Tableau", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Tableau'"));
     const table = () => exec("const t = document.querySelector('.note-view:not([hidden]) .cm-query table'); return t && [...t.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent).join('|')).join(';')");
     const rows = await until("table", table);
     if (rows !== "Note|État|Tags;Bienvenue|en cours|2") throw new Error(`table: ${rows}`);
@@ -586,7 +599,7 @@ try {
     await keys("^e");
     // Clicking a result opens the note.
     await clickOnce(".note-view:not([hidden]) .cm-query td a");
-    await until("Bienvenue opened", () => exec("return document.querySelector('.title-input').value === 'Bienvenue'"));
+    await until("Bienvenue opened", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Bienvenue'"));
   });
 
   await test("daily notes, calendar and templates", async () => {
@@ -616,17 +629,17 @@ try {
     await exec("const s = document.querySelector('form.template-prompts select'); s.value = 'moyen'; return true;");
     await clickOnce("form.template-prompts button[type=submit]");
     const daily = `Journal/${today}.md`;
-    await until("daily note", () => exec(`return document.querySelector('.title-input')?.value === '${today}'`));
+    await until("daily note", () => exec(`return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === '${today}'`));
     if (read(daily) !== `# ${today}\n\nHumeur : moyen\n\n\n`) throw new Error(JSON.stringify(read(daily)));
     await keys("écrit");
     await until("typed at the cursor", () => read(daily) === `# ${today}\n\nHumeur : moyen\n\nécrit\n`);
     // Calendar: today has a note; the week number opens the weekly note.
-    await clickOnce("#tab-calendar");
+    await openPanel("right", "calendar");
     await until("calendar", () => exec(`return document.querySelector('[data-date="${today}"]')?.classList.contains('has-note')`));
     await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
     await shot("calendar");
     await clickOnce(`tr:has([data-date="${today}"]) button.calendar-week`);
-    await until("weekly note", () => exec("return /^\\d{4}-W\\d{2}$/.test(document.querySelector('.title-input')?.value ?? '')"));
+    await until("weekly note", () => exec("return /^\\d{4}-W\\d{2}$/.test(document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent ?? '')"));
     // Alt+T inserts a template: properties merged into the note, body at the cursor.
     await chord([ALT], "t");
     await until("template list", () => exec("return [...document.querySelectorAll('.modal-list li')].map((li) => li.textContent).join(',').includes('Réunion')"));
@@ -634,7 +647,7 @@ try {
     await until("question", () => exec("return document.querySelector('form.template-prompts input') !== null"));
     await exec("const i = document.querySelector('form.template-prompts input'); i.value = 'budget'; return true;");
     await clickOnce("form.template-prompts button[type=submit]");
-    const week = await exec("return document.querySelector('.title-input').value");
+    const week = await exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent");
     await until("template inserted", () => {
       try {
         return read(`Journal/${week}.md`) === `---\ntype: réunion\n---\n## ${week} — budget\n`;
@@ -644,7 +657,7 @@ try {
     });
     // Alt+D again opens the existing daily note without asking anything.
     await chord([ALT], "d");
-    await until("daily again", () => exec(`return document.querySelector('.title-input')?.value === '${today}'`));
+    await until("daily again", () => exec(`return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === '${today}'`));
   });
 
   await test("views: kanban moves, table edits and Bases files", async () => {
@@ -684,7 +697,7 @@ try {
     // A 1×1 PNG, pasted the way a screenshot tool puts it on the clipboard.
     const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     await click(".tree [data-path='Courses.md']");
-    await until("note", () => exec("return document.querySelector('.title-input')?.value === 'Courses'"));
+    await until("note", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Courses'"));
     await click(".note-view:not([hidden]) .cm-content");
     await keys("^\uE010", ENTER);
     const fire = (type, file, mime) => exec(`
@@ -738,7 +751,7 @@ try {
     await until("callout back", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-callout a')"));
     await click(".note-view:not([hidden]) .cm-block-callout .callout-title");
     await click(".note-view:not([hidden]) .cm-block-callout a");
-    await until("followed", () => exec("return document.querySelector('.title-input').value === 'Idées vives'"));
+    await until("followed", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Idées vives'"));
   });
 
   await test("graph: WebGL view of the vault, keyboard moves and the local graph", async () => {
@@ -881,7 +894,7 @@ try {
 
     // A code block drawn by the plugin, in live preview and in the reading view.
     await click(".tree [data-path='Progrès.md']");
-    await until("Progrès", () => exec("return document.querySelector('.title-input').value === 'Progrès'"));
+    await until("Progrès", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Progrès'"));
     const drawn = (css) => exec("return [...document.querySelectorAll(arguments[0])].map((e) => e.textContent).join(';')", css);
     await until("live block", async () => {
       if (/75 %.*Tâches.*50 %.*Relire/s.test(await drawn(".note-view:not([hidden]) .cm-query .plugin-block-body"))) return true;
@@ -899,7 +912,7 @@ try {
     await keys("^o", "Courses");
     await until("switcher", () => exec("return document.querySelector('[role=option]')?.textContent.includes('Courses')"));
     await keys(ENTER);
-    await until("Courses", () => exec("return document.querySelector('.title-input').value === 'Courses'"));
+    await until("Courses", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Courses'"));
     await keys("^,");
     await until("settings", () => exec("return /stopped answering/.test(document.querySelector('.plugin-row[data-plugin=hang] .plugin-state')?.textContent)"));
     await shot("extensions");
@@ -919,7 +932,7 @@ try {
     await keys("^o", name);
     await until(`switcher ${name}`, () => exec("return document.querySelector('[role=option]')?.textContent.includes(arguments[0])", name));
     await keys(ENTER);
-    await until(`open ${name}`, () => exec("return document.querySelector('.title-input')?.value === arguments[0]", name));
+    await until(`open ${name}`, () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === arguments[0]", name));
   };
 
   await test("a PDF shows its text, and a highlight goes to its companion note (P07)", async () => {
@@ -1208,7 +1221,7 @@ try {
     await keys("^,");
     await until("settings", () => exec("return document.querySelector('.settings') !== null"));
     await exec("const s = document.querySelectorAll('.settings select'); s[0].value = 'fr'; s[0].dispatchEvent(new Event('change')); return true;");
-    await until("french", () => exec("return document.querySelector('.sidebar.left [role=tab]')?.textContent === 'Fichiers'"));
+    await until("french", () => exec("return document.querySelector('.sidebar.left [role=tab]')?.getAttribute('aria-label') === 'Fichiers'"));
     await keys("^,");
     await until("settings", () => exec("return document.querySelector('.settings') !== null"));
     await exec("const s = document.querySelectorAll('.settings select'); s[1].value = 'dark'; s[1].dispatchEvent(new Event('change')); return true;");

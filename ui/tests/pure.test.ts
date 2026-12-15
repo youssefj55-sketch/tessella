@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fuzzy, rank } from "../src/fuzzy";
 import { countText } from "../src/ui/count";
 import { keys, setLanguage, t } from "../src/i18n";
-import { accentPair, apply, contrast, DEFAULT_ACCENT, onAccent, resolveMode, setSystemAccent } from "../src/theme";
+import { apply, contrast, resolveMode, setDesktopAccent, THEME_ACCENT } from "../src/theme";
 import { keyLabel, keyName, register, run, all, clearAll, handleKey } from "../src/commands";
 import { basename, dirname, extension, highlighted, highlightedBytes } from "../src/ui/dom";
 import { byteToIndex } from "../src/ui/panels";
@@ -51,28 +51,29 @@ describe("status counts", () => {
 });
 
 describe("theme", () => {
-  it("uses the desktop accent only while the user has not chosen one", () => {
+  it("keeps the theme's accent unless the user picks one or follows the desktop", () => {
     const root = document.createElement("div");
     const base = { theme: "light" as const, fontSize: 16, readableWidth: true };
-    setSystemAccent("#2190a4");
-    apply({ ...base, accent: "" }, root);
-    expect(root.style.getPropertyValue("--accent")).toBe("#2190a4");
+    expect(apply({ ...base, accent: "" }, root)).toBe("light");
+    expect(root.dataset.accent).toBeUndefined();
+    expect(root.style.getPropertyValue("--custom-accent")).toBe("");
     apply({ ...base, accent: "#12abef" }, root);
-    expect(root.style.getPropertyValue("--accent")).toBe("#12abef");
-    setSystemAccent("not a colour");
-    apply({ ...base, accent: "" }, root);
-    expect(root.style.getPropertyValue("--accent")).toBe(DEFAULT_ACCENT);
-    setSystemAccent(null);
+    expect(root.dataset.accent).toBe("custom");
+    expect(root.style.getPropertyValue("--custom-accent")).toBe("#12abef");
+    setDesktopAccent("#2190a4");
+    apply({ ...base, accent: "system" }, root);
+    expect(root.style.getPropertyValue("--custom-accent")).toBe("#2190a4");
+    setDesktopAccent("not a colour");
+    apply({ ...base, accent: "system" }, root);
+    expect(root.dataset.accent).toBeUndefined();
+    setDesktopAccent(null);
+    expect(apply({ ...base, theme: "dark", accent: "" }, root)).toBe("dark");
+    expect(root.dataset.theme).toBe("dark");
   });
 
-  it("computes contrast and readable text on the accent", () => {
+  it("computes contrast and the mode", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
-    expect(onAccent("#3584e4")).toBe("#ffffff");
-    expect(onAccent("#f6d32d")).toBe("#1b1b1f");
-    for (const a of ["#3584e4", "#2190a4", "#3a944a", "#c88800", "#ed5b00", "#e62d42", "#d56199", "#9141ac", "#6f8396", "#ffffff", "#000000"]) {
-      const p = accentPair(a);
-      expect(contrast(p.bg, p.fg)).toBeGreaterThanOrEqual(4.5);
-    }
+    expect(THEME_ACCENT.dark).toBe("#e08a5b");
     expect(resolveMode({ theme: "dark" })).toBe("dark");
     expect(resolveMode({ theme: "light" })).toBe("light");
   });

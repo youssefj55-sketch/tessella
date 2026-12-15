@@ -2,6 +2,7 @@
 // panel (the notes around the current one).
 
 import { api, type GraphData, type GraphOptions, type GraphPrefs, type GroupRule } from "../api";
+import { icon } from "./icons";
 import { GraphCanvas, type GraphCanvasHost, type GraphCanvasOptions } from "../graph/view";
 import { formatNumber, t } from "../i18n";
 import { clear, h } from "./dom";
@@ -173,7 +174,7 @@ export class GraphView {
       const color = h("input", { type: "color", "aria-label": t("graph.groupColor", { n: i + 1 }) });
       color.value = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#888888";
       color.addEventListener("input", () => set({ color: color.value }, false));
-      const remove = h("button", { type: "button", class: "icon", "aria-label": t("graph.removeGroup", { n: i + 1 }) }, "×");
+      const remove = h("button", { type: "button", class: "icon", "aria-label": t("graph.removeGroup", { n: i + 1 }) }, icon("close"));
       remove.addEventListener("click", () => {
         this.host.saveGraphPrefs({ ...this.prefs(), groups: this.prefs().groups.filter((_, j) => j !== i) });
         this.renderGroups(false);

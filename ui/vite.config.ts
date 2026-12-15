@@ -3,7 +3,8 @@ import { defineConfig } from "vitest/config";
 // Tauri serves the built files itself; the dev server is only used by `cargo tauri dev`.
 export default defineConfig({
   clearScreen: false,
-  server: { port: 5173, strictPort: true },
+  // tests/themes.test.ts reads docs/THEMES.md, one level up.
+  server: { port: 5173, strictPort: true, fs: { allow: [".."] } },
   build: {
     target: "safari16",
     sourcemap: false,

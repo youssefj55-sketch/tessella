@@ -1,7 +1,8 @@
 import * as commands from "../commands";
+import { icon } from "./icons";
 import { h } from "./dom";
 import { t } from "../i18n";
-import { notice, show } from "./modal";
+import { announce, notice, show } from "./modal";
 
 /** Saves the user's bindings (by command id) wherever they are kept. */
 export type SaveKeys = (keys: Record<string, string[]>) => Promise<void>;
@@ -123,7 +124,7 @@ export function openShortcutEditor(save: SaveKeys): void {
                   void persist();
                 },
               },
-              "×",
+              icon("close"),
             ),
           ),
         );
@@ -173,7 +174,7 @@ export function openShortcutEditor(save: SaveKeys): void {
           ioApply.hidden = true;
           io.select();
           void navigator.clipboard?.writeText(io.value).then(
-            () => notice(t("keys.copied")),
+            () => announce(t("keys.copied")),
             () => undefined,
           );
         },

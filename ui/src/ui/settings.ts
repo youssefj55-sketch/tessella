@@ -2,6 +2,7 @@
 
 import { api, type Period, type Settings, type VaultSettings } from "../api";
 import { t } from "../i18n";
+import { resolveMode, THEME_ACCENT } from "../theme";
 import { h } from "./dom";
 import { show } from "./modal";
 import { clock } from "./periodic";
@@ -39,11 +40,16 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     el.addEventListener("change", () => on(el.checked));
     return el;
   };
-  const accent = h("input", { type: "color" });
-  accent.value = /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : "#3584e4";
+  // Tessella's accent, the desktop's, or a colour of one's own (shown only then).
+  const custom = /^#[0-9a-f]{6}$/i.test(s.accent);
+  const accent = h("input", { type: "color", "aria-label": t("settings.accentPick") });
+  accent.value = custom ? s.accent : THEME_ACCENT[resolveMode(s)];
+  accent.hidden = !custom;
   accent.addEventListener("change", () => void update({ accent: accent.value }));
-  const systemAccent = h("button", { type: "button", class: "small" }, t("settings.accentSystem"));
-  systemAccent.addEventListener("click", () => void update({ accent: "" }));
+  const accentKind = select(custom ? "custom" : s.accent === "system" ? "system" : "", [["", t("settings.accentTheme")], ["system", t("settings.accentDesktop")], ["custom", t("settings.accentCustom")]], (v) => {
+    accent.hidden = v !== "custom";
+    void update({ accent: v === "custom" ? accent.value : v });
+  });
   const font = h("input", { type: "number", min: "10", max: "32", step: "1" });
   font.value = String(s.fontSize);
   font.addEventListener("change", () => void update({ fontSize: Math.max(10, Math.min(32, Number(font.value) || 16)) }));
@@ -57,7 +63,7 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     h("h3", {}, t("settings.appearance")),
     row(t("settings.language"), select(s.language, [["auto", t("settings.languageAuto")], ["fr", "Français"], ["en", "English"]], (v) => void update({ language: v as Settings["language"] }))),
     row(t("settings.theme"), select(s.theme, [["system", t("settings.themeSystem")], ["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]], (v) => void update({ theme: v as Settings["theme"] }))),
-    row(t("settings.accent"), h("span", { class: "inline" }, accent, systemAccent)),
+    row(t("settings.accent"), h("span", { class: "inline" }, accentKind, accent)),
     row(t("settings.fontSize"), font),
     row(t("settings.readableWidth"), toggle(s.readableWidth, (v) => void update({ readableWidth: v }))),
     h("h3", {}, t("settings.editor")),

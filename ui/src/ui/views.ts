@@ -4,9 +4,10 @@
 // as text; pictures come only from files of the vault, never from the web.
 
 import { api, type PropValue, type TqlResult, type TqlRow, type TqlValue, type ViewKind, type ViewSpec } from "../api";
+import { icon } from "./icons";
 import { t } from "../i18n";
 import { basename, h } from "./dom";
-import { notice } from "./modal";
+import { announce, notice } from "./modal";
 import { renderTql, valueNode, valueText, type QueryHost } from "./tql";
 
 export interface ViewHost extends QueryHost {
@@ -213,7 +214,7 @@ export function renderKanban(view: ViewSpec, res: TqlResult, host: ViewHost): HT
     if (!host.setProperty) return;
     try {
       await host.setProperty(path, key, columnValue(to, byKey.get(to)?.like ?? null));
-      notice(t("view.moved", { note: noteName(path), column: to || t("tql.noValue") }));
+      announce(t("view.moved", { note: noteName(path), column: to || t("tql.noValue") }));
     } catch (e) {
       notice(e instanceof Error ? e.message : String(e), "error");
     }
@@ -288,8 +289,8 @@ export function renderCalendar(view: ViewSpec, res: TqlResult, host: ViewHost, s
   const sunday = host.weekStartsSunday?.() ?? false;
   const draw = () => {
     const title = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { month: "long", year: "numeric" }).format(month);
-    const prev = h("button", { type: "button", class: "icon", "aria-label": t("calendar.prev") }, "‹");
-    const next = h("button", { type: "button", class: "icon", "aria-label": t("calendar.next") }, "›");
+    const prev = h("button", { type: "button", class: "icon", "aria-label": t("calendar.prev") }, icon("chevronLeft"));
+    const next = h("button", { type: "button", class: "icon", "aria-label": t("calendar.next") }, icon("chevron"));
     prev.addEventListener("click", () => {
       month = new Date(month.getFullYear(), month.getMonth() - 1, 1, 12);
       draw();

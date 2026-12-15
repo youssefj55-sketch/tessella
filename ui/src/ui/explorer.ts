@@ -3,6 +3,7 @@
 import type { FileInfo, Listing } from "../api";
 import { t } from "../i18n";
 import { basename, clear, h } from "./dom";
+import { icon } from "./icons";
 
 export interface ExplorerHost {
   open(path: string, newTab: boolean): void;
@@ -115,7 +116,7 @@ export class Explorer {
         const row = h(
           "div",
           { class: "tree-row", style: `--level:${level}` },
-          c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }) : h("span", { class: `file-icon ${c.file?.kind ?? ""}`, "aria-hidden": "true" }),
+          c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }, icon("chevron")) : h("span", { class: `file-icon ${c.file?.kind ?? ""}`, "aria-hidden": "true" }),
           h("span", { class: "tree-label" }, label),
           !c.folder && c.file && c.file.kind !== "note" ? h("span", { class: "tree-ext" }, c.name.slice(c.name.lastIndexOf(".") + 1)) : null,
         );

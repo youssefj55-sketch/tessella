@@ -4393,6 +4393,7 @@ name = "tessella-app"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "gtk",
  "percent-encoding",
  "serde",
  "serde_json",

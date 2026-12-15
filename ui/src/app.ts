@@ -9,9 +9,10 @@ import { currentLanguage, setLanguage, t } from "./i18n";
 import * as theme from "./theme";
 import { basename, clear, dirname, extension, h, highlighted } from "./ui/dom";
 import { Explorer } from "./ui/explorer";
-import { openMenu } from "./ui/menu";
+import { openMenu, type MenuItem } from "./ui/menu";
 import { splitter } from "./ui/splitter";
-import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
+import { icon, iconButton, type IconName } from "./ui/icons";
+import { announce, closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
 import type { PdfHost, PdfView } from "./pdf/view";
@@ -104,50 +105,88 @@ interface Tab {
   forward: string[];
 }
 
+/**
+ * A side bar: one row of icon tabs for its main panels, then a "…" menu for the
+ * others. A panel picked from the menu shows its name at the top.
+ */
 class Sidebar {
   readonly el: HTMLElement;
   /** The border to drag between this bar and the editor. */
   readonly handle: HTMLElement;
+  /** Called when the bar is shown or hidden. */
+  onToggle: () => void = () => undefined;
   private tabs: HTMLElement;
+  private more: HTMLButtonElement;
   private body: HTMLElement;
   active: Panel;
   constructor(
-    side: "left" | "right",
+    private side: "left" | "right",
     private panels: Panel[],
+    private icons: Record<string, IconName>,
+    /** How many panels get a tab; the rest are in the "…" menu. */
+    private primary: number,
     private extra: Record<string, HTMLElement> = {},
   ) {
     this.active = panels[0]!;
-    this.tabs = h("div", { class: "sidebar-tabs", role: "tablist", "aria-label": t(side === "left" ? "sidebar.left" : "sidebar.right") });
+    const label = t(side === "left" ? "sidebar.left" : "sidebar.right");
+    this.tabs = h("div", { class: "sidebar-tabs", role: "tablist", "aria-label": label });
+    this.more = iconButton("more", t("sidebar.more"), () => this.openMore());
+    this.more.classList.add("sidebar-more");
+    this.more.id = `more-${side}`;
+    this.more.setAttribute("aria-haspopup", "menu");
+    this.more.setAttribute("aria-expanded", "false");
     this.body = h("div", { class: "sidebar-body" });
-    this.el = h("aside", { class: `sidebar ${side}`, "aria-label": t(side === "left" ? "sidebar.left" : "sidebar.right") }, this.tabs, this.body);
+    this.el = h("aside", { class: `sidebar ${side}`, "aria-label": label }, h("div", { class: "sidebar-head" }, this.tabs, this.more), this.body);
     this.handle = splitter(this.el, side);
     this.tabs.addEventListener("keydown", (e) => {
-      const i = this.panels.indexOf(this.active);
-      if (e.key === "ArrowRight" || e.key === "ArrowDown") this.show(this.panels[(i + 1) % this.panels.length]!.id, true);
-      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") this.show(this.panels[(i - 1 + this.panels.length) % this.panels.length]!.id, true);
+      const main = this.panels.slice(0, this.primary);
+      const i = main.indexOf(this.active);
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") this.show(main[(i + 1) % main.length]!.id, true);
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") this.show(main[(i - 1 + main.length) % main.length]!.id, true);
+      else if (e.key === "Home") this.show(main[0]!.id, true);
+      else if (e.key === "End") this.show(main[main.length - 1]!.id, true);
       else return;
       e.preventDefault();
     });
     this.render();
   }
+  private get inMenu(): boolean {
+    return this.panels.indexOf(this.active) >= this.primary;
+  }
   render(): void {
     clear(this.tabs);
-    for (const p of this.panels) {
+    const main = this.panels.slice(0, this.primary);
+    for (const p of main) {
       const selected = p === this.active;
-      const b = h("button", { type: "button", role: "tab", "aria-selected": String(selected), tabindex: selected ? "0" : "-1", "aria-controls": `panel-${p.id}`, id: `tab-${p.id}` }, p.title());
+      // With a menu panel shown, the first tab keeps the tab stop.
+      const stop = selected || (this.inMenu && p === main[0]);
+      const b = h("button", { type: "button", role: "tab", class: "icon", "aria-selected": String(selected), tabindex: stop ? "0" : "-1", "aria-controls": `panel-${p.id}`, id: `tab-${p.id}`, "aria-label": p.title(), "data-tip": p.title() }, icon(this.icons[p.id] ?? "files"));
       b.addEventListener("click", () => this.show(p.id));
       this.tabs.append(b);
     }
+    this.more.classList.toggle("selected", this.inMenu);
+    this.more.setAttribute("aria-label", this.inMenu ? `${t("sidebar.more")} (${this.active.title()})` : t("sidebar.more"));
+    this.more.dataset.tip = t("sidebar.more");
     clear(this.body);
-    const wrap = h("div", { role: "tabpanel", id: `panel-${this.active.id}`, "aria-labelledby": `tab-${this.active.id}`, class: "panel-wrap" }, this.extra[this.active.id] ?? null, this.active.el);
+    const heading = this.inMenu ? h("h2", { class: "panel-heading", id: `heading-${this.active.id}`, tabindex: "-1" }, this.active.title()) : null;
+    const wrap = h("div", { role: "tabpanel", id: `panel-${this.active.id}`, "aria-labelledby": heading ? heading.id : `tab-${this.active.id}`, class: "panel-wrap" }, heading, this.extra[this.active.id] ?? null, this.active.el);
     this.body.append(wrap);
   }
-  show(id: string, focusTab = false): void {
+  private openMore(): void {
+    const r = this.more.getBoundingClientRect();
+    this.more.setAttribute("aria-expanded", "true");
+    const items: MenuItem[] = this.panels.slice(this.primary).map((p) => ({ id: p.id, label: p.title(), icon: this.icons[p.id], checked: p === this.active, run: () => this.show(p.id, false, true) }));
+    openMenu(items, this.side === "left" ? r.left : r.right - 220, r.bottom + 4, t("sidebar.more"), () => this.more.setAttribute("aria-expanded", "false"));
+  }
+  show(id: string, focusTab = false, focusPanel = false): void {
     const p = this.panels.find((x) => x.id === id);
     if (!p) return;
     this.active = p;
     this.render();
     if (focusTab) this.tabs.querySelector<HTMLElement>("[aria-selected=true]")?.focus();
+    // A panel picked from the "…" menu: focus its title, so that a screen
+    // reader names it and no control lights up before the user moves on.
+    if (focusPanel) (this.body.querySelector<HTMLElement>(".panel-heading") ?? this.body.querySelector<HTMLElement>("button, input, select, textarea, [tabindex='0']"))?.focus();
     void p.refresh();
   }
   refresh(): void {
@@ -159,6 +198,7 @@ class Sidebar {
   set hidden(v: boolean) {
     this.el.hidden = v;
     this.handle.hidden = v;
+    this.onToggle();
   }
 }
 
@@ -209,20 +249,23 @@ export class App implements NoteHost, PanelHost {
     commands.setOverrides(settings.keys);
     setExactMatch(settings.exactMatch === true);
     setLanguage(settings.language);
-    theme.apply(settings);
-    theme.watchSystem(() => theme.apply(this.settings));
-    // The desktop's accent, read now and again when the window comes back to
-    // the front (the user may have changed it in the system settings).
-    const readAccent = () =>
-      api
+    this.applyTheme();
+    theme.watchSystem(() => this.applyTheme());
+    // The desktop's accent, when the user follows it: read now and again when the
+    // window comes back to the front (it may have changed in the system settings).
+    const readAccent = () => {
+      if (this.settings.accent !== "system") return;
+      void api
         .systemAccent()
         .then((c) => {
-          theme.setSystemAccent(c);
-          theme.apply(this.settings);
+          theme.setDesktopAccent(c);
+          this.applyTheme();
         })
         .catch(() => undefined);
-    void readAccent();
-    window.addEventListener("focus", () => void readAccent());
+    };
+    this.readAccent = readAccent;
+    readAccent();
+    window.addEventListener("focus", readAccent);
     this.registerCommands();
     this.hover = new HoverPreview(
       {
@@ -317,7 +360,7 @@ export class App implements NoteHost, PanelHost {
   toggleBookmark(b: Bookmark): void {
     const { list, added } = toggleBookmark(this.bookmarks(), b);
     this.setBookmarks(list);
-    notice(t(added ? "bookmarks.added" : "bookmarks.removed"));
+    announce(t(added ? "bookmarks.added" : "bookmarks.removed"));
   }
 
   private bookmarksPanel(): BookmarksPanel {
@@ -674,7 +717,7 @@ export class App implements NoteHost, PanelHost {
     void this.applySnippets();
     this.buildLayout();
     await this.reloadListing();
-    notice(t("vault.opened", { name: info.name, n: info.notes, ms: info.ms.toFixed(0) }));
+    announce(t("vault.opened", { name: info.name, n: info.notes, ms: info.ms.toFixed(0) }));
     const saved = this.loadWorkspace();
     if (file) await this.open(file);
     else if (saved.length) for (const p of saved) await this.open(p, { newTab: true, focus: false });
@@ -763,7 +806,7 @@ export class App implements NoteHost, PanelHost {
     } else {
       const exists = this.listing.files.some((f) => f.path === r.name);
       if (exists) {
-        notice(t("uri.exists", { name: r.name }));
+        announce(t("uri.exists", { name: r.name }));
         await this.open(r.name);
         return true;
       }
@@ -825,7 +868,7 @@ export class App implements NoteHost, PanelHost {
     if (!name?.trim()) return;
     try {
       layouts.saveLayout(localStorage, this.info.root, name, this.currentLayout());
-      notice(t("layout.saved", { name: name.trim() }));
+      announce(t("layout.saved", { name: name.trim() }));
     } catch {
       notice(t("layout.full", { n: layouts.MAX_LAYOUTS }), "error");
     }
@@ -961,26 +1004,35 @@ export class App implements NoteHost, PanelHost {
       menu: (p, folder, x, y) => this.fileMenu(p, folder, x, y),
       move: (from, folder) => void this.moveTo(from, folder),
     });
-    const newNote = h("button", { type: "button", class: "icon", "aria-label": t("cmd.note-new"), title: t("cmd.note-new") }, "+");
-    newNote.addEventListener("click", () => void commands.run("note:new"));
-    const newFolder = h("button", { type: "button", class: "icon", "aria-label": t("cmd.folder-new"), title: t("cmd.folder-new") }, "⊞");
-    newFolder.addEventListener("click", () => void this.newFolder(""));
-    const sort = h("button", { type: "button", class: "icon", "aria-label": t("explorer.sort"), title: t("explorer.sort") }, "⇅");
-    sort.addEventListener("click", () => {
+    const newNote = iconButton("plus", t("cmd.note-new"), () => void commands.run("note:new"));
+    newNote.classList.add("keep");
+    const newFolder = iconButton("folderPlus", t("cmd.folder-new"), () => void this.newFolder(""));
+    const sort = iconButton("sort", t("explorer.sort"), () => {
       this.explorer.sort = this.explorer.sort === "name" ? "modified" : "name";
       this.explorer.render();
-      notice(t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified"));
+      sortLabel();
+      announce(t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified"));
     });
-    const collapse = h("button", { type: "button", class: "icon", "aria-label": t("explorer.collapse"), title: t("explorer.collapse") }, "⊟");
-    collapse.addEventListener("click", () => this.explorer.collapseAll());
+    // The tooltip says how the list is sorted now.
+    const sortLabel = () => {
+      const now = t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified");
+      sort.dataset.tip = `${t("explorer.sort")} · ${now}`;
+      sort.setAttribute("aria-description", now);
+    };
+    sortLabel();
+    const collapse = iconButton("collapse", t("explorer.collapse"), () => this.explorer.collapseAll());
     const filesPanel: Panel = { id: "files", el: this.explorer.el, title: () => t("explorer.title"), refresh: () => undefined };
     this.search = new SearchPanel(this);
     const tagsPanel = new TagsPanel((q) => this.searchFor(q));
     this.git = new GitPanel(this, () => this.saveAll());
     this.syncPanel = new SyncPanel(this, () => this.saveAll());
-    this.left = new Sidebar("left", [filesPanel, this.search, this.bookmarksPanel(), tagsPanel, new UnresolvedPanel(this), this.git, this.syncPanel], {
-      files: h("div", { class: "panel-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse),
-    });
+    this.left = new Sidebar(
+      "left",
+      [filesPanel, this.search, this.bookmarksPanel(), tagsPanel, new UnresolvedPanel(this), this.git, this.syncPanel],
+      { files: "files", search: "search", bookmarks: "bookmark", tags: "tag", unresolved: "unlinked", git: "git", sync: "sync" },
+      4,
+      { files: h("div", { class: "panel-toolbar files-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse) },
+    );
     this.calendarPanel = new CalendarPanel({
       openPeriodic: (p, d, newTab) => this.openPeriodic(p, d, newTab),
       vaultSettings: () => this.vaultSet,
@@ -989,12 +1041,30 @@ export class App implements NoteHost, PanelHost {
     // The panel of a previous layout (language change) stops its worker.
     this.localGraph?.destroy();
     this.localGraph = new LocalGraphPanel(this.graphHost());
-    this.right = new Sidebar("right", [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this), this.calendarPanel, this.localGraph]);
+    this.right = new Sidebar(
+      "right",
+      [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this), this.calendarPanel, this.localGraph],
+      { links: "links", outline: "outline", properties: "properties", history: "history", calendar: "calendar", localgraph: "graph" },
+      4,
+    );
     this.tabBar = h("div", { class: "tabbar", role: "tablist", "aria-label": t("tabs.label") });
-    this.header = h("div", { class: "view-header" });
+    // The view's own controls (Live preview / Source / Reading, and its menu) sit at the
+    // right of the tab row, and the two side bars' switches at its ends.
+    this.header = h("div", { class: "view-actions" });
+    const toggle = (side: Sidebar, name: IconName, cmd: string) => {
+      const c = commands.get(cmd)!;
+      const keys = commands.keysOf(c)[0];
+      const b = iconButton(name, c.name(), () => void commands.run(cmd), keys ? commands.keyLabel(keys) : undefined);
+      b.classList.add("sidebar-toggle");
+      const sync = () => b.setAttribute("aria-pressed", String(!side.hidden));
+      side.onToggle = sync;
+      sync();
+      return b;
+    };
     this.views = h("div", { class: "views" });
     this.status = h("footer", { class: "statusbar", role: "status", "aria-live": "off" });
-    this.mainPane = h("div", { class: "pane-main" }, this.tabBar, this.header, this.views);
+    const strip = h("div", { class: "tabstrip" }, toggle(this.left, "sidebarLeft", "view:left"), this.tabBar, this.header, toggle(this.right, "sidebarRight", "view:right"));
+    this.mainPane = h("div", { class: "pane-main" }, strip, this.views);
     this.panes = h("div", { class: "panes" }, this.mainPane);
     this.side = null;
     const center = h("main", { class: "center" }, this.panes);
@@ -1016,9 +1086,8 @@ export class App implements NoteHost, PanelHost {
   }
 
   private setTitle(): void {
-    const v = this.activeTab?.view;
-    const vault = this.info?.name ?? "";
-    this.platform.setTitle(v ? `${viewTitle(v)} — ${vault} — Tessella` : vault ? `${vault} — Tessella` : "Tessella");
+    // The window is just "Tessella": the note's name is already on its tab.
+    this.platform.setTitle("Tessella");
   }
 
   private countTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1031,15 +1100,15 @@ export class App implements NoteHost, PanelHost {
       const { words, chars } = countText(v.text());
       this.status.append(h("span", {}, t("status.words", { n: words })), h("span", {}, t("status.chars", { n: chars })));
     }
-    if (state) this.status.append(h("span", { class: "save-state" }, state));
+    // Words and characters only; a failed save and a failed sync show here too, and
+    // what an extension puts in the bar.
+    if (state === t("status.failed")) this.status.append(h("span", { class: "save-state error" }, state));
     for (const item of this.plugins?.statusItems() ?? []) this.status.append(h("span", { class: "plugin-status", title: item.plugin }, item.text));
-    if (this.syncState?.configured && this.info) {
-      const failed = !!this.syncState.last && !this.syncState.last.ok && !this.syncState.running;
-      const b = h("button", { type: "button", class: `sync-indicator${failed ? " error" : ""}` }, statusLine(this.syncState));
+    if (this.syncState?.configured && this.info && this.syncState.last && !this.syncState.last.ok && !this.syncState.running) {
+      const b = h("button", { type: "button", class: "sync-indicator error" }, statusLine(this.syncState));
       b.addEventListener("click", () => this.left.show("sync"));
       this.status.append(b);
     }
-    if (this.info) this.status.append(h("span", { class: "vault-name" }, this.info.name));
   }
 
   private renderTabs(): void {
@@ -1048,7 +1117,7 @@ export class App implements NoteHost, PanelHost {
       const selected = tab === this.activeTab;
       // A pointer target only: a control inside a tab is a nested control for
       // screen readers. From the keyboard, Delete (or Ctrl+W) closes the tab.
-      const close = h("span", { class: "tab-close", "aria-hidden": "true", title: t("tabs.close", { name: viewTitle(tab.view) }) }, "×");
+      const close = h("span", { class: "tab-close", "aria-hidden": "true", "data-tip": t("tabs.close", { name: viewTitle(tab.view) }) }, icon("close"));
       close.addEventListener("click", (e) => {
         e.stopPropagation();
         void this.closeTab(tab);
@@ -1072,37 +1141,11 @@ export class App implements NoteHost, PanelHost {
     }
   }
 
+  /** The view's controls at the right of the tab row: the view mode, then the note's menu. */
   private renderHeader(): void {
     clear(this.header);
     const v = this.activeTab?.view;
-    if (!v) return;
-    if (v instanceof GraphView) {
-      this.header.append(h("h2", { class: "view-title" }, t("graph.title")));
-      return;
-    }
-    const crumbs = h("nav", { class: "breadcrumbs", "aria-label": t("header.path") });
-    const dir = dirname(v.path);
-    if (dir) crumbs.append(h("span", { class: "muted" }, `${dir.replaceAll("/", " / ")} / `));
-    const title = h("input", { class: "title-input", type: "text", "aria-label": t("header.title"), spellcheck: "false" });
-    title.value = v instanceof NoteView ? basename(v.path) : v.path.slice(v.path.lastIndexOf("/") + 1);
-    title.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        v.focus();
-      } else if (e.key === "Escape") {
-        title.value = basename(v.path);
-        v.focus();
-      }
-    });
-    title.addEventListener("change", () => {
-      const name = title.value.trim();
-      if (!name || name === basename(v.path)) return;
-      const ext = v instanceof NoteView ? ".md" : "";
-      const dirPart = dirname(v.path);
-      void this.renameTo(v.path, `${dirPart ? `${dirPart}/` : ""}${name}${ext}`);
-    });
-    crumbs.append(title);
-    const actions = h("div", { class: "view-actions" });
+    if (!v || v instanceof GraphView) return;
     if (v instanceof NoteView) {
       const modes: [ViewMode, string][] = [
         ["live", t("mode.live")],
@@ -1110,20 +1153,32 @@ export class App implements NoteHost, PanelHost {
         ["reading", t("mode.reading")],
       ];
       const group = h("div", { class: "segmented", role: "radiogroup", "aria-label": t("mode.label") });
+      const buttons: HTMLButtonElement[] = [];
       for (const [m, label] of modes) {
-        const b = h("button", { type: "button", role: "radio", "aria-checked": String(v.mode === m) }, label);
+        const on = v.mode === m;
+        const b = h("button", { type: "button", role: "radio", "aria-checked": String(on), tabindex: on ? "0" : "-1" }, label);
         b.addEventListener("click", () => this.setMode(m));
+        buttons.push(b);
         group.append(b);
       }
-      actions.append(group);
+      // A radio group: one tab stop, arrows move the choice.
+      group.addEventListener("keydown", (e) => {
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        if (!step || i < 0) return;
+        e.preventDefault();
+        const next = (i + step + modes.length) % modes.length;
+        this.setMode(modes[next]![0]);
+        this.header.querySelectorAll<HTMLButtonElement>(".segmented [role=radio]")[next]?.focus();
+      });
+      this.header.append(group);
     }
-    const more = h("button", { type: "button", class: "icon", "aria-label": t("header.more"), "aria-haspopup": "menu" }, "⋯");
-    more.addEventListener("click", () => {
+    const more = iconButton("more", t("header.more"), () => {
       const r = more.getBoundingClientRect();
-      this.fileMenu(v.path, false, r.left, r.bottom);
+      this.fileMenu(v.path, false, r.right - 200, r.bottom + 4);
     });
-    actions.append(more);
-    this.header.append(crumbs, actions);
+    more.setAttribute("aria-haspopup", "menu");
+    this.header.append(more);
   }
 
   // ---------- Tabs and navigation ----------
@@ -1211,9 +1266,9 @@ export class App implements NoteHost, PanelHost {
     if (!view) return;
     const below = this.sideDir() === "below";
     const title = h("span", { class: "pane-title" }, view instanceof GraphView ? t("graph.title") : basename(path));
-    const close = h("button", { type: "button", class: "icon", "aria-label": t("pane.close"), title: t("pane.close") }, "✕");
+    const close = h("button", { type: "button", class: "icon", "aria-label": t("pane.close"), title: t("pane.close") }, icon("close"));
     close.addEventListener("click", () => void this.closeSide());
-    const swap = h("button", { type: "button", class: "icon", "aria-label": t("pane.toMain"), title: t("pane.toMain") }, "⇤");
+    const swap = h("button", { type: "button", class: "icon", "aria-label": t("pane.toMain"), title: t("pane.toMain") }, icon("toMain"));
     swap.addEventListener("click", async () => {
       const p = view.path;
       await this.closeSide();
@@ -1335,7 +1390,7 @@ export class App implements NoteHost, PanelHost {
       return;
     }
     await this.open(path, { newTab });
-    notice(t("note.created", { name: basename(path) }));
+    announce(t("note.created", { name: basename(path) }));
   }
 
   /** What the PDF viewer needs: the companion note of highlights (P07). */
@@ -1357,7 +1412,7 @@ export class App implements NoteHost, PanelHost {
       },
       open: (p) => this.open(p, { newTab: true }),
       ask: (label) => prompt(label, "", t("pdf.highlight")),
-      notice: (text, error) => notice(text, error ? "error" : "info"),
+      notice: (text, error) => (error ? notice(text, "error") : announce(text)),
     };
   }
 
@@ -1590,6 +1645,17 @@ export class App implements NoteHost, PanelHost {
   }
   private vaultSaved: Promise<void> = Promise.resolve();
   private vaultSaves = 0;
+  private readAccent: () => void = () => undefined;
+  private windowMode: theme.Mode | null = null;
+
+  /** Applies the theme to the page, and the matching light or dark variant to the window frame. */
+  private applyTheme(): void {
+    const mode = theme.apply(this.settings);
+    if (mode !== this.windowMode) {
+      this.windowMode = mode;
+      void api.windowTheme(mode).catch(() => undefined);
+    }
+  }
 
   private replaceHost() {
     return {
@@ -1626,7 +1692,7 @@ export class App implements NoteHost, PanelHost {
       if (ev.state.sliceDoc(from, to) === text) ev.dispatch({ changes: { from, to, insert: link }, selection: { anchor: from + link.length } });
       else ev.dispatch(ev.state.replaceSelection(link));
       await view.save();
-      notice(t("extract.done", { name: basename(path) }));
+      announce(t("extract.done", { name: basename(path) }));
     } catch (e) {
       notice(String(e), "error");
     }
@@ -1661,7 +1727,7 @@ export class App implements NoteHost, PanelHost {
       this.setBookmarks(moveInBookmarks(this.bookmarks(), from, target));
       await this.reloadListing();
       await this.open(target);
-      notice(t("merge.done", { from: basename(from), into: basename(target) }));
+      announce(t("merge.done", { from: basename(from), into: basename(target) }));
     }
   }
 
@@ -1736,9 +1802,9 @@ export class App implements NoteHost, PanelHost {
     await api.createNote(path, "");
     await this.reloadListing();
     await this.open(path, { newTab: true });
-    const input = this.header.querySelector<HTMLInputElement>(".title-input");
-    input?.focus();
-    input?.select();
+    // Name it now: the name field opens with "Untitled" selected; Escape keeps it.
+    await this.renamePrompt(path);
+    this.current()?.focus();
   }
 
   async newFolder(parent: string): Promise<void> {
@@ -1902,7 +1968,7 @@ export class App implements NoteHost, PanelHost {
       }
       await api.delete(path);
       await this.reloadListing();
-      notice(t("delete.done", { name: basename(path) }));
+      announce(t("delete.done", { name: basename(path) }));
     } catch (e) {
       notice(String(e), "error", 8000);
     }
@@ -1960,7 +2026,8 @@ export class App implements NoteHost, PanelHost {
     this.settings = await api.settingsSet(s);
     commands.setOverrides(this.settings.keys);
     setExactMatch(this.settings.exactMatch === true);
-    theme.apply(this.settings);
+    this.applyTheme();
+    if (this.settings.accent === "system" && before.accent !== "system") this.readAccent();
     for (const tab of this.tabs) if (tab.view instanceof GraphView) tab.view.restyle();
     this.localGraph.graph?.restyle();
     if (before.gitAutoCommitMinutes !== this.settings.gitAutoCommitMinutes) this.scheduleGit();
@@ -2063,7 +2130,7 @@ export class App implements NoteHost, PanelHost {
         when: vault,
         run: () =>
           this.chooseLayout(async (name) => {
-            if (this.info && layouts.deleteLayout(localStorage, this.info.root, name)) notice(t("layout.deleted", { name }));
+            if (this.info && layouts.deleteLayout(localStorage, this.info.root, name)) announce(t("layout.deleted", { name }));
           }),
       },
       { id: "app:keys", name: () => t("cmd.app-keys"), run: () => this.editShortcuts() },

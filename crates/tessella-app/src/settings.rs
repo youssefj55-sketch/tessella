@@ -13,7 +13,7 @@ pub struct Settings {
     pub language: String,
     /// "system", "light" or "dark".
     pub theme: String,
-    /// Accent colour as #rrggbb; empty = the system's accent.
+    /// Accent colour as #rrggbb; `system` = the desktop's accent; empty = the theme's own.
     pub accent: String,
     pub font_size: u8,
     pub readable_width: bool,
@@ -102,7 +102,7 @@ impl Settings {
         let hex = self.accent.len() == 7
             && self.accent.starts_with('#')
             && self.accent[1..].chars().all(|c| c.is_ascii_hexdigit());
-        if !hex {
+        if !hex && self.accent != "system" {
             self.accent.clear();
         }
         self.font_size = self.font_size.clamp(10, 32);

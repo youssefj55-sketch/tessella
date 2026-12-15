@@ -11,7 +11,7 @@ import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/sea
 /** Editor bindings left to the application's own commands. */
 const APP_KEYS = new Set(["Mod-g", "Mod-Shift-l"]);
 import { Annotation, Compartment, EditorSelection, EditorState, type Extension, type StateCommand, type Transaction } from "@codemirror/state";
-import { drawSelection, dropCursor, EditorView, highlightActiveLine, keymap, lineNumbers, rectangularSelection, crosshairCursor, highlightSpecialChars } from "@codemirror/view";
+import { drawSelection, dropCursor, EditorView, keymap, lineNumbers, rectangularSelection, crosshairCursor, highlightSpecialChars } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { linkCompletion, tagCompletion, type CompletionSource } from "./complete";
 import { frontmatterPreview, frontmatterRange, linkClicks, livePreview, previewHost, type PreviewHost } from "./livepreview";
@@ -147,7 +147,9 @@ function modeExtensions(mode: Mode): Extension {
 /** Proportional text in the editor (CodeMirror defaults to monospace). */
 const baseTheme = EditorView.theme({
   "&": { fontSize: "var(--font-size)" },
-  ".cm-scroller": { fontFamily: "var(--font-text)", lineHeight: "1.6" },
+  ".cm-scroller": { fontFamily: "var(--font-text)", lineHeight: "1.65" },
+  // Here rather than in styles.css: CodeMirror's own padding would win there.
+  ".cm-content": { padding: "48px 32px 40vh" },
 });
 
 export interface Editor {
@@ -196,7 +198,6 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
       closeBrackets(),
       rectangularSelection(),
       crosshairCursor(),
-      highlightActiveLine(),
       highlightSelectionMatches(),
       search({ top: true }),
       EditorView.lineWrapping,

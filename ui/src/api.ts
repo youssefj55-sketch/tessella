@@ -72,6 +72,7 @@ export type UriOutcome = { kind: "ok"; request: UriRequest } | { kind: "error"; 
 export interface Settings {
   language: "auto" | "fr" | "en";
   theme: "system" | "light" | "dark";
+  /** #rrggbb, "system" for the desktop's accent, or "" for the theme's own. */
   accent: string;
   fontSize: number;
   readableWidth: boolean;
@@ -361,8 +362,9 @@ export const api = {
   vaultClose: () => c<null>("vault_close"),
   saveCache: () => c<null>("vault_save_cache"),
   audioArm: (on: boolean) => c<null>("audio_arm", { on }).then(() => undefined),
-  takePendingUri: () => c<UriOutcome | null>("take_pending_uri"),
   systemAccent: () => c<string | null>("system_accent"),
+  windowTheme: (mode: "light" | "dark") => c<null>("window_theme", { mode }).then(() => undefined),
+  takePendingUri: () => c<UriOutcome | null>("take_pending_uri"),
   benchMark: (label: string) => c<null>("bench_mark", { label }),
   takePendingOpen: () => c<[string, string | null] | null>("take_pending_open"),
   settingsGet: () => c<Settings>("settings_get"),

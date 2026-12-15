@@ -5,7 +5,7 @@
 import { api, isSyncFailure, type SyncConfig, type SyncIntro, type SyncLastRun, type SyncStatus } from "../api";
 import { formatTime, t } from "../i18n";
 import { basename, clear, h } from "./dom";
-import { confirm, notice } from "./modal";
+import { announce, confirm, notice } from "./modal";
 import type { Panel, PanelHost } from "./panels";
 
 type Mode = "status" | "create" | "join";
@@ -244,7 +244,7 @@ export class SyncPanel implements Panel {
     const copy = h("button", { type: "button" }, t("sync.copy"));
     copy.addEventListener("click", () => {
       void navigator.clipboard?.writeText(s.joinCode).then(
-        () => notice(t("sync.copied")),
+        () => announce(t("sync.copied")),
         () => code.select(),
       );
     });
@@ -270,7 +270,7 @@ export class SyncPanel implements Panel {
       const next: SyncConfig = { enabled: auto.checked, lan: lan.checked, intervalSecs: Number(every.value), server: server.value.trim() || null };
       void api.syncSetConfig(next).then(
         (st) => {
-          notice(t("sync.saved"));
+          announce(t("sync.saved"));
           this.update(st);
         },
         (e: unknown) => notice(syncError(e), "error", 10000),
@@ -307,7 +307,7 @@ export class SyncPanel implements Panel {
       const st = await api.syncLeave();
       this.mode = "status";
       await this.refresh();
-      if (!st.configured) notice(t("sync.left"));
+      if (!st.configured) announce(t("sync.left"));
     } catch (e) {
       notice(syncError(e), "error", 10000);
     }

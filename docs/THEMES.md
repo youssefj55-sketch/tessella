@@ -40,29 +40,63 @@ Le mode suit le réglage Thème (système, clair, sombre).
 
 ### Couleurs de base
 
+Chaque mode, clair et sombre, donne sa valeur à chaque couleur ; les tailles et
+les espacements sont les mêmes dans les deux, seules les couleurs changent.
+
 | Variable | Rôle |
 |---|---|
-| `--bg` | fond des notes et des vues |
-| `--bg-side` | fond des barres latérales |
-| `--bg-raised` | boutons, menus, fenêtres, cartes |
+| `--bg` | fond de l'éditeur et des vues |
+| `--bg-side` | fond des panneaux, de la rangée d'onglets, de la barre d'état et de la barre de titre |
+| `--bg-raised` | menus, fenêtres, infobulles, notifications |
 | `--bg-hover` | survol d'une ligne ou d'un bouton (couleur transparente) |
+| `--bg-select` | ligne ou onglet sélectionné (gris neutre transparent) |
+| `--text-select` | texte sélectionné dans une note |
 | `--bg-code` | fond du code et des blocs de code |
-| `--border` | traits et bordures |
+| `--sep` | séparateur, là où il est indispensable |
+| `--sep-strong` | trait plus net : bord d'un panneau qu'on fait glisser, citations, encadrés |
+| `--border` | ancien nom de `--sep`, gardé pour les thèmes existants |
+| `--field` | fond des champs, des boutons et des cartes |
+| `--field-line` | contour d'un champ survolé, d'une étiquette |
+| `--seg-bg` | fond du contrôle segmenté (Aperçu en direct, Source, Lecture) |
+| `--seg-active` | segment choisi |
+| `--seg-shadow` | ombre du segment choisi (mode clair) |
+| `--btn-strong-bg` | fond du bouton principal d'une fenêtre |
+| `--btn-strong-text` | texte de ce bouton |
+| `--check` | cases à cocher et curseurs |
 | `--text` | texte |
 | `--text-muted` | texte secondaire |
 | `--mark` | surlignage `==texte==` et résultats de recherche |
-| `--link` | liens |
+| `--link` | liens (l'accent par défaut) |
 | `--tag` | étiquettes `#tag` |
 | `--danger` | erreurs, suppressions |
+| `--on-danger` | texte posé sur `--danger` |
 | `--success` | réussites |
+| `--warning` | avertissements |
+| `--overlay` | voile derrière une fenêtre |
+| `--shadow-pop` | ombre des menus, infobulles et notifications |
+| `--shadow-dialog` | ombre des fenêtres |
+| `--shadow-card` | ombre des cartes du canvas et des pages PDF |
 
 ### Accent
 
-`--accent`, `--accent-bg` (fond des boutons principaux) et `--on-accent` (texte
-posé sur `--accent-bg`) viennent du réglage Couleur d'accent ou de celle du bureau.
-Tessella les écrit sur l'élément racine et choisit `--on-accent` pour garder un
-contraste d'au moins 4,5:1. Pour les imposer quand même, il faut `!important` ;
-mieux vaut alors vérifier le contraste soi-même.
+`--accent` est réservé aux liens, au curseur et au focus clavier. Par défaut c'est
+celui du thème (#A84B24 en clair, #E08A5B en sombre). Le réglage Couleur d'accent
+peut prendre celle du bureau ou une couleur choisie, que Tessella écrit alors sur
+l'élément racine à la place de celle du thème.
+
+### Code et formats
+
+| Variable | Rôle |
+|---|---|
+| `--code-keyword` | mots-clés dans un bloc de code |
+| `--code-string` | chaînes |
+| `--code-number` | nombres |
+| `--code-def` | définitions |
+| `--callout-warning` | encadrés d'avertissement |
+| `--callout-success` | encadrés de réussite et d'astuce |
+| `--paper` | fond d'une page PDF et de l'impression |
+| `--pdf-mark` | passages surlignés dans un PDF |
+| `--print-text` | texte à l'impression |
 
 ### Texte et formes
 
@@ -71,8 +105,9 @@ mieux vaut alors vérifier le contraste soi-même.
 | `--font-ui` | police de l'interface |
 | `--font-text` | police des notes |
 | `--font-mono` | police du code |
-| `--font-size` | taille du texte des notes (écrite par le réglage Taille du texte, comme l'accent) |
+| `--font-size` | taille du texte des notes (écrite par le réglage Taille du texte) |
 | `--radius` | arrondi des coins |
+| `--ease` | durée et courbe des transitions (160 ms) |
 | `--focus` | contour du focus clavier (laisser bien visible : il sert à la navigation au clavier et à Orca) |
 
 ### Graphe
