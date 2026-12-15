@@ -53,6 +53,19 @@ def main():
         if q["median_ms"] > BUDGET_MS:
             problems.append(f"{q['query']!r} {q['median_ms']:.1f} ms > {BUDGET_MS} ms budget")
         print(line)
+    # The quick switcher (F63), fuzzy and exact.
+    old_sw = {(q["query"], q["exact"]): q for q in base.get("switcher", [])}
+    for q in now.get("switcher", []):
+        b = old_sw.get((q["query"], q["exact"]))
+        kind = "exact" if q["exact"] else "fuzzy"
+        line = f"switcher {kind} {q['query']!r}: {q['median_ms']:.2f} ms, {q['results']} results"
+        if b:
+            line += f" (baseline {b['median_ms']:.2f} ms)"
+            if q["median_ms"] > max(b["median_ms"], 1.0) * a.factor:
+                problems.append(f"switcher {q['query']!r} {q['median_ms']:.2f} ms > {a.factor} x baseline")
+            if q["results"] != b["results"]:
+                problems.append(f"switcher {q['query']!r} returned {q['results']} results instead of {b['results']}")
+        print(line)
     if problems:
         print("\nperformance check failed:\n  " + "\n  ".join(problems))
         return 1

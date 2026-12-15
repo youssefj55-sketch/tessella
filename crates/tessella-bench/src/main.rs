@@ -285,6 +285,31 @@ fn bench_search(idx: &Index, runs: usize) -> serde_json::Value {
     serde_json::Value::Array(rows)
 }
 
+/// Quick-switcher queries (F63): a full name, a fuzzy abbreviation, a
+/// folder and name, and one that matches nothing.
+const SWITCHER_QUERIES: &[&str] = &["note 058346", "nt5834", "d1/d6 note", "zzzq"];
+
+/// The quick switcher over every file and alias, as the app runs it, fuzzy
+/// and exact (P18).
+fn bench_switcher(idx: &Index, runs: usize) -> serde_json::Value {
+    let mut rows = Vec::new();
+    for exact in [false, true] {
+        for q in SWITCHER_QUERIES {
+            let mut times = Vec::new();
+            let mut count = 0;
+            for _ in 0..runs {
+                let t = Instant::now();
+                let r = idx.switcher(q, 50, exact);
+                times.push(t.elapsed().as_secs_f64() * 1000.0);
+                count = r.len();
+            }
+            let max = times.iter().cloned().fold(0.0, f64::max);
+            rows.push(serde_json::json!({"query": q, "exact": exact, "results": count, "median_ms": median(&mut times), "max_ms": max}));
+        }
+    }
+    serde_json::Value::Array(rows)
+}
+
 const TQL_QUERIES: &[&str] = &[
     "LIST FROM #t7 LIMIT 50",
     "TABLE status, score FROM #t3 WHERE score > 50 SORT score DESC LIMIT 50",
@@ -485,10 +510,11 @@ fn main() {
             let (idx, iv) = bench_index(Path::new(&args[2]));
             let sv = bench_search(&idx, runs);
             let tv = bench_tql(&idx, runs);
+            let wv = bench_switcher(&idx, runs);
             println!(
                 "{}",
                 serde_json::to_string_pretty(
-                    &serde_json::json!({"index": iv, "search": sv, "tql": tv})
+                    &serde_json::json!({"index": iv, "search": sv, "tql": tv, "switcher": wv})
                 )
                 .unwrap()
             );

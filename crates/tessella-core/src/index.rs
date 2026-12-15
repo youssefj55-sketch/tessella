@@ -25,6 +25,18 @@ pub type FileId = u32;
 /// Sentinel for "no file".
 pub const NO_FILE: FileId = FileId::MAX;
 
+/// One match of the quick switcher.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwitchMatch {
+    pub path: String,
+    /// What matched: the path without `.md`, or an alias.
+    pub label: String,
+    pub is_alias: bool,
+    pub score: i64,
+    /// Matched character positions in `label`.
+    pub positions: Vec<usize>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LinkRec {
     /// Target as written (interned, original case), without subpath.
@@ -941,6 +953,51 @@ impl Index {
             .collect()
     }
 
+    /// Matches for the quick switcher (F63): every file by its path without
+    /// `.md`, and every alias, best first, at most `limit`. `exact` asks for
+    /// whole words instead of fuzzy matching (P18).
+    pub fn switcher(&self, q: &str, limit: usize, exact: bool) -> Vec<SwitchMatch> {
+        let matcher = if exact {
+            crate::fuzzy::exact
+        } else {
+            crate::fuzzy::score
+        };
+        let mut out: Vec<SwitchMatch> = Vec::new();
+        for f in self.files() {
+            let shown = f.path.strip_suffix(".md").unwrap_or(&f.path);
+            if let Some(m) = matcher(q, shown, crate::fuzzy::name_start(shown)) {
+                out.push(SwitchMatch {
+                    path: f.path.clone(),
+                    label: shown.to_string(),
+                    is_alias: false,
+                    score: m.score,
+                    positions: m.positions,
+                });
+            }
+        }
+        for (_, path, note) in self.notes() {
+            for a in note.aliases.iter() {
+                if let Some(m) = matcher(q, a, 0) {
+                    out.push(SwitchMatch {
+                        path: path.to_string(),
+                        label: a.to_string(),
+                        is_alias: true,
+                        score: m.score - 5,
+                        positions: m.positions,
+                    });
+                }
+            }
+        }
+        out.sort_by(|a, b| {
+            b.score
+                .cmp(&a.score)
+                .then_with(|| a.label.len().cmp(&b.label.len()))
+                .then_with(|| a.path.cmp(&b.path))
+        });
+        out.truncate(limit);
+        out
+    }
+
     /// Attachments (anything but notes, canvases and bases) that nothing in
     /// the vault uses (P29), sorted by path. A file counts as used when a
     /// note links or embeds it, and also, to stay on the safe side, when its
@@ -1434,6 +1491,23 @@ mod tests {
         );
         assert_eq!(idx.file_count(), 6);
         assert_eq!(idx.files().count(), 6);
+    }
+
+    #[test]
+    fn switcher_matches_paths_and_aliases() {
+        let (_d, idx) = vault_with(&[
+            ("Projets/Réunion.md", "---\naliases: [Point hebdo]\n---\n"),
+            ("Recettes.md", ""),
+            ("img.png", "x"),
+        ]);
+        let m = idx.switcher("reun", 10, false);
+        assert_eq!(m[0].label, "Projets/Réunion");
+        assert_eq!(m[0].positions, vec![8, 9, 10, 11]);
+        let a = idx.switcher("hebdo", 10, false);
+        assert!(a[0].is_alias && a[0].path == "Projets/Réunion.md");
+        assert_eq!(idx.switcher("rc", 1, false).len(), 1);
+        assert!(idx.switcher("rcts", 10, true).is_empty());
+        assert_eq!(idx.switcher("png", 10, true)[0].path, "img.png");
     }
 
     #[test]

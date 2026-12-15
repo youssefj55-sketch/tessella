@@ -18,7 +18,7 @@ use tessella_core::template::{self, Prompt};
 use tessella_core::tql::{self, TqlResult};
 use tessella_core::vault::{self, FileKind, Vault};
 use tessella_core::watch::{FsChange, OwnWrites};
-use tessella_core::{cache, fuzzy, propedit, Error};
+use tessella_core::{cache, propedit, Error};
 
 use crate::settings::VaultSettings;
 
@@ -1086,8 +1086,6 @@ impl Workspace {
     /// Notes and aliases for the quick switcher. `exact` asks for whole
     /// words instead of fuzzy matching (a setting).
     pub fn switcher(&self, q: &str, limit: usize, exact: bool) -> Vec<SwitchItem> {
-        let matcher = if exact { fuzzy::exact } else { fuzzy::score };
-        let mut out: Vec<SwitchItem> = Vec::new();
         if q.trim().is_empty() {
             // Most recently modified first.
             let mut files: Vec<_> = self
@@ -1108,39 +1106,17 @@ impl Workspace {
                 })
                 .collect();
         }
-        for f in self.index.files() {
-            let shown = f.path.strip_suffix(".md").unwrap_or(&f.path);
-            if let Some(m) = matcher(q, shown, fuzzy::name_start(shown)) {
-                out.push(SwitchItem {
-                    path: f.path.clone(),
-                    label: shown.to_string(),
-                    is_alias: false,
-                    positions: m.positions,
-                    score: m.score,
-                });
-            }
-        }
-        for (_, path, note) in self.index.notes() {
-            for a in note.aliases.iter() {
-                if let Some(m) = matcher(q, a, 0) {
-                    out.push(SwitchItem {
-                        path: path.to_string(),
-                        label: a.to_string(),
-                        is_alias: true,
-                        positions: m.positions,
-                        score: m.score - 5,
-                    });
-                }
-            }
-        }
-        out.sort_by(|a, b| {
-            b.score
-                .cmp(&a.score)
-                .then_with(|| a.label.len().cmp(&b.label.len()))
-                .then_with(|| a.path.cmp(&b.path))
-        });
-        out.truncate(limit);
-        out
+        self.index
+            .switcher(q, limit, exact)
+            .into_iter()
+            .map(|m| SwitchItem {
+                path: m.path,
+                label: m.label,
+                is_alias: m.is_alias,
+                positions: m.positions,
+                score: m.score,
+            })
+            .collect()
     }
 
     pub fn backlinks(&self, path: &str) -> Vec<BacklinkHit> {
