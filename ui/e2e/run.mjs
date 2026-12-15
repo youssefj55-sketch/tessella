@@ -271,6 +271,14 @@ try {
     await sleep(500);
     const sections = await exec("return document.querySelectorAll('.links-panel .panel-section').length");
     if (sections !== 3) throw new Error(`${sections} sections, expected 3`);
+    // Every mention linked at once (F17), each note saved once.
+    write("Mentions.md", "Bienvenue ici, et bienvenue là.\n");
+    await until("two mentions", () => exec("return [...document.querySelectorAll('.links-panel button')].some((b) => /\\(3\\)|\\b3\\b/.test(b.textContent))"), 10000);
+    await exec("[...document.querySelectorAll('.links-panel button')].find((b) => /\\(3\\)|\\b3\\b/.test(b.textContent)).click(); return true;");
+    await until("confirm", () => exec("return document.querySelector('.modal-buttons .primary') !== null"));
+    await clickOnce(".modal-buttons .primary");
+    await until("linked", () => read("Mentions.md") === "[[Bienvenue]] ici, et [[Bienvenue|bienvenue]] là.\n" && read("Projets/Roadmap.md").includes("Mentionne [[Bienvenue]] sans lien."));
+    await until("panel emptied", () => exec("return document.querySelector('.links-panel')?.textContent.includes('Une idée liée') && !document.querySelector('.links-panel')?.textContent.includes('Mentionne Bienvenue')"));
   });
 
   await test("search finds text and shows the time", async () => {

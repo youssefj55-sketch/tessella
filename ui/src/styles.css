@@ -2579,3 +2579,7 @@ a.remote-image::before {
 .recorder-time { font-variant-numeric: tabular-nums; min-width: 3.5em; }
 @keyframes recorder-pulse { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .recorder-dot { animation: none; } }
+
+.panel-actions {
+  margin: 2px 0 8px;
+}

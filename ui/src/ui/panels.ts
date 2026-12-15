@@ -38,6 +38,23 @@ function lineButton(text: string, onClick: (e: MouseEvent) => void, extra?: Node
   return b;
 }
 
+/**
+ * Turns mentions (UTF-8 byte ranges of `text`) into wikilinks to `name`, keeping
+ * the words as they were written. Overlapping mentions after the first are left.
+ */
+export function linkMentions(text: string, hits: { start: number; end: number }[], name: string): string {
+  const spans = hits
+    .map((m) => ({ from: byteToIndex(text, m.start), to: byteToIndex(text, m.end) }))
+    .sort((a, b) => a.from - b.from)
+    .filter((m, i, all) => i === 0 || m.from >= all[i - 1].to);
+  let out = text;
+  for (const { from, to } of spans.reverse()) {
+    const shown = text.slice(from, to);
+    out = out.slice(0, from) + (name === shown ? `[[${name}]]` : `[[${name}|${shown}]]`) + out.slice(to);
+  }
+  return out;
+}
+
 /** Converts a UTF-8 byte offset into a JS string index. */
 export function byteToIndex(text: string, byte: number): number {
   const enc = new TextEncoder();
@@ -209,25 +226,36 @@ export class LinksPanel implements Panel {
     }
     if (out.length === 0) outList.append(h("li", { class: "muted" }, t("links.noOutgoing")));
     const unlinkedList = h("div", {});
+    if (unlinked.length > 1) {
+      const all = h("button", { type: "button", class: "small" }, t("links.linkAll", { n: unlinked.length }));
+      all.addEventListener("click", async () => {
+        const sources = new Set(unlinked.map((m) => m.source));
+        const ok = await confirm(t("links.linkAllTitle"), t("links.linkAllBody", { n: unlinked.length, files: sources.size }), t("links.linkAllYes"));
+        if (ok) await this.link(unlinked, path);
+      });
+      unlinkedList.append(h("div", { class: "panel-actions" }, all));
+    }
     for (const m of unlinked) unlinkedList.append(this.mention(m, path));
     if (unlinked.length === 0) unlinkedList.append(h("p", { class: "muted" }, t("links.noUnlinked")));
     this.el.append(section(t("links.backlinks"), back.length, backList), section(t("links.outgoing"), out.length, outList), section(t("links.unlinked"), unlinked.length, unlinkedList));
   }
 
+  /** Links mentions, one save per note; the positions are from the last refresh. */
+  private async link(mentions: MentionHit[], target: string): Promise<void> {
+    const name = this.host.linkText(target);
+    const bySource = new Map<string, MentionHit[]>();
+    for (const m of mentions) bySource.set(m.source, [...(bySource.get(m.source) ?? []), m]);
+    for (const [source, hits] of bySource) {
+      const data = await api.read(source);
+      const out = await api.save(source, linkMentions(data.text, hits, name), data.text);
+      if (out.status === "conflict-copy") notice(t("save.conflict", { copy: out.copy }), "error");
+    }
+    await this.refresh();
+  }
+
   private mention(m: MentionHit, target: string): HTMLElement {
     const link = h("button", { type: "button", class: "small" }, t("links.link"));
-    link.addEventListener("click", async () => {
-      const data = await api.read(m.source);
-      const from = byteToIndex(data.text, m.start);
-      const to = byteToIndex(data.text, m.end);
-      const shown = data.text.slice(from, to);
-      const name = this.host.linkText(target);
-      const linkText = name === shown ? `[[${name}]]` : `[[${name}|${shown}]]`;
-      const text = data.text.slice(0, from) + linkText + data.text.slice(to);
-      const out = await api.save(m.source, text, data.text);
-      if (out.status === "conflict-copy") notice(t("save.conflict", { copy: out.copy }), "error");
-      await this.refresh();
-    });
+    link.addEventListener("click", () => void this.link([m], target));
     return h("div", { class: "result" }, h("div", { class: "result-file" }, basename(m.source)), h("div", { class: "mention" }, lineButton(m.context, (e) => void this.host.open(m.source, { line: m.line, newTab: e.ctrlKey })), link));
   }
 }
