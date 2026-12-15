@@ -1161,6 +1161,20 @@ impl Workspace {
             .collect()
     }
 
+    /// Attachments that nothing in the vault uses (P29).
+    pub fn unused_attachments(&self) -> Vec<FileInfo> {
+        self.index
+            .unused_attachments()
+            .into_iter()
+            .map(|f| FileInfo {
+                path: f.path,
+                kind: kind_name(f.kind),
+                size: f.size,
+                mtime: f.mtime,
+            })
+            .collect()
+    }
+
     /// Every unresolved link target of the vault, the most linked first.
     pub fn unresolved_links(&self) -> Vec<UnresolvedLink> {
         let mut out: Vec<UnresolvedLink> = self

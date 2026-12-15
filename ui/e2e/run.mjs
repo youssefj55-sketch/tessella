@@ -890,6 +890,21 @@ try {
     await keys(ENTER);
     await until(`open ${name}`, () => exec("return document.querySelector('.title-input')?.value === arguments[0]", name));
   };
+
+  await test("unused attachments go to the system trash (P29)", async () => {
+    write("orpheline.png", "not really a picture");
+    await until("indexed", () => exec("return !!document.querySelector(\".tree [data-path='orpheline.png']\")"));
+    await palette("Unused attachments");
+    await until("listed", () => exec("return [...document.querySelectorAll('.unused-list .link-button')].some((b) => b.textContent === 'orpheline.png')"));
+    // Untick everything but the new file, so the fixture's files stay.
+    await exec("for (const li of document.querySelectorAll('.unused-list li')) { const b = li.querySelector('input'); if (li.querySelector('.link-button').textContent !== 'orpheline.png' && b.checked) b.click(); } return true;");
+    await until("one ticked", () => exec("return /Move 1 file/.test(document.querySelector('.unused-attachments button.danger')?.textContent ?? '')"));
+    await exec("document.querySelector('.unused-attachments button.danger').click(); return true;");
+    await until("asked", () => exec("return [...document.querySelectorAll('.modal button.danger')].some((b) => b.textContent === 'Move to the trash')"));
+    await exec("[...document.querySelectorAll('.modal button.danger')].find((b) => b.textContent === 'Move to the trash').click(); return true;");
+    await until("gone from the vault", () => !existsSync(join(vault, "orpheline.png")));
+    await keys("\uE00C");
+  });
   const noModal = () => until("dialog closed", () => exec("return document.querySelector('.modal') === null"));
 
   await test("find and replace in all notes, with preview and undo", async () => {

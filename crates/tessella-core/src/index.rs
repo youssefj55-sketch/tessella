@@ -941,6 +941,43 @@ impl Index {
             .collect()
     }
 
+    /// Attachments (anything but notes, canvases and bases) that nothing in
+    /// the vault uses (P29), sorted by path. A file counts as used when a
+    /// note links or embeds it, and also, to stay on the safe side, when its
+    /// name appears anywhere in the text of a note, a canvas or a base: that
+    /// covers canvas cards, HTML `<img>` tags and paths that the link syntax
+    /// does not see. Reads every note once.
+    pub fn unused_attachments(&self) -> Vec<FileEntry> {
+        let mut unused: Vec<FileEntry> = self
+            .files()
+            .filter(|f| !matches!(f.kind, FileKind::Note | FileKind::Canvas | FileKind::Base))
+            .filter(|f| self.backlink_count(&f.path) == 0)
+            .cloned()
+            .collect();
+        if unused.is_empty() {
+            return unused;
+        }
+        let texts: Vec<String> = self
+            .files()
+            .filter(|f| matches!(f.kind, FileKind::Note | FileKind::Canvas | FileKind::Base))
+            .map(|f| f.path.clone())
+            .collect();
+        for path in texts {
+            let Ok(text) = self.vault.read_text(&path) else {
+                continue;
+            };
+            unused.retain(|f| {
+                let name = f.path.rsplit('/').next().unwrap_or(&f.path);
+                !(text.contains(name) || text.contains(&name.replace(' ', "%20")))
+            });
+            if unused.is_empty() {
+                break;
+            }
+        }
+        unused.sort_by(|a, b| a.path.cmp(&b.path));
+        unused
+    }
+
     /// Unresolved link targets across the vault: (target as written, sources).
     pub fn unresolved(&self) -> Vec<(String, Vec<String>)> {
         let mut m: BTreeMap<String, (String, HashSet<&str>)> = BTreeMap::new();
@@ -1397,6 +1434,30 @@ mod tests {
         );
         assert_eq!(idx.file_count(), 6);
         assert_eq!(idx.files().count(), 6);
+    }
+
+    #[test]
+    fn unused_attachments_only_when_nothing_names_them() {
+        let (_d, idx) = vault_with(&[
+            ("A.md", "![[used.png]] and ![doc](files/My%20Doc.pdf)"),
+            ("B.md", "<img src=\"html.jpg\">"),
+            (
+                "C.canvas",
+                r#"{"nodes":[{"id":"1","type":"file","file":"img/board.png","x":0,"y":0,"width":1,"height":1}],"edges":[]}"#,
+            ),
+            ("used.png", "x"),
+            ("files/My Doc.pdf", "x"),
+            ("html.jpg", "x"),
+            ("img/board.png", "x"),
+            ("old/orphan.png", "x"),
+            ("song.mp3", "x"),
+        ]);
+        let unused: Vec<String> = idx
+            .unused_attachments()
+            .into_iter()
+            .map(|f| f.path)
+            .collect();
+        assert_eq!(unused, vec!["old/orphan.png", "song.mp3"]);
     }
 
     #[test]

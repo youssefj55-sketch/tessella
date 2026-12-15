@@ -13,6 +13,7 @@ import { openMenu } from "./ui/menu";
 import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
+import { openUnusedAttachments } from "./ui/unused";
 import { statusLine, SyncPanel, syncNotice } from "./ui/sync";
 import { HistoryPanel, LinksPanel, OutlinePanel, type Panel, type PanelHost, PropertiesPanel, SearchPanel, TagsPanel, UnresolvedPanel } from "./ui/panels";
 import { settingsDialog } from "./ui/settings";
@@ -2198,6 +2199,19 @@ export class App implements NoteHost, PanelHost {
         },
       },
       { id: "vault:replace-undo", name: () => t("cmd.vault-replace-undo"), when: vault, run: () => undoReplace(this.replaceHost().applied) },
+      {
+        id: "vault:unused-attachments",
+        name: () => t("cmd.vault-unused"),
+        when: vault,
+        run: () =>
+          openUnusedAttachments({
+            open: (p) => this.open(p),
+            trashed: async (paths) => {
+              for (const tab of [...this.tabs]) if (paths.includes(tab.view.path)) await this.closeTab(tab);
+              await this.reloadListing();
+            },
+          }),
+      },
       { id: "note:random", name: () => t("cmd.note-random"), when: vault, run: () => this.randomNote() },
       { id: "note:unique", name: () => t("cmd.note-unique"), when: vault, run: () => this.uniqueNote() },
       { id: "view:bookmarks", name: () => t("cmd.view-bookmarks"), when: vault, run: () => this.showLeft("bookmarks") },

@@ -420,6 +420,7 @@ export const api = {
   outgoing: (path: string) => c<OutLink[]>("outgoing", { path }),
   unlinked: (path: string) => c<MentionHit[]>("unlinked", { path }),
   unresolvedLinks: () => c<UnresolvedLink[]>("unresolved_links"),
+  unusedAttachments: () => c<FileInfo[]>("unused_attachments"),
   tags: () => c<TagCount[]>("tags"),
   properties: () => c<PropertyInfo[]>("properties"),
   meta: (text: string) => c<NoteMeta>("meta", { text }),

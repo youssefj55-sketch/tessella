@@ -1015,6 +1015,11 @@ fn outgoing(state: State<AppState>, path: String) -> Res<Vec<OutLink>> {
 }
 
 #[tauri::command]
+fn unused_attachments(state: State<AppState>) -> Res<Vec<service::FileInfo>> {
+    with_ws(&state, |w| Ok(w.unused_attachments()))
+}
+
+#[tauri::command]
 fn unresolved_links(state: State<AppState>) -> Res<Vec<service::UnresolvedLink>> {
     with_ws(&state, |w| Ok(w.unresolved_links()))
 }
@@ -1533,6 +1538,7 @@ pub fn run() {
             outgoing,
             unlinked,
             unresolved_links,
+            unused_attachments,
             tags,
             properties,
             meta,
