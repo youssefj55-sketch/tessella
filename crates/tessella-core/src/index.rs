@@ -101,6 +101,10 @@ struct FileRec {
     entry: FileEntry,
     doc_id: u32,
     note: Option<Box<NoteEntry>>,
+    /// The path as the quick switcher shows it, folded one character for
+    /// one (see `fuzzy::fold_key`), so a query can skip most files without
+    /// folding them again.
+    switch_key: Box<str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -142,6 +146,11 @@ pub struct Index {
     backlinks: HashMap<FileId, Vec<(FileId, u32)>>,
     /// folded link key -> sources whose links use that key (for re-resolution)
     link_watch: HashMap<String, Vec<FileId>>,
+}
+
+/// The path as the quick switcher shows it: without `.md`.
+fn switch_label(path: &str) -> &str {
+    path.strip_suffix(".md").unwrap_or(path)
 }
 
 /// Keys under which a file can be found by a link target's last segment.
@@ -411,10 +420,12 @@ impl Index {
             self.note_count += 1;
         }
         self.by_path.insert(f.path.clone(), fid);
+        let switch_key = crate::fuzzy::fold_key(switch_label(&f.path)).into();
         self.recs.push(Some(FileRec {
             entry: f,
             doc_id,
             note,
+            switch_key,
         }));
         fid
     }
@@ -487,7 +498,9 @@ impl Index {
                 return Err(bad());
             }
             let kind = FileKind::from_path(&path);
+            let switch_key = crate::fuzzy::fold_key(switch_label(&path)).into();
             idx.recs.push(Some(FileRec {
+                switch_key,
                 entry: FileEntry {
                     path,
                     kind,
@@ -962,21 +975,30 @@ impl Index {
         } else {
             crate::fuzzy::score
         };
-        let mut out: Vec<SwitchMatch> = Vec::new();
-        for f in self.files() {
-            let shown = f.path.strip_suffix(".md").unwrap_or(&f.path);
-            if let Some(m) = matcher(q, shown, crate::fuzzy::name_start(shown)) {
-                out.push(SwitchMatch {
-                    path: f.path.clone(),
+        let filter = crate::fuzzy::Prefilter::new(q, exact);
+        use rayon::prelude::*;
+        let mut out: Vec<SwitchMatch> = self
+            .recs
+            .par_iter()
+            .filter_map(|r| r.as_ref())
+            .filter(|rec| filter.may_match(&rec.switch_key))
+            .filter_map(|rec| {
+                let shown = switch_label(&rec.entry.path);
+                let m = matcher(q, shown, crate::fuzzy::name_start(shown))?;
+                Some(SwitchMatch {
+                    path: rec.entry.path.clone(),
                     label: shown.to_string(),
                     is_alias: false,
                     score: m.score,
                     positions: m.positions,
-                });
-            }
-        }
+                })
+            })
+            .collect();
         for (_, path, note) in self.notes() {
             for a in note.aliases.iter() {
+                if !filter.may_match_raw(a) {
+                    continue;
+                }
                 if let Some(m) = matcher(q, a, 0) {
                     out.push(SwitchMatch {
                         path: path.to_string(),

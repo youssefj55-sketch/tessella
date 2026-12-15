@@ -20,6 +20,84 @@ fn fold_char(c: char) -> char {
     base.unwrap_or(c).to_lowercase().next().unwrap_or(c)
 }
 
+/// `s` folded one character for one (case and accents dropped), so that
+/// character positions in the key are those of `s`.
+pub fn fold_key(s: &str) -> String {
+    s.chars().map(fold_char).collect()
+}
+
+/// A cheap test that rules out candidates before the scoring proper: with
+/// fuzzy matching every query character must appear in order in the folded
+/// candidate; with exact matching every query word must appear in it. It
+/// never rejects a candidate that `score` or `exact` would accept.
+pub struct Prefilter {
+    chars: Vec<char>,
+    /// `chars` as bytes when they are all ASCII: an ASCII byte never occurs
+    /// inside a multi-byte UTF-8 character, so a byte search is exact then.
+    ascii: Option<Vec<u8>>,
+    words: Vec<String>,
+    exact: bool,
+}
+
+impl Prefilter {
+    pub fn new(query: &str, exact: bool) -> Prefilter {
+        let chars: Vec<char> = query
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .map(fold_char)
+            .collect();
+        let ascii = chars
+            .iter()
+            .all(char::is_ascii)
+            .then(|| chars.iter().map(|&c| c as u8).collect());
+        Prefilter {
+            chars,
+            ascii,
+            words: query.split_whitespace().map(fold_key).collect(),
+            exact,
+        }
+    }
+
+    /// `key` is the candidate folded by `fold_key`.
+    pub fn may_match(&self, key: &str) -> bool {
+        if self.exact {
+            return self.words.iter().all(|w| key.contains(w.as_str()));
+        }
+        if let Some(bytes) = &self.ascii {
+            let mut rest = key.as_bytes();
+            for &b in bytes {
+                match memchr::memchr(b, rest) {
+                    Some(i) => rest = &rest[i + 1..],
+                    None => return false,
+                }
+            }
+            return true;
+        }
+        self.in_order(key.chars())
+    }
+
+    /// The same test on a candidate that is not folded yet.
+    pub fn may_match_raw(&self, candidate: &str) -> bool {
+        if self.exact {
+            return self.may_match(&fold_key(candidate));
+        }
+        self.in_order(candidate.chars().map(fold_char))
+    }
+
+    fn in_order(&self, key: impl Iterator<Item = char>) -> bool {
+        let mut want = self.chars.iter();
+        let mut next = want.next();
+        for c in key {
+            match next {
+                None => return true,
+                Some(&w) if w == c => next = want.next(),
+                _ => {}
+            }
+        }
+        next.is_none()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FuzzyMatch {
     pub score: i64,
@@ -206,6 +284,49 @@ pub fn name_start(path: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prefilter_never_drops_a_match() {
+        let cands = [
+            "Projets/Réunion d'équipe",
+            "d1/d6/d6/Note 058346",
+            "Journal/2026-12-15",
+            "CamelCase/ÉtéIndien",
+            "img.png",
+            "",
+        ];
+        let queries = [
+            "",
+            "reu",
+            "réunion équipe",
+            "nt5834",
+            "d1/d6 note",
+            "ete",
+            "2026 15",
+            "png",
+            "zz",
+            "  ",
+        ];
+        for exact in [false, true] {
+            for q in queries {
+                let f = Prefilter::new(q, exact);
+                for c in cands {
+                    let hit = if exact {
+                        super::exact(q, c, name_start(c))
+                    } else {
+                        score(q, c, name_start(c))
+                    };
+                    if hit.is_some() {
+                        assert!(f.may_match(&fold_key(c)), "{q:?} {c:?} exact={exact}");
+                        assert!(f.may_match_raw(c), "{q:?} {c:?} exact={exact}");
+                    }
+                }
+            }
+        }
+        assert!(!Prefilter::new("zz", false).may_match(&fold_key("Projets/Réunion")));
+        assert!(!Prefilter::new("reunion zz", true).may_match(&fold_key("Projets/Réunion")));
+        assert_eq!(fold_key("Été").chars().count(), 3);
+    }
 
     fn s(q: &str, c: &str) -> Option<i64> {
         score(q, c, name_start(c)).map(|m| m.score)
