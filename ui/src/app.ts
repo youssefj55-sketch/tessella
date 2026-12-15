@@ -10,6 +10,7 @@ import * as theme from "./theme";
 import { basename, clear, dirname, extension, h, highlighted } from "./ui/dom";
 import { Explorer } from "./ui/explorer";
 import { openMenu } from "./ui/menu";
+import { splitter } from "./ui/splitter";
 import { closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
@@ -105,6 +106,8 @@ interface Tab {
 
 class Sidebar {
   readonly el: HTMLElement;
+  /** The border to drag between this bar and the editor. */
+  readonly handle: HTMLElement;
   private tabs: HTMLElement;
   private body: HTMLElement;
   active: Panel;
@@ -117,6 +120,7 @@ class Sidebar {
     this.tabs = h("div", { class: "sidebar-tabs", role: "tablist", "aria-label": t(side === "left" ? "sidebar.left" : "sidebar.right") });
     this.body = h("div", { class: "sidebar-body" });
     this.el = h("aside", { class: `sidebar ${side}`, "aria-label": t(side === "left" ? "sidebar.left" : "sidebar.right") }, this.tabs, this.body);
+    this.handle = splitter(this.el, side);
     this.tabs.addEventListener("keydown", (e) => {
       const i = this.panels.indexOf(this.active);
       if (e.key === "ArrowRight" || e.key === "ArrowDown") this.show(this.panels[(i + 1) % this.panels.length]!.id, true);
@@ -154,6 +158,7 @@ class Sidebar {
   }
   set hidden(v: boolean) {
     this.el.hidden = v;
+    this.handle.hidden = v;
   }
 }
 
@@ -993,7 +998,7 @@ export class App implements NoteHost, PanelHost {
     this.panes = h("div", { class: "panes" }, this.mainPane);
     this.side = null;
     const center = h("main", { class: "center" }, this.panes);
-    this.root.append(h("div", { class: "layout" }, this.left.el, center, this.right.el), this.status);
+    this.root.append(h("div", { class: "layout" }, this.left.el, this.left.handle, center, this.right.handle, this.right.el), this.status);
   }
 
   private renderEmpty(): void {

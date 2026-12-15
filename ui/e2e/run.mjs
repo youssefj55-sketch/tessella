@@ -1077,6 +1077,39 @@ try {
     await keys("");
   });
 
+  await test("the side bars are resized by dragging their border, and keep the width", async () => {
+    const width = (side) => exec(`return Math.round(document.querySelector('.sidebar.${side}').getBoundingClientRect().width)`);
+    const drag = async (side, dx) => {
+      const r = await exec(`const r = document.querySelector('.splitter.${side}').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]`);
+      await wd("POST", s("/actions"), { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
+        { type: "pointerMove", duration: 0, x: r[0], y: r[1] },
+        { type: "pointerDown", button: 0 },
+        { type: "pointerMove", duration: 200, x: r[0] + Math.round(dx / 2), y: r[1] },
+        { type: "pointerMove", duration: 200, x: r[0] + dx, y: r[1] },
+        { type: "pointerUp", button: 0 },
+      ] }] });
+      await wd("DELETE", s("/actions"));
+    };
+    const left0 = await width("left");
+    const right0 = await width("right");
+    await drag("left", 100);
+    await until("left bar wider", async () => Math.abs((await width("left")) - (left0 + 100)) <= 3);
+    await drag("right", -80);
+    await until("right bar wider", async () => Math.abs((await width("right")) - (right0 + 80)) <= 3);
+    const saved = await exec("return [localStorage.getItem('tessella.sidebar.left'), localStorage.getItem('tessella.sidebar.right')]");
+    if (Math.abs(Number(saved[0]) - (left0 + 100)) > 3 || Math.abs(Number(saved[1]) - (right0 + 80)) > 3) throw new Error(`saved ${saved}`);
+    // Keyboard: the border is a separator that the arrow keys move.
+    await exec("document.querySelector('.splitter.left').focus(); return true;");
+    await keys("\uE012");
+    await until("left bar narrower by a step", async () => Math.abs((await width("left")) - (left0 + 100 - 16)) <= 3);
+    // Double-click puts the default width back, for the tests that follow.
+    for (const side of ["left", "right"]) await exec(`document.querySelector('.splitter.${side}').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return true;`);
+    await until("default widths", async () => (await width("left")) === left0 && (await width("right")) === right0);
+    // No resize grip is drawn in the corner of the bars any more.
+    const grip = await exec("return getComputedStyle(document.querySelector('.sidebar.left')).resize");
+    if (grip !== "none") throw new Error(`resize: ${grip}`);
+  });
+
   await test("a named layout brings tabs back", async () => {
     await openNote("Courses");
     await keys("^o", "Diapos");

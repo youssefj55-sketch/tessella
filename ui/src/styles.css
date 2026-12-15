@@ -238,12 +238,40 @@ button.big {
   width: 270px;
   min-width: 180px;
   max-width: 40vw;
-  resize: horizontal;
+  flex-shrink: 0;
   overflow: hidden;
   background: var(--bg-side);
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border);
+}
+
+/* The border between a side bar and the editor: 6 px to grab, drawn as a 1 px line. */
+.splitter {
+  flex: 0 0 6px;
+  margin: 0 -3px;
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.splitter:hover,
+.splitter.dragging,
+.splitter:focus-visible {
+  background: linear-gradient(to right, transparent 2px, var(--accent) 2px, var(--accent) 4px, transparent 4px);
+  outline: none;
+}
+.splitter[hidden] {
+  display: none;
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+body.resizing iframe,
+body.resizing canvas {
+  pointer-events: none;
 }
 
 .sidebar.right {

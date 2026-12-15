@@ -19,6 +19,8 @@ const en = {
 
   "sidebar.left": "Left sidebar",
   "sidebar.right": "Right sidebar",
+  "splitter.left": "Width of the left sidebar",
+  "splitter.right": "Width of the right sidebar",
   "explorer.title": "Files",
   "explorer.empty": "This vault is empty. Press Ctrl+N to write your first note.",
   "explorer.sort": "Change sort order",
@@ -841,6 +843,8 @@ const fr: Record<Key, Text> = {
 
   "sidebar.left": "Barre latérale gauche",
   "sidebar.right": "Barre latérale droite",
+  "splitter.left": "Largeur de la barre latérale gauche",
+  "splitter.right": "Largeur de la barre latérale droite",
   "explorer.title": "Fichiers",
   "explorer.empty": "Ce coffre est vide. Appuyez sur Ctrl+N pour écrire votre première note.",
   "explorer.sort": "Changer l’ordre de tri",
