@@ -143,7 +143,7 @@ pas ici : ce fichier décrit la cible.
 | F110 | URI `obsidian://` | parité (schéma propre) | `tessella://open`, `tessella://new`, `tessella://search` (docs/URI.md) ; seulement vers un vault récent, et `new` montre la note avant de la créer. |
 | F111 | Ouvrir un `.md` depuis le gestionnaire de fichiers | meilleur | Type MIME `text/markdown` déclaré dans le `.desktop`. |
 | F112 | Wayland / X11 / HiDPI | meilleur | WebKitGTK natif, pas d'Electron. |
-| F113 | Notifications natives | meilleur | libnotify via Tauri. |
+| F113 | Notifications natives | meilleur | Notification du bureau par D-Bus (org.freedesktop.Notifications) quand une synchronisation en arrière-plan échoue ou laisse des conflits, fenêtre non active ; désactivable dans les réglages. |
 | F114 | Lecteur d'écran et clavier | meilleur | Rôles ARIA sur tous les composants, tous les panneaux accessibles au clavier, test automatisé axe-core (WCAG 2.1 A et AA) dans le vrai WebKit, à zéro violation grave. |
 | F115 | Traduction | parité | Français et anglais complets ; fichiers de traduction JSON. |
 | F116 | Télémétrie | meilleur | Aucune. Aucune requête réseau sauf sync/plugins explicitement autorisés. |

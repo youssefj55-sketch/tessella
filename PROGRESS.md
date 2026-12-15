@@ -723,24 +723,24 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
 ### Audit de FEATURES.md et PAIN_POINTS.md (15 déc. 2026, 8 h)
 
 En relisant chaque ligne contre le code, plusieurs fonctions marquées « parité »,
-« meilleur » ou « natif » ne sont pas faites. Elles passent avant les mesures finales,
-qui doivent porter sur le code final :
+« meilleur » ou « natif » n'étaient pas faites. Elles sont passées avant les mesures
+finales, qui portent sur le code final. Toutes sont faites :
 
-| Ligne | Manque |
-|---|---|
-| F15, P13 | Intégration d'une plage de titres `![[Note#A..C]]` |
-| F17 | « Lier » toutes les mentions non liées d'un coup |
-| F33 | Vue des propriétés de tout le coffre (avec compteurs) |
-| F54, P19 | Pas de fermeture automatique ni de suggestion de liens dans `$…$` |
-| F80 | « Expliquer la requête » dans le panneau de recherche (le cœur sait déjà le faire) |
-| F96 | Variables CSS des thèmes documentées |
-| F113 | Notifications du système |
-| P07 | Annotation de PDF (surlignages et notes dans une note compagnon) |
-| P17 | Comparer deux versions quelconques de l'historique (aujourd'hui : seulement avec le texte actuel) |
-| P18 | Réglage « correspondance exacte » pour les recherches floues |
-| P29 | Commande « pièces jointes non utilisées » (vers la corbeille) |
-| P30 | Panneau des liens non résolus avec création en un clic |
-| F63 | Temps du sélecteur rapide sur 100 000 notes jamais mesuré (objectif < 5 ms) |
+| Ligne | Manque relevé | État |
+|---|---|---|
+| F15, P13 | Intégration d'une plage de titres `![[Note#A..C]]` | fait (302ed3f), tests cœur + e2e |
+| F17 | « Lier » toutes les mentions non liées d'un coup | fait (4ea2bb2), vitest + e2e |
+| F33 | Vue des propriétés de tout le coffre (avec compteurs) | fait (db5eab0), cœur + e2e |
+| F54, P19 | Pas de fermeture automatique ni de suggestion de liens dans `$…$` | fait (948c631), vitest |
+| F80 | « Expliquer la requête » dans le panneau de recherche | fait (ab6cf88), vitest + e2e |
+| F96 | Variables CSS des thèmes documentées | fait (9b68ef3), docs/THEMES.md vérifié par un test |
+| F113 | Notifications du système | fait (4038da4), test D-Bus + vitest |
+| P07 | Annotation de PDF (surlignages et notes dans une note compagnon) | fait (f5d427a), vitest + e2e |
+| P17 | Comparer deux versions quelconques de l'historique | fait (95b65a6), vitest + e2e |
+| P18 | Réglage « correspondance exacte » pour les recherches floues | fait (8038d7a), cœur + vitest |
+| P29 | Commande « pièces jointes non utilisées » (vers la corbeille) | fait (6b2d274), cœur + vitest + e2e |
+| P30 | Panneau des liens non résolus avec création en un clic | fait (5e42fd6), cœur + vitest + e2e |
+| F63 | Sélecteur rapide < 5 ms sur 100 000 notes | fait (cbe96ac, 25b3afa) : médiane 0,9 à 3,9 ms ; un maximum isolé à 19,7 ms |
 
 ### Point de reprise (dans l'ordre)
 

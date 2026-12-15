@@ -519,6 +519,9 @@ the package it changes.
 | @lezer/yaml | 1.0.4 | MIT | runtime (UI) | npm |
 | @marijn/find-cluster-break | 1.0.4 | MIT | runtime (UI) | npm |
 | @mermaid-js/parser | 2.0.1 | MIT | runtime (UI) | npm |
+| @napi-rs/canvas | 1.2.1 | MIT | runtime (UI) | npm |
+| @napi-rs/canvas-linux-x64-gnu | 1.2.1 | MIT | runtime (UI) | npm |
+| @napi-rs/canvas-linux-x64-musl | 1.2.1 | MIT | runtime (UI) | npm |
 | @oxc-project/types | 0.161.0 | MIT | build/tests (UI) | npm |
 | @replit/codemirror-vim | 6.4.0 | MIT | runtime (UI) | npm |
 | @replit/codemirror-vim-core | 0.1.0 | MIT | runtime (UI) | npm |
@@ -721,6 +724,7 @@ the package it changes.
 | path-data-parser | 0.1.0 | MIT | runtime (UI) | npm |
 | path-exists | 4.0.0 | MIT | build/tests (UI) | npm |
 | path-key | 3.1.1 | MIT | build/tests (UI) | npm |
+| pdfjs-dist | 6.5.438 | Apache-2.0 | runtime (UI) | npm |
 | picocolors | 1.1.1 | ISC | build/tests (UI) | npm |
 | picomatch | 4.0.7 | MIT | build/tests (UI) | npm |
 | points-on-curve | 0.2.0 | MIT | runtime (UI) | npm |
@@ -772,4 +776,4 @@ the package it changes.
 | xmlchars | 2.2.0 | MIT | build/tests (UI) | npm |
 | yocto-queue | 0.1.0 | MIT | build/tests (UI) | npm |
 
-751 components.
+755 components.
