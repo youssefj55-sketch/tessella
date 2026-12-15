@@ -254,6 +254,60 @@ try {
     if (tab !== "Bienvenue") throw new Error(`tab: ${tab}`);
     const tree = await exec("return [...document.querySelectorAll('[role=treeitem]')].map(x => x.dataset.path)");
     if (!tree.includes("Idées.md") || !tree.includes("Projets")) throw new Error(`tree: ${tree}`);
+    // First launch: the right bar is folded; showing it is remembered (the tests below use it).
+    if (!(await exec("return document.querySelector('.sidebar.right').hidden"))) throw new Error("right bar shown on first launch");
+    await clickOnce(".tabstrip .sidebar-toggle:last-of-type");
+    await until("right bar shown", () => exec("return !document.querySelector('.sidebar.right').hidden"));
+    const saved = await exec("return localStorage.getItem('tessella.panels')");
+    if (!saved || !JSON.parse(saved).right) throw new Error(`panels: ${saved}`);
+  });
+
+  await test("the window draws its own top row: buttons, drag areas, one axis", async () => {
+    // No title bar: the window's buttons open the row, empty parts move the window.
+    const row = await exec("const w = document.querySelector('.window-controls'); return { buttons: [...(w?.querySelectorAll('button') ?? [])].map((b) => b.getAttribute('aria-label')), inHead: !!w?.closest('.sidebar-head'), drag: [...document.querySelectorAll('[data-tauri-drag-region]')].map((e) => e.className) }");
+    if (row.buttons.length !== 3 || !row.inHead) throw new Error(`controls: ${JSON.stringify(row)}`);
+    if (!row.drag.some((c) => c.includes("tabstrip")) || !row.drag.some((c) => c.includes("sidebar-head"))) throw new Error(`drag regions: ${row.drag}`);
+    // "+" sits before "…" in the left bar's row; the other file tools are in "…".
+    const order = await exec("return [...document.querySelector('.sidebar.left .sidebar-actions').children].map((b) => b.id)");
+    if (order.join() !== "new-note,more-left") throw new Error(`actions: ${order}`);
+    await clickOnce("#more-left");
+    await until("menu", () => exec("return !!document.querySelector('.menu [data-id=folder-new]') && !!document.querySelector('.menu [data-id=sort]') && !!document.querySelector('.menu [data-id=collapse]')"));
+    await keys("\uE00C");
+    // Folder names and note names share the left edge of the icons above.
+    const edges = await exec("const x = (e) => Math.round(e.getBoundingClientRect().left); const label = (p) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(`.tree [data-path='${p}'] .tree-label`)); return Math.round(r.getBoundingClientRect().left); }; return { note: label('Idées.md'), folder: label('Projets'), dots: x(document.querySelector('.window-controls .wc')) }");
+    if (edges.note !== edges.folder || Math.abs(edges.note - edges.dots) > 1) throw new Error(`edges: ${JSON.stringify(edges)}`);
+  });
+
+  await test("Ctrl+K: one bar finds a note, creates one, or runs a command", async () => {
+    await keys("^k");
+    await until("palette", () => exec("return document.activeElement?.closest('.modal.palette') !== null"));
+    await keys("idé");
+    await until("note found", () => exec("return document.querySelector('[role=option][aria-selected=true]')?.textContent.includes('Idées')"));
+    await keys(ENTER);
+    await until("Idées open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Idées'"));
+    await keys("^k", "switch between");
+    await until("command first", () => exec("const o = document.querySelector('[role=option][aria-selected=true]'); return o?.textContent.toLowerCase().includes('reading') && o.closest('.modal.palette')"));
+    await keys("\uE00C");
+    await keys("^k", "Carnet de bord");
+    await until("create line", () => exec("return [...document.querySelectorAll('[role=option]')].some((o) => o.textContent.includes('Carnet de bord'))"));
+    await exec("[...document.querySelectorAll('[role=option]')].find((o) => o.textContent.includes('Carnet de bord')).dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true;");
+    await until("created", () => existsSync(join(vault, "Carnet de bord.md")));
+    // Insert link moved to Ctrl+Alt+K.
+    await chord([CTRL, ALT], "k");
+    await until("link inserted", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('[]()') || document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('[](')"));
+    await keys("^z");
+  });
+
+  await test("typing fades the frame away; a move of the pointer brings it back", async () => {
+    await click(".tree [data-path='Idées.md']");
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-content').focus(); return true;");
+    await keys("abc");
+    await until("focus mode", () => exec("return document.documentElement.classList.contains('focus-typing')"));
+    const faded = await exec("return getComputedStyle(document.querySelector('.sidebar.left')).opacity");
+    await wd("POST", s("/actions"), { actions: [{ type: "pointer", id: "m", parameters: { pointerType: "mouse" }, actions: [{ type: "pointerMove", duration: 0, origin: "viewport", x: 300, y: 300 }, { type: "pointerMove", duration: 50, origin: "viewport", x: 340, y: 330 }] }] });
+    await until("back", () => exec("return !document.documentElement.classList.contains('focus-typing')"));
+    await keys("^z");
+    if (faded === "1") throw new Error("the side bar did not fade");
   });
 
   await test("live preview draws links, tasks, math and properties", async () => {

@@ -45,8 +45,8 @@ les espacements sont les mêmes dans les deux, seules les couleurs changent.
 
 | Variable | Rôle |
 |---|---|
-| `--bg` | fond de l'éditeur et des vues |
-| `--bg-side` | fond des panneaux, de la rangée d'onglets, de la barre d'état et de la barre de titre |
+| `--bg` | fond de la page : l'éditeur et les vues, posés sur le cadre |
+| `--bg-side` | le cadre : panneaux, rangée d'onglets et de boutons de fenêtre, barre d'état |
 | `--bg-raised` | menus, fenêtres, infobulles, notifications |
 | `--bg-hover` | survol d'une ligne ou d'un bouton (couleur transparente) |
 | `--bg-select` | ligne ou onglet sélectionné (gris neutre transparent) |
@@ -74,7 +74,9 @@ les espacements sont les mêmes dans les deux, seules les couleurs changent.
 | `--warning` | avertissements |
 | `--overlay` | voile derrière une fenêtre |
 | `--shadow-pop` | ombre des menus, infobulles et notifications |
-| `--shadow-dialog` | ombre des fenêtres |
+| `--shadow-dialog` | ombre des fenêtres et de la palette |
+| `--shadow-page` | ombre à peine visible de la page posée sur le cadre |
+| `--wc` | les trois boutons de fenêtre (fermer, réduire, agrandir) |
 | `--shadow-card` | ombre des cartes du canvas et des pages PDF |
 
 ### Accent
@@ -105,9 +107,37 @@ l'élément racine à la place de celle du thème.
 | `--font-ui` | police de l'interface |
 | `--font-text` | police des notes |
 | `--font-mono` | police du code |
-| `--font-size` | taille du texte des notes (écrite par le réglage Taille du texte) |
-| `--radius` | arrondi des coins |
-| `--ease` | durée et courbe des transitions (160 ms) |
+| `--font-size` | taille du texte des notes (écrite par le réglage Taille du texte, 17 px par défaut) |
+| `--ui-size`, `--ui-small` | taille du texte de l'interface (13 px) et des petites légendes (12 px) |
+| `--leading` | interligne des notes (1,65) |
+| `--heading-weight`, `--heading-tracking` | graisse (600) et interlettrage (-0,02 em) des titres |
+
+### Espacements, tailles et rayons
+
+Tout est réglé sur une grille de 4 px.
+
+| Variable | Rôle |
+|---|---|
+| `--space-1`, `--space-2`, `--space-3`, `--space-4`, `--space-5`, `--space-6`, `--space-8` | espacements de 4, 8, 12, 16, 20, 24 et 32 px |
+| `--bar` | hauteur de la rangée d'onglets et des en-têtes de panneau (40 px) |
+| `--row` | hauteur d'une ligne de liste ou de menu (28 px) |
+| `--control` | hauteur d'un bouton ou d'un onglet (28 px) |
+| `--column` | largeur de la colonne de texte (680 px) |
+| `--page-top`, `--page-side` | espace au-dessus du texte (72 px) et sur ses côtés |
+| `--page-margin` | marge entre la page et le cadre (8 px) |
+| `--radius` | arrondi par défaut |
+| `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-menu`, `--radius-lg` | rayons imbriqués : 4, 6, 8, 10 et 12 px (la page et les fenêtres prennent le plus grand) |
+
+### Mouvement
+
+| Variable | Rôle |
+|---|---|
+| `--curve` | courbe de toutes les animations, cubic-bezier(0.2, 0, 0, 1) |
+| `--dur-hover` | survols, menus, infobulles (150 ms) |
+| `--dur-panel` | panneaux, palette, fenêtres (220 ms) |
+| `--ease`, `--ease-panel` | durée et courbe ensemble, pour un survol et pour un panneau |
+
+Quand le système demande de réduire les animations, Tessella les coupe toutes.
 | `--focus` | contour du focus clavier (laisser bien visible : il sert à la navigation au clavier et à Orca) |
 
 ### Graphe

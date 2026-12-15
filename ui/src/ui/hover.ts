@@ -1,5 +1,5 @@
-// Link previews (F19). Hovering a link in the reading view, or a link in the
-// editor with Ctrl held, shows the target note in a small panel. Escape or
+// Link previews (F19). Hovering an internal link, in the reading view or a
+// link drawn in the editor, shows the target note in a small floating card. Escape or
 // moving away closes it. The command "Preview the link at the cursor" shows the
 // same panel from the keyboard.
 
@@ -71,23 +71,22 @@ export class HoverPreview {
     this.el.remove();
   }
 
-  /** The link under an element: its target and whether it wants Ctrl. */
-  private linkOf(el: EventTarget | null): { a: HTMLElement; raw: string; needsCtrl: boolean } | null {
+  /** The internal link under an element, and its target. */
+  private linkOf(el: EventTarget | null): { a: HTMLElement; raw: string } | null {
     if (!(el instanceof Element)) return null;
     const wl = el.closest<HTMLElement>("[data-wikilink]");
     if (wl && !wl.classList.contains("cm-embed-link")) {
       const raw = wl.dataset.wikilink! + (wl.dataset.sub ? `#${wl.dataset.sub}` : "");
-      return { a: wl, raw, needsCtrl: true };
+      return { a: wl, raw };
     }
     const a = el.closest<HTMLElement>("a.internal-link[data-href]:not(.unresolved)");
-    if (a && !a.closest(".hover-preview")) return { a, raw: a.dataset.href!, needsCtrl: !!a.closest(".cm-editor") };
+    if (a && !a.closest(".hover-preview")) return { a, raw: a.dataset.href! };
     return null;
   }
 
   private over = (e: MouseEvent): void => {
     const link = this.linkOf(e.target);
     if (!link) return;
-    if (link.needsCtrl && !(e.ctrlKey || e.metaKey)) return;
     if (this.anchor === link.a && !this.el.hidden) {
       this.cancelHide();
       return;
@@ -149,7 +148,7 @@ export class HoverPreview {
     }
     if (mine !== this.seq) return false;
     clear(this.el);
-    const title = h("button", { type: "button", class: "hover-title" }, basename(path), sub ? ` › ${sub}` : "");
+    const title = h("button", { type: "button", class: "hover-title" }, basename(path), sub ? h("span", { class: "hover-sub" }, ` › ${sub}`) : null);
     title.addEventListener("click", () => {
       this.hide();
       this.host.open(path, sub);
@@ -157,7 +156,7 @@ export class HoverPreview {
     const body = h("div", { class: "hover-body reading" });
     body.innerHTML = html;
     this.el.setAttribute("aria-label", t("hover.label", { name: basename(path) }));
-    this.el.append(title, body, h("p", { class: "hover-hint muted" }, t("hover.hint")));
+    this.el.append(title, body);
     this.anchor = anchor;
     this.el.hidden = false;
     this.place(at);
@@ -174,7 +173,7 @@ export class HoverPreview {
   }
 
   private place(at: DOMRect): void {
-    const w = Math.min(480, window.innerWidth - 16);
+    const w = Math.min(420, window.innerWidth - 16);
     const below = window.innerHeight - at.bottom;
     const left = Math.max(8, Math.min(at.left, window.innerWidth - w - 8));
     this.el.style.width = `${w}px`;
@@ -182,11 +181,11 @@ export class HoverPreview {
     if (below > 260 || below > at.top) {
       this.el.style.top = `${at.bottom + 6}px`;
       this.el.style.bottom = "";
-      this.el.style.maxHeight = `${Math.max(160, below - 16)}px`;
+      this.el.style.maxHeight = `${Math.min(340, Math.max(160, below - 16))}px`;
     } else {
       this.el.style.top = "";
       this.el.style.bottom = `${window.innerHeight - at.top + 6}px`;
-      this.el.style.maxHeight = `${Math.max(160, at.top - 16)}px`;
+      this.el.style.maxHeight = `${Math.min(340, Math.max(160, at.top - 16))}px`;
     }
   }
 }

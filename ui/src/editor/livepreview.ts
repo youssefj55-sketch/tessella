@@ -20,6 +20,9 @@ export interface PreviewHost {
 
 export const previewHost = Facet.define<PreviewHost, PreviewHost | null>({ combine: (v) => v[0] ?? null });
 
+/** Width of a task's box in the text (see .cm-task in styles.css). */
+const TASK_BOX = 16;
+
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 
 class LinkWidget extends WidgetType {
@@ -123,10 +126,57 @@ class RuleWidget extends WidgetType {
   }
 }
 
+/** A list's bullet, drawn as a dot as wide as the character it stands for, so nothing moves when the source shows. */
+class BulletWidget extends WidgetType {
+  constructor(readonly width: number) {
+    super();
+  }
+  override eq(o: BulletWidget): boolean {
+    return o.width === this.width;
+  }
+  toDOM(): HTMLElement {
+    const b = document.createElement("span");
+    b.className = "cm-bullet";
+    b.setAttribute("aria-hidden", "true");
+    if (this.width) b.style.width = `${this.width}px`;
+    return b;
+  }
+}
+
+let ruler: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Width in pixels of text in the editor's font, for the hanging indent of list
+ * items. 0 where nothing can measure (tests): the lines then keep no indent.
+ */
+export function textWidth(text: string): number {
+  if (ruler === undefined) {
+    ruler = typeof navigator !== "undefined" && !/jsdom/i.test(navigator.userAgent) ? document.createElement("canvas").getContext("2d") : null;
+  }
+  if (!ruler) return 0;
+  const css = getComputedStyle(document.documentElement);
+  const size = css.getPropertyValue("--font-size").trim() || "17px";
+  const family = css.getPropertyValue("--font-text").trim() || "sans-serif";
+  ruler.font = `400 ${size} ${family}`;
+  return ruler.measureText(text.replace(/\t/g, "    ")).width;
+}
+
+/** A list line whose wrapped lines start under its text, not under its bullet. */
+function hanging(px: number) {
+  const w = Math.round(px * 100) / 100;
+  return Decoration.line({ class: "cm-list-line", attributes: { style: `padding-left: calc(${w}px + 6px); text-indent: -${w}px` } });
+}
+
 const hide = Decoration.replace({});
 const headingLine = [1, 2, 3, 4, 5, 6].map((n) => Decoration.line({ class: `cm-h cm-h${n}` }));
-const codeLine = Decoration.line({ class: "cm-codeblock" });
-const quoteLine = Decoration.line({ class: "cm-quote" });
+// Block lines know whether they open or close their block, so it can be drawn as one rounded shape.
+const blockLine = (base: string) => {
+  const of = (extra: string) => Decoration.line({ class: `${base}${extra}` });
+  const kinds = { only: of(` ${base}-first ${base}-last`), first: of(` ${base}-first`), last: of(` ${base}-last`), mid: of("") };
+  return (l: number, a: number, b: number) => (a === b ? kinds.only : l === a ? kinds.first : l === b ? kinds.last : kinds.mid);
+};
+const codeLine = blockLine("cm-codeblock");
+const quoteLine = blockLine("cm-quote");
 
 function activeLines(state: EditorState): Set<number> {
   const lines = new Set<number>();
@@ -177,15 +227,15 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
           return;
         }
         if (name === "FencedCode" || name === "CodeBlock") {
-          for (let l = doc.lineAt(node.from).number; l <= doc.lineAt(node.to).number; l++) {
-            out.push(codeLine.range(doc.line(l).from));
-          }
+          const a = doc.lineAt(node.from).number;
+          const b = doc.lineAt(node.to).number;
+          for (let l = a; l <= b; l++) out.push(codeLine(l, a, b).range(doc.line(l).from));
           return false;
         }
         if (name === "Blockquote") {
-          for (let l = doc.lineAt(node.from).number; l <= doc.lineAt(node.to).number; l++) {
-            out.push(quoteLine.range(doc.line(l).from));
-          }
+          const a = doc.lineAt(node.from).number;
+          const b = doc.lineAt(node.to).number;
+          for (let l = a; l <= b; l++) out.push(quoteLine(l, a, b).range(doc.line(l).from));
           return;
         }
         if (!live) return;
@@ -256,9 +306,39 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
             }
             return false;
           }
+          case "ListMark": {
+            const line = doc.lineAt(node.from);
+            const lead = doc.sliceString(line.from, node.from);
+            // Lists inside quotes keep their plain look.
+            if (!/^[\t ]*$/.test(lead)) return;
+            const item = node.node.parent;
+            const ordered = item?.parent?.name === "OrderedList";
+            const mark = doc.sliceString(node.from, node.to);
+            const space = doc.sliceString(node.to, node.to + 1) === " ";
+            const taskMarker = item?.getChild("Task")?.getChild("TaskMarker");
+            const showsSource = isActive(line.from, line.to);
+            let prefix = textWidth(lead + mark + (space ? " " : ""));
+            if (ordered) {
+              out.push(Decoration.mark({ class: "cm-list-number" }).range(node.from, node.to));
+            } else if (taskMarker && (!opts.focused || !state.selection.ranges.some((r) => r.from <= taskMarker.to && r.to >= taskMarker.from))) {
+              // A task shows its box alone: the bullet before it goes.
+              out.push(hide.range(node.from, space ? node.to + 1 : node.to));
+              prefix = textWidth(lead) + TASK_BOX + textWidth(" ");
+            } else if (!showsSource) {
+              out.push(Decoration.replace({ widget: new BulletWidget(textWidth(mark)) }).range(node.from, node.to));
+            }
+            if (prefix > 0) out.push(hanging(prefix).range(line.from));
+            return;
+          }
           case "HorizontalRule":
             if (inactive) out.push(Decoration.replace({ widget: new RuleWidget() }).range(node.from, node.to));
             return false;
+          case "QuoteMark": {
+            // A quote reads as its rule and its text: the ">" shows on the line being edited.
+            const line = doc.lineAt(node.from);
+            if (!isActive(line.from, line.to)) out.push(hide.range(node.from, doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to));
+            return;
+          }
         }
         return;
       },
@@ -273,6 +353,12 @@ export function livePreview(live: boolean) {
       decorations: DecorationSet;
       constructor(view: EditorView) {
         this.decorations = buildDecorations(view.state, view.visibleRanges, { live, focused: view.hasFocus });
+        // List indents are measured in the editor's font: measure again once it has loaded.
+        void document.fonts?.ready.then(() => {
+          if (!view.dom.isConnected) return;
+          this.decorations = buildDecorations(view.state, view.visibleRanges, { live, focused: view.hasFocus });
+          view.dispatch({});
+        });
       }
       update(u: ViewUpdate) {
         if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {

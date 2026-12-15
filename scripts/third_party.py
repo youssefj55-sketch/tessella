@@ -72,7 +72,14 @@ def options(expr):
     return parse_or(expr)
 
 
-def compatible(expr):
+# Fonts under the SIL Open Font License, shipped beside the program as separate
+# works (an aggregate), never linked into its code. Each one is named here.
+FONTS_OFL = {"@fontsource-variable/inter"}
+
+
+def compatible(expr, name=""):
+    if expr == "OFL-1.1" and name in FONTS_OFL:
+        return True
     return any(all(l in COMPATIBLE for l in opt) for opt in options(expr))
 
 
@@ -160,6 +167,12 @@ def render(deps):
         "to the last heading before it (ADR 0020). The patch is under the MIT licence of",
         "the package it changes.",
         "",
+        "The interface font, Inter (@fontsource-variable/inter), is under the SIL Open",
+        "Font License 1.1. It is shipped inside the application as a separate work, not",
+        "combined with Tessella's code, which the OFL and the GPL both allow; its licence",
+        "text is in `node_modules/@fontsource-variable/inter/LICENSE` and in the",
+        "package's `/usr/share/doc/tessella/copyright`.",
+        "",
         "| Component | Version | Licence | Used for | Source |",
         "|---|---|---|---|---|",
     ]
@@ -173,7 +186,7 @@ def render(deps):
 
 def main():
     deps = cargo_deps() + npm_deps()
-    bad = [(n, v, l) for n, v, l, _, _ in deps if not compatible(l)]
+    bad = [(n, v, l) for n, v, l, _, _ in deps if not compatible(l, n)]
     text = render(deps)
     path = os.path.join(ROOT, "THIRD_PARTY.md")
     if "--check" in sys.argv:

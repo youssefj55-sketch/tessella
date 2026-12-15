@@ -59,6 +59,8 @@ export interface Platform {
   onSnippetsChanged?(cb: () => void): void;
   /** Called when a later launch hands over a file or a tessella:// link. */
   onLaunch?(cb: (what: { uri?: UriOutcome; file?: [string, string | null] }) => void): void;
+  /** The window's own buttons, drawn in the tab row (the window has no title bar). */
+  frame?: { minimize(): void; toggleMaximize(): void; close(): void };
 }
 
 class FileView {
@@ -115,6 +117,8 @@ class Sidebar {
   readonly handle: HTMLElement;
   /** Called when the bar is shown or hidden. */
   onToggle: () => void = () => undefined;
+  /** The bar's top row: its tabs, then its actions. */
+  readonly head: HTMLElement;
   private tabs: HTMLElement;
   private more: HTMLButtonElement;
   private body: HTMLElement;
@@ -125,7 +129,8 @@ class Sidebar {
     private icons: Record<string, IconName>,
     /** How many panels get a tab; the rest are in the "…" menu. */
     private primary: number,
-    private extra: Record<string, HTMLElement> = {},
+    /** Buttons that sit just before "…", and tools listed at the top of its menu. */
+    private extra: { actions?: HTMLElement[]; tools?: () => MenuItem[] } = {},
   ) {
     this.active = panels[0]!;
     const label = t(side === "left" ? "sidebar.left" : "sidebar.right");
@@ -136,7 +141,8 @@ class Sidebar {
     this.more.setAttribute("aria-haspopup", "menu");
     this.more.setAttribute("aria-expanded", "false");
     this.body = h("div", { class: "sidebar-body" });
-    this.el = h("aside", { class: `sidebar ${side}`, "aria-label": label }, h("div", { class: "sidebar-head" }, this.tabs, this.more), this.body);
+    this.head = h("div", { class: "sidebar-head", "data-tauri-drag-region": "deep" }, this.tabs, h("div", { class: "sidebar-actions" }, ...(extra.actions ?? []), this.more));
+    this.el = h("aside", { class: `sidebar ${side}`, "aria-label": label }, this.head, this.body);
     this.handle = splitter(this.el, side);
     this.tabs.addEventListener("keydown", (e) => {
       const main = this.panels.slice(0, this.primary);
@@ -169,13 +175,15 @@ class Sidebar {
     this.more.dataset.tip = t("sidebar.more");
     clear(this.body);
     const heading = this.inMenu ? h("h2", { class: "panel-heading", id: `heading-${this.active.id}`, tabindex: "-1" }, this.active.title()) : null;
-    const wrap = h("div", { role: "tabpanel", id: `panel-${this.active.id}`, "aria-labelledby": heading ? heading.id : `tab-${this.active.id}`, class: "panel-wrap" }, heading, this.extra[this.active.id] ?? null, this.active.el);
+    const wrap = h("div", { role: "tabpanel", id: `panel-${this.active.id}`, "aria-labelledby": heading ? heading.id : `tab-${this.active.id}`, class: "panel-wrap" }, heading, this.active.el);
     this.body.append(wrap);
   }
   private openMore(): void {
     const r = this.more.getBoundingClientRect();
     this.more.setAttribute("aria-expanded", "true");
-    const items: MenuItem[] = this.panels.slice(this.primary).map((p) => ({ id: p.id, label: p.title(), icon: this.icons[p.id], checked: p === this.active, run: () => this.show(p.id, false, true) }));
+    const panels: MenuItem[] = this.panels.slice(this.primary).map((p) => ({ id: p.id, label: p.title(), icon: this.icons[p.id], checked: p === this.active, run: () => this.show(p.id, false, true) }));
+    const tools = this.extra.tools?.() ?? [];
+    const items: (MenuItem | "-")[] = tools.length ? [...tools, "-", ...panels] : panels;
     openMenu(items, this.side === "left" ? r.left : r.right - 220, r.bottom + 4, t("sidebar.more"), () => this.more.setAttribute("aria-expanded", "false"));
   }
   show(id: string, focusTab = false, focusPanel = false): void {
@@ -188,7 +196,10 @@ class Sidebar {
     // reader names it and no control lights up before the user moves on.
     if (focusPanel) (this.body.querySelector<HTMLElement>(".panel-heading") ?? this.body.querySelector<HTMLElement>("button, input, select, textarea, [tabindex='0']"))?.focus();
     void p.refresh();
+    this.onShow();
   }
+  /** Called once a panel is on screen (it can measure itself then). */
+  onShow: () => void = () => undefined;
   refresh(): void {
     void this.active.refresh();
   }
@@ -199,6 +210,70 @@ class Sidebar {
     this.el.hidden = v;
     this.handle.hidden = v;
     this.onToggle();
+  }
+}
+
+/**
+ * The empty page's drawing: the three tiles of Tessella's mark, in outline,
+ * with the honeycomb they belong to traced faintly around them.
+ */
+function mosaic(): SVGSVGElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "mosaic");
+  svg.setAttribute("viewBox", "0 0 120 120");
+  svg.setAttribute("width", "120");
+  svg.setAttribute("height", "120");
+  svg.setAttribute("aria-hidden", "true");
+  const r = 18;
+  const w = Math.sqrt(3) * r;
+  const hex = (cx: number, cy: number) =>
+    [0, 1, 2, 3, 4, 5]
+      .map((i) => {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        return `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
+      })
+      .join(" ");
+  // The mark's three tiles, then the six around them.
+  const cx = 60;
+  const cy = 60;
+  const tiles: [number, number, boolean][] = [
+    [cx, cy - 13.5, true],
+    [cx - w / 2, cy + 13.5, true],
+    [cx + w / 2, cy + 13.5, true],
+    [cx - w, cy - 13.5, false],
+    [cx + w, cy - 13.5, false],
+    [cx - w / 2, cy - 40.5, false],
+    [cx + w / 2, cy - 40.5, false],
+    [cx, cy + 40.5, false],
+  ];
+  tiles.forEach(([x, y, main], i) => {
+    const p = document.createElementNS(NS, "polygon");
+    p.setAttribute("points", hex(x, y));
+    p.setAttribute("class", main ? "tile main" : "tile");
+    p.style.setProperty("--i", String(i));
+    svg.append(p);
+  });
+  return svg;
+}
+
+/** The side bars' last state, for a vault opened for the first time. */
+const PANELS_KEY = "tessella.panels";
+
+function lastPanels(): { left: boolean; right: boolean } {
+  try {
+    const v = JSON.parse(localStorage.getItem(PANELS_KEY) ?? "{}") as { left?: unknown; right?: unknown };
+    return { left: v.left !== false, right: v.right === true };
+  } catch {
+    return { left: true, right: false };
+  }
+}
+
+function savePanels(left: boolean, right: boolean): void {
+  try {
+    localStorage.setItem(PANELS_KEY, JSON.stringify({ left, right }));
+  } catch {
+    /* storage may be unavailable */
   }
 }
 
@@ -334,6 +409,48 @@ export class App implements NoteHost, PanelHost {
       this.updateStatus(this.lastSaveState);
     });
     window.addEventListener("beforeunload", () => void this.saveAll());
+    this.focusMode();
+  }
+
+  /**
+   * Focus mode: after a few keys typed into a note, the panels, tabs and status
+   * bar fade away. A move of the pointer, a shortcut or the keyboard leaving the
+   * text brings them back. Only a class changes: the fade is the browser's, off
+   * the typing path.
+   */
+  private focusMode(): void {
+    const root = document.documentElement;
+    let typed = 0;
+    let moved = 0;
+    const wake = () => {
+      typed = 0;
+      moved = 0;
+      if (root.classList.contains("focus-typing")) root.classList.remove("focus-typing");
+    };
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        const inText = e.target instanceof Element && e.target.closest(".note-view .cm-content") !== null;
+        const plain = !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace" || e.key === "Delete");
+        if (!inText || !plain || !this.settings.focusMode || isModalOpen()) return wake();
+        if (++typed >= 3 && !root.classList.contains("focus-typing")) root.classList.add("focus-typing");
+      },
+      true,
+    );
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        if (!root.classList.contains("focus-typing")) return;
+        moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+        if (moved > 6) wake();
+      },
+      { passive: true },
+    );
+    document.addEventListener("pointerdown", wake, { passive: true });
+    document.addEventListener("focusin", (e) => {
+      if (!(e.target instanceof Element && e.target.closest(".note-view .cm-editor"))) wake();
+    });
+    window.addEventListener("blur", wake);
   }
 
   // ---------- NoteHost / PanelHost ----------
@@ -483,7 +600,8 @@ export class App implements NoteHost, PanelHost {
   }
 
   async imageFor(target: string, from: string): Promise<string | null> {
-    const clean = target.replace(/^!?\[\[/, "").replace(/\]\]$/, "").split("|")[0]!.trim();
+    const clean = target
+      .replace(/^!?\[\[/, "").replace(/\]\]$/, "").split("|")[0]!.trim();
     if (!clean || /^[a-z][a-z0-9+.-]*:/i.test(clean)) return null;
     const p = (await api.resolve(clean, from)) ?? (await api.resolve(clean, from, true));
     const file = p ? this.listing.files.find((f) => f.path === p) : undefined;
@@ -680,6 +798,9 @@ export class App implements NoteHost, PanelHost {
       recent.append(h("li", {}, b));
     }
     const logo = h("img", { src: "/logo.svg", alt: "", class: "welcome-logo" });
+    // No tab row here: a bar of its own moves the window and holds its buttons.
+    const frame = this.windowControls();
+    if (frame) this.root.append(h("div", { class: "welcome-bar", "data-tauri-drag-region": "deep" }, frame));
     this.root.append(
       h(
         "main",
@@ -760,6 +881,7 @@ export class App implements NoteHost, PanelHost {
     const ordered = active ? [...paths.filter((p) => p !== active), active] : paths;
     try {
       localStorage.setItem(this.workspaceKey(), JSON.stringify({ tabs: ordered, left: !this.left.hidden, right: !this.right.hidden }));
+      savePanels(!this.left.hidden, !this.right.hidden);
     } catch {
       /* storage may be unavailable; the workspace is a convenience */
     }
@@ -770,8 +892,8 @@ export class App implements NoteHost, PanelHost {
       const raw = localStorage.getItem(this.workspaceKey());
       if (!raw) return [];
       const ws = JSON.parse(raw) as { tabs?: string[]; left?: boolean; right?: boolean };
-      this.left.hidden = ws.left === false;
-      this.right.hidden = ws.right === false;
+      if (typeof ws.left === "boolean") this.left.hidden = !ws.left;
+      if (typeof ws.right === "boolean") this.right.hidden = !ws.right;
       const exists = new Set(this.listing.files.map((f) => f.path));
       return (ws.tabs ?? []).filter((p) => exists.has(p)).slice(-20);
     } catch {
@@ -998,29 +1120,31 @@ export class App implements NoteHost, PanelHost {
   // ---------- Layout ----------
 
   private buildLayout(): void {
+    // A rebuild (language change) keeps the bars as they were.
+    const was = this.left && this.right && this.left.el.isConnected ? { left: !this.left.hidden, right: !this.right.hidden } : null;
     clear(this.root);
     this.explorer = new Explorer({
       open: (p, newTab) => void this.open(p, { newTab }),
       menu: (p, folder, x, y) => this.fileMenu(p, folder, x, y),
       move: (from, folder) => void this.moveTo(from, folder),
     });
-    const newNote = iconButton("plus", t("cmd.note-new"), () => void commands.run("note:new"));
-    newNote.classList.add("keep");
-    const newFolder = iconButton("folderPlus", t("cmd.folder-new"), () => void this.newFolder(""));
-    const sort = iconButton("sort", t("explorer.sort"), () => {
+    const newNote = iconButton("plus", t("cmd.note-new"), () => void commands.run("note:new"), this.keyTip("note:new"));
+    newNote.id = "new-note";
+    // The other file tools are in the "…" menu: the sort item says how the list is sorted now.
+    const fileTools = (): MenuItem[] => [
+      { id: "folder-new", label: t("cmd.folder-new"), icon: "folderPlus", run: () => void this.newFolder("") },
+      {
+        id: "sort",
+        label: `${t("explorer.sort")} · ${t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified")}`,
+        icon: "sort",
+        run: () => {
       this.explorer.sort = this.explorer.sort === "name" ? "modified" : "name";
       this.explorer.render();
-      sortLabel();
-      announce(t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified"));
-    });
-    // The tooltip says how the list is sorted now.
-    const sortLabel = () => {
-      const now = t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified");
-      sort.dataset.tip = `${t("explorer.sort")} · ${now}`;
-      sort.setAttribute("aria-description", now);
-    };
-    sortLabel();
-    const collapse = iconButton("collapse", t("explorer.collapse"), () => this.explorer.collapseAll());
+          announce(t(this.explorer.sort === "name" ? "explorer.sortName" : "explorer.sortModified"));
+    },
+      },
+      { id: "collapse", label: t("explorer.collapse"), icon: "collapse", run: () => this.explorer.collapseAll() },
+    ];
     const filesPanel: Panel = { id: "files", el: this.explorer.el, title: () => t("explorer.title"), refresh: () => undefined };
     this.search = new SearchPanel(this);
     const tagsPanel = new TagsPanel((q) => this.searchFor(q));
@@ -1031,7 +1155,7 @@ export class App implements NoteHost, PanelHost {
       [filesPanel, this.search, this.bookmarksPanel(), tagsPanel, new UnresolvedPanel(this), this.git, this.syncPanel],
       { files: "files", search: "search", bookmarks: "bookmark", tags: "tag", unresolved: "unlinked", git: "git", sync: "sync" },
       4,
-      { files: h("div", { class: "panel-toolbar files-toolbar", role: "toolbar", "aria-label": t("explorer.title") }, newNote, newFolder, sort, collapse) },
+      { actions: [newNote], tools: fileTools },
     );
     this.calendarPanel = new CalendarPanel({
       openPeriodic: (p, d, newTab) => this.openPeriodic(p, d, newTab),
@@ -1063,24 +1187,76 @@ export class App implements NoteHost, PanelHost {
     };
     this.views = h("div", { class: "views" });
     this.status = h("footer", { class: "statusbar", role: "status", "aria-live": "off" });
-    const strip = h("div", { class: "tabstrip" }, toggle(this.left, "sidebarLeft", "view:left"), this.tabBar, this.header, toggle(this.right, "sidebarRight", "view:right"));
+    // The window has no title bar: its buttons open the top row, and the row's
+    // empty parts move the window (a double click maximizes it).
+    const frame = this.windowControls();
+    const leftToggle = toggle(this.left, "sidebarLeft", "view:left");
+    const strip = h("div", { class: "tabstrip", "data-tauri-drag-region": "deep" }, leftToggle, this.tabBar, this.header, toggle(this.right, "sidebarRight", "view:right"));
+    this.left.onShow = () => this.explorer.placeMark();
+    const leftSync = this.left.onToggle;
+    this.left.onToggle = () => {
+      leftSync();
+      if (!this.left.hidden) this.explorer.placeMark();
+    };
+    if (frame) {
+      // The buttons stay at the window's top left: in the left bar's row while it shows, else in the tab row.
+      const place = () => (this.left.hidden ? strip.prepend(frame) : this.left.head.prepend(frame));
+      const sync = this.left.onToggle;
+      this.left.onToggle = () => {
+        sync();
+        place();
+      };
+      place();
+    }
+    // The right bar starts folded; afterwards each bar keeps the state the user chose.
+    const shown = was ?? lastPanels();
+    this.left.hidden = !shown.left;
+    this.right.hidden = !shown.right;
     this.mainPane = h("div", { class: "pane-main" }, strip, this.views);
     this.panes = h("div", { class: "panes" }, this.mainPane);
     this.side = null;
     const center = h("main", { class: "center" }, this.panes);
-    this.root.append(h("div", { class: "layout" }, this.left.el, this.left.handle, center, this.right.handle, this.right.el), this.status);
+    const layout = h("div", { class: "layout opening" }, this.left.el, this.left.handle, center, this.right.handle, this.right.el);
+    this.root.append(layout, this.status);
+    // The page settles in once as the vault opens; the class goes so that it never plays again.
+    setTimeout(() => layout.classList.remove("opening"), 600);
+  }
+
+  private keyTip(cmd: string): string | undefined {
+    const c = commands.get(cmd);
+    const keys = c ? commands.keysOf(c)[0] : undefined;
+    return keys ? commands.keyLabel(keys) : undefined;
+  }
+
+  /** Close, minimize and maximize, as three small neutral dots, when the platform has a window. */
+  private windowControls(): HTMLElement | null {
+    const f = this.platform.frame;
+    if (!f) return null;
+    const b = (kind: "close" | "minimize" | "maximize", run: () => void) => {
+      const btn = h("button", { type: "button", class: `wc wc-${kind}`, "aria-label": t(`window.${kind}`), "data-tip": t(`window.${kind}`), tabindex: "-1" }, icon(`wc${kind[0]!.toUpperCase()}${kind.slice(1)}` as IconName));
+      btn.addEventListener("click", run);
+      return btn;
+    };
+    return h(
+      "div",
+      { class: "window-controls", role: "group", "aria-label": t("window.controls") },
+      b("close", () => f.close()),
+      b("minimize", () => f.minimize()),
+      b("maximize", () => f.toggleMaximize()),
+    );
   }
 
   private renderEmpty(): void {
     clear(this.header);
     clear(this.views);
-    const b = (cmd: string) => {
-      const c = commands.get(cmd)!;
-      const btn = h("button", { type: "button", class: "link" }, c.name(), commands.keysOf(c)[0] ? h("kbd", {}, commands.keyLabel(commands.keysOf(c)[0]!)) : null);
-      btn.addEventListener("click", () => void c.run());
-      return h("li", {}, btn);
-    };
-    this.views.append(h("div", { class: "empty-view" }, h("ul", {}, b("note:new"), b("app:switcher"), b("app:palette"), b("app:search"))));
+    const newNote = commands.get("note:new")!;
+    const bar = commands.get("app:palette")!;
+    const create = h("button", { type: "button", class: "empty-new" }, newNote.name());
+    create.addEventListener("click", () => void newNote.run());
+    const keys = commands.keysOf(bar)[0];
+    const find = h("button", { type: "button", class: "empty-find" }, keys ? h("kbd", {}, commands.keyLabel(keys)) : null, t("empty.find"));
+    find.addEventListener("click", () => void bar.run());
+    this.views.append(h("div", { class: "empty-view" }, h("div", { class: "empty-inner" }, mosaic(), create, find)));
     this.updateStatus("");
     this.setTitle();
   }
@@ -1172,6 +1348,7 @@ export class App implements NoteHost, PanelHost {
         this.header.querySelectorAll<HTMLButtonElement>(".segmented [role=radio]")[next]?.focus();
       });
       this.header.append(group);
+      this.glideMark(group, buttons, v.path);
     }
     const more = iconButton("more", t("header.more"), () => {
       const r = more.getBoundingClientRect();
@@ -1179,6 +1356,42 @@ export class App implements NoteHost, PanelHost {
     });
     more.setAttribute("aria-haspopup", "menu");
     this.header.append(more);
+  }
+
+  /** Where the view-mode mark last stood, so a new choice glides from there. */
+  private segAt: { path: string; x: number; w: number } | null = null;
+
+  /** Draws the view-mode selection as one mark that glides from the old segment to the new one. */
+  private glideMark(group: HTMLElement, buttons: HTMLButtonElement[], path: string): void {
+    const mark = h("span", { class: "segmented-mark", "aria-hidden": "true" });
+    group.prepend(mark);
+    const at = (x: number, w: number) => {
+      mark.style.width = `${w}px`;
+      mark.style.transform = `translateX(${x}px)`;
+    };
+    const place = (): boolean => {
+      const b = buttons.find((x) => x.getAttribute("aria-checked") === "true");
+      if (!b || !b.offsetWidth) return false;
+      at(b.offsetLeft, b.offsetWidth);
+      this.segAt = { path, x: b.offsetLeft, w: b.offsetWidth };
+      group.classList.add("marked");
+      return true;
+    };
+    const from = this.segAt?.path === path ? this.segAt : null;
+    if (from) {
+      at(from.x, from.w);
+      void mark.offsetWidth;
+      mark.classList.add("gliding");
+    }
+    if (!place()) requestAnimationFrame(() => void place());
+    // The font settles widths once it has loaded.
+    if (document.fonts && document.fonts.status !== "loaded")
+      void document.fonts.ready.then(() => {
+        if (group.isConnected) {
+          mark.classList.remove("gliding");
+          place();
+        }
+      });
   }
 
   // ---------- Tabs and navigation ----------
@@ -1453,12 +1666,7 @@ export class App implements NoteHost, PanelHost {
 
   /** The dialog that exports the published notes as a static site. */
   openPublish(): void {
-    openPublishDialog({
-      pickFolder: (title) => this.platform.pickFolder(title),
-      vaultSettings: () => this.vaultSet,
-      saveVaultSettings: (v) => this.applyVaultSettings(v),
-      noteNames: () => this.listing.files.filter((f) => f.kind === "note").map((f) => f.path.replace(/\.md$/, "")),
-    });
+    openPublishDialog({ pickFolder: (title) => this.platform.pickFolder(title), vaultSettings: () => this.vaultSet, saveVaultSettings: (v) => this.applyVaultSettings(v), noteNames: () => this.listing.files.filter((f) => f.kind === "note").map((f) => f.path.replace(/\.md$/, "")) });
   }
 
   searchFor(q: string): void {
@@ -1483,14 +1691,7 @@ export class App implements NoteHost, PanelHost {
     }
     const mark = bookmark(folder ? "folder" : "note", path);
     const marked = this.bookmarks().some((b) => b.kind === mark.kind && b.path === path);
-    items.push(
-      { label: t(marked ? "bookmarks.removeThis" : "bookmarks.addThis"), run: () => this.toggleBookmark(mark) },
-      "-",
-      { label: t("menu.rename"), run: () => void this.renamePrompt(path) },
-      { label: t("menu.move"), run: () => void this.movePrompt(path) },
-      "-",
-      { label: t("menu.delete"), danger: true, run: () => void this.deletePath(path, folder) },
-    );
+    items.push({ label: t(marked ? "bookmarks.removeThis" : "bookmarks.addThis"), run: () => this.toggleBookmark(mark) }, "-", { label: t("menu.rename"), run: () => void this.renamePrompt(path) }, { label: t("menu.move"), run: () => void this.movePrompt(path) }, "-", { label: t("menu.delete"), danger: true, run: () => void this.deletePath(path, folder) });
     openMenu(items, x, y);
   }
 
@@ -1680,7 +1881,11 @@ export class App implements NoteHost, PanelHost {
       notice(t("extract.empty"), "error");
       return;
     }
-    const first = text.trim().split("\n")[0]!.replace(/^#+\s*/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+    const first = text
+      .trim()
+      .split("\n")[0]!
+      .replace(/^#+\s*/, "")
+      .replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
     const name = (await prompt(t("extract.title"), first || t("note.untitled")))?.trim();
     if (!name) return;
     try {
@@ -2005,18 +2210,51 @@ export class App implements NoteHost, PanelHost {
     return recent.map((path) => ({ path, label: path, is_alias: false, positions: [], score: 0 }));
   }
 
+  /**
+   * The command bar (Ctrl+K): one field to find a note, create one or run any
+   * command. Notes and commands are matched as one types, each with its keys.
+   */
   async palette(): Promise<void> {
-    await pick<commands.Command>({
+    type Item = { kind: "note"; path: string; label: string; positions: number[]; alias: boolean } | { kind: "command"; c: commands.Command } | { kind: "create"; name: string };
+    const all = () => commands.all().filter((c) => c.id !== "app:palette" && c.when?.() !== false);
+    const groupName = { note: t("palette.notes"), create: t("palette.notes"), command: t("palette.commands") };
+    await pick<Item>({
       label: t("palette.title"),
-      placeholder: t("palette.placeholder"),
-      items: (q) => {
-        const list = commands.all().filter((c) => c.id !== "app:palette");
-        return q.trim() ? rank(q, list, (c) => c.name()).map((x) => x.item) : list.sort((a, b) => a.name().localeCompare(b.name()));
+      placeholder: this.info ? t("palette.placeholder") : t("palette.placeholderCommands"),
+      kind: "palette",
+      items: async (q) => {
+        const query = q.trim();
+        const cmds: Item[] = (query ? rank(query, all(), (c) => c.name()).map((x) => x.item) : all().sort((a, b) => a.name().localeCompare(b.name()))).map((c) => ({ kind: "command", c }));
+        if (!this.info) return cmds;
+        const found = query ? await api.switcher(query, 6) : this.recentItems().slice(0, 5);
+        const notes: Item[] = found.map((n) => ({ kind: "note", path: n.path, label: n.is_alias ? n.label : n.label.replace(/\.md$/, ""), positions: n.positions, alias: n.is_alias }));
+        const exact = notes.some((n) => n.kind === "note" && basename(n.label).toLowerCase() === query.toLowerCase());
+        if (query && !exact) notes.push({ kind: "create", name: query });
+        // A command the words begin, with no note that begins the same way, comes first.
+        const begins = (text: string) => text.toLowerCase().startsWith(query.toLowerCase());
+        const first = cmds[0];
+        const commandFirst = query && first?.kind === "command" && begins(first.c.name()) && !notes.some((n) => n.kind === "note" && begins(basename(n.label)));
+        // With no note found, the commands come before the line that creates one.
+        const none = !notes.some((n) => n.kind === "note");
+        return commandFirst || (none && cmds.length) ? [...cmds.slice(0, 8), ...notes] : [...notes, ...(query ? cmds.slice(0, 8) : cmds)];
       },
-      render: (c) => h("span", {}, c.name()),
-      hint: (c) => (commands.keysOf(c)[0] ? commands.keyLabel(commands.keysOf(c)[0]!) : null),
-      choose: (c) => {
-        if (c) void c.run();
+      group: (item) => groupName[item.kind],
+      render: (item) => {
+        if (item.kind === "command") return h("span", { class: "bar-item" }, icon("command"), h("span", { class: "bar-label" }, item.c.name()));
+        if (item.kind === "create") return h("span", { class: "bar-item" }, icon("plus"), h("span", { class: "bar-label" }, t("palette.create", { name: item.name })));
+        const folder = item.alias ? null : dirname(item.path);
+        return h("span", { class: "bar-item" }, icon("note"), h("span", { class: "bar-label" }, highlighted(item.alias ? item.label : basename(item.label), item.alias ? item.positions : item.positions.map((p) => p - (item.label.length - basename(item.label).length)).filter((p) => p >= 0))), folder ? h("span", { class: "bar-path" }, folder) : item.alias ? h("span", { class: "bar-path" }, `→ ${item.path.replace(/\.md$/, "")}`) : null);
+      },
+      hint: (item) => (item.kind === "command" && commands.keysOf(item.c)[0] ? commands.keyLabel(commands.keysOf(item.c)[0]!) : null),
+      empty: () => t("palette.nothing"),
+      choose: (item, q, mod) => {
+        if (!item) {
+          if (this.info && q.trim()) void this.followLink(q.trim(), null, mod);
+          return;
+        }
+        if (item.kind === "command") void item.c.run();
+        else if (item.kind === "note") void this.open(item.path, { newTab: mod });
+        else void this.followLink(item.name, null, mod);
       },
     });
   }
@@ -2080,7 +2318,7 @@ export class App implements NoteHost, PanelHost {
       ["Ctrl+Shift+X", t("keys.strike")],
       ["Ctrl+Shift+H", t("keys.highlight")],
       ["Ctrl+`", t("keys.code")],
-      ["Ctrl+K", t("keys.link")],
+      ["Ctrl+Alt+K", t("keys.link")],
       ["Ctrl+L", t("keys.task")],
       ["Ctrl+Alt+1…6", t("keys.heading")],
       ["Ctrl+F", t("keys.find")],
@@ -2105,7 +2343,7 @@ export class App implements NoteHost, PanelHost {
     const fileTab = () => this.activeTab !== null && !(this.activeTab.view instanceof GraphView);
     commands.register(
       { id: "app:switcher", name: () => t("cmd.app-switcher"), keys: ["Mod+O"], when: vault, run: () => this.switcher() },
-      { id: "app:palette", name: () => t("cmd.app-palette"), keys: ["Mod+P", "Mod+Shift+P"], run: () => this.palette() },
+      { id: "app:palette", name: () => t("cmd.app-palette"), keys: ["Mod+K", "Mod+P", "Mod+Shift+P"], run: () => this.palette() },
       { id: "app:search", name: () => t("cmd.app-search"), keys: ["Mod+Shift+F"], when: vault, run: () => this.searchFor(this.search?.input.value ?? "") },
       {
         id: "app:settings",
@@ -2376,7 +2614,7 @@ export class App implements NoteHost, PanelHost {
       },
       { id: "view:zoom-in", name: () => t("cmd.view-zoom-in"), keys: ["Mod+=", "Mod++"], run: () => this.applySettings({ ...this.settings, fontSize: Math.min(32, this.settings.fontSize + 1) }) },
       { id: "view:zoom-out", name: () => t("cmd.view-zoom-out"), keys: ["Mod+-"], run: () => this.applySettings({ ...this.settings, fontSize: Math.max(10, this.settings.fontSize - 1) }) },
-      { id: "view:zoom-reset", name: () => t("cmd.view-zoom-reset"), keys: ["Mod+0"], run: () => this.applySettings({ ...this.settings, fontSize: 16 }) },
+      { id: "view:zoom-reset", name: () => t("cmd.view-zoom-reset"), keys: ["Mod+0"], run: () => this.applySettings({ ...this.settings, fontSize: 17 }) },
       {
         id: "view:theme",
         name: () => t("cmd.view-theme"),
@@ -2401,6 +2639,7 @@ export class App implements NoteHost, PanelHost {
     s.hidden = !s.hidden;
     if (!s.hidden) s.refresh();
     this.saveWorkspace();
+    if (!this.info) savePanels(!this.left.hidden, !this.right.hidden);
   }
 
   private cycle(step: number): void {

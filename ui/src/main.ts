@@ -1,3 +1,5 @@
+import "@fontsource-variable/inter/opsz.css";
+import "@fontsource-variable/inter/opsz-italic.css";
 import "katex/dist/katex.min.css";
 import { api, onWrite, type SyncStatus, type UriOutcome } from "./api";
 import { App, type Platform } from "./app";
@@ -47,6 +49,11 @@ const platform: Platform = {
   },
   closeWindow() {
     void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close());
+  },
+  frame: {
+    minimize: () => void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().minimize()),
+    toggleMaximize: () => void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().toggleMaximize()),
+    close: () => platform.closeWindow?.(),
   },
   onSyncStatus(cb) {
     void import("@tauri-apps/api/event").then(({ listen }) => listen<SyncStatus>("sync:status", (e) => cb(e.payload)));

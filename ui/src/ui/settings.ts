@@ -52,7 +52,7 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
   });
   const font = h("input", { type: "number", min: "10", max: "32", step: "1" });
   font.value = String(s.fontSize);
-  font.addEventListener("change", () => void update({ fontSize: Math.max(10, Math.min(32, Number(font.value) || 16)) }));
+  font.addEventListener("change", () => void update({ fontSize: Math.max(10, Math.min(32, Number(font.value) || 17)) }));
   const autosave = h("input", { type: "number", min: "100", max: "10000", step: "100" });
   autosave.value = String(s.autosaveMs);
   autosave.addEventListener("change", () => void update({ autosaveMs: Math.max(100, Math.min(10000, Number(autosave.value) || 600)) }));
@@ -66,6 +66,7 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     row(t("settings.accent"), h("span", { class: "inline" }, accentKind, accent)),
     row(t("settings.fontSize"), font),
     row(t("settings.readableWidth"), toggle(s.readableWidth, (v) => void update({ readableWidth: v }))),
+    row(t("settings.focusMode"), toggle(s.focusMode, (v) => void update({ focusMode: v }))),
     h("h3", {}, t("settings.editor")),
     row(t("settings.lineNumbers"), toggle(s.lineNumbers, (v) => void update({ lineNumbers: v }))),
     row(t("settings.spellcheck"), toggle(s.spellcheck, (v) => void update({ spellcheck: v }))),

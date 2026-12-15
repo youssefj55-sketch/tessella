@@ -56,6 +56,9 @@ export function buildTree(listing: Listing, sort: ExplorerSort = "name"): Node {
 export class Explorer {
   readonly el: HTMLElement;
   private tree: HTMLElement;
+  private mark: HTMLElement;
+  /** The note the highlight was last drawn on, and where. */
+  private marked: { path: string | null; top: number } = { path: null, top: -1 };
   private expanded = new Set<string>();
   private active: string | null = null;
   private focusPath: string | null = null;
@@ -64,7 +67,9 @@ export class Explorer {
 
   constructor(private host: ExplorerHost) {
     this.tree = h("ul", { class: "tree", role: "tree", "aria-label": t("explorer.title") });
-    this.el = h("div", { class: "explorer" }, this.tree);
+    // The selected note's highlight is one shape that glides from row to row.
+    this.mark = h("div", { class: "tree-mark", "aria-hidden": "true" });
+    this.el = h("div", { class: "explorer" }, this.mark, this.tree);
     this.tree.addEventListener("keydown", (e) => this.onKey(e));
     this.tree.addEventListener("dragover", (e) => {
       if ((e.target as HTMLElement).closest("[data-folder]") || e.target === this.tree) e.preventDefault();
@@ -116,9 +121,10 @@ export class Explorer {
         const row = h(
           "div",
           { class: "tree-row", style: `--level:${level}` },
-          c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }, icon("chevron")) : h("span", { class: `file-icon ${c.file?.kind ?? ""}`, "aria-hidden": "true" }),
+          // The name comes first, on the icons' edge; a folder's arrow sits at the row's end.
           h("span", { class: "tree-label" }, label),
           !c.folder && c.file && c.file.kind !== "note" ? h("span", { class: "tree-ext" }, c.name.slice(c.name.lastIndexOf(".") + 1)) : null,
+          c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }, icon("chevron")) : null,
         );
         const li = h("li", {
           role: "treeitem",
@@ -161,10 +167,33 @@ export class Explorer {
       }
     };
     add(tree, this.tree, 0);
+    this.placeMark();
     if (!this.tree.querySelector("[tabindex='0']")) this.tree.querySelector("li")?.setAttribute("tabindex", "0");
     if (this.listing.files.length === 0 && this.listing.folders.length === 0) {
       this.tree.append(h("li", { class: "empty", role: "presentation" }, t("explorer.empty")));
     }
+  }
+
+  /**
+   * Moves the highlight onto the selected row: it glides when the selection
+   * changes, and follows at once when only the rows move (a folder opened).
+   */
+  placeMark(): void {
+    const row = this.active ? this.tree.querySelector<HTMLElement>(`li[aria-selected="true"] > .tree-row`) : null;
+    if (!row || !row.offsetHeight) {
+      this.mark.classList.remove("shown");
+      this.el.classList.remove("marked");
+      this.marked = { path: null, top: -1 };
+      return;
+    }
+    const top = row.offsetTop;
+    const glide = this.marked.path !== null && this.marked.path !== this.active && this.marked.top >= 0;
+    this.mark.classList.toggle("gliding", glide);
+    this.mark.style.transform = `translateY(${top}px)`;
+    this.mark.style.height = `${row.offsetHeight}px`;
+    this.mark.classList.add("shown");
+    this.el.classList.add("marked");
+    this.marked = { path: this.active, top };
   }
 
   focus(): void {

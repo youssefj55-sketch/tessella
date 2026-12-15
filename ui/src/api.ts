@@ -90,6 +90,10 @@ export interface Settings {
   systemNotifications: boolean;
   /** Key bindings chosen by the user, by command id. */
   keys?: Record<string, string[]>;
+  /** Fade the panels, tabs and status bar while typing. */
+  focusMode: boolean;
+  /** Design version the settings were saved under (kept as read). */
+  design?: number;
 }
 
 export type Period = "day" | "week" | "month" | "quarter" | "year";

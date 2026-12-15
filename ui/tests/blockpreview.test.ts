@@ -32,6 +32,8 @@ describe("block preview", () => {
       ["callout", "> [!warning]- Attention\n> - [ ] vérifier\n> fin"],
       ["mermaid", "```mermaid\ngraph TD; A-->B\n```"],
     ]);
+    // A table: header, delimiter and rows, up to the first line without a pipe.
+    expect(findPreviewBlocks(Text.of(["Texte", "| a | b |", "|---|--:|", "| 1 | 2 |", "", "x | y", "---"])).map((b) => [b.kind, b.src])).toEqual([["table", "| a | b |\n|---|--:|\n| 1 | 2 |"]]);
     // An unclosed fence hides everything after it.
     expect(findPreviewBlocks(Text.of(["```", "> [!note] x"]))).toEqual([]);
   });

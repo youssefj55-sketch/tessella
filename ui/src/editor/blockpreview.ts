@@ -1,5 +1,5 @@
 // Live preview of whole blocks that only make sense drawn: callouts
-// (`> [!note] Title`) and Mermaid diagrams. Each is shown as in the reading
+// (`> [!note] Title`), tables and Mermaid diagrams. Each is shown as in the reading
 // view until the cursor enters it; then its source is edited as text.
 
 import { type EditorState, Facet, StateField, type Text } from "@codemirror/state";
@@ -22,13 +22,17 @@ export const blockHost = Facet.define<BlockHost, BlockHost | null>({ combine: (v
 export interface PreviewBlock {
   from: number;
   to: number;
-  kind: "callout" | "mermaid";
+  kind: "callout" | "mermaid" | "table";
   src: string;
 }
 
 const CALLOUT = /^ {0,3}> ?\[![\w-]+\][+-]?/;
 const QUOTE = /^ {0,3}>/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w-]+)?/;
+/** A GFM table: a row with a pipe, then a delimiter row such as `|---|:--:|`. */
+const TABLE_ROW = /^ {0,3}\S.*\|/;
+const TABLE_RULE = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const cells = (text: string) => text.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").length;
 
 /** Callouts and Mermaid blocks of a document, outside other code blocks. */
 export function findPreviewBlocks(doc: Text): PreviewBlock[] {
@@ -47,6 +51,14 @@ export function findPreviewBlocks(doc: Text): PreviewBlock[] {
         const last = doc.line(end);
         out.push({ from: line.from, to: last.to, kind: "mermaid", src: doc.sliceString(line.from, last.to) });
       }
+      n = end + 1;
+      continue;
+    }
+    if (TABLE_ROW.test(line.text) && n + 1 <= doc.lines && TABLE_RULE.test(doc.line(n + 1).text) && cells(doc.line(n + 1).text) === cells(line.text)) {
+      let end = n + 1;
+      while (end + 1 <= doc.lines && doc.line(end + 1).text.includes("|") && doc.line(end + 1).text.trim() !== "") end++;
+      const last = doc.line(end);
+      out.push({ from: line.from, to: last.to, kind: "table", src: doc.sliceString(line.from, last.to) });
       n = end + 1;
       continue;
     }
@@ -193,7 +205,7 @@ class BlockWidget extends WidgetType {
     return true;
   }
   override get estimatedHeight(): number {
-    return this.kind === "mermaid" ? 200 : 60;
+    return this.kind === "mermaid" ? 200 : this.kind === "table" ? 32 * (this.src.split("\n").length - 1) : 60;
   }
 }
 

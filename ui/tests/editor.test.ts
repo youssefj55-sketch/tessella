@@ -78,7 +78,7 @@ function decoText(doc: string, cursor: number, live = true): string {
     if (iter.from > pos) parts.push(doc.slice(pos, iter.from));
     if (iter.from >= pos && iter.to > iter.from) {
       const w = spec.widget;
-      if (w) parts.push(w.text !== undefined ? `<${w.text}>` : w.tex !== undefined ? `<math:${w.tex}>` : w.checked !== undefined ? (w.checked ? "<x>" : "<_>") : "<w>");
+      if (w) parts.push((w as { width?: number }).width !== undefined ? "<w>" : w.text !== undefined ? `<${w.text}>` : w.tex !== undefined ? `<math:${w.tex}>` : w.checked !== undefined ? (w.checked ? "<x>" : "<_>") : "<w>");
       else if ((iter.value.spec as { class?: string }).class) parts.push(doc.slice(iter.from, iter.to));
       pos = iter.to;
     }
@@ -116,12 +116,13 @@ describe("properties block", () => {
 
 describe("live preview", () => {
   it("hides markup away from the cursor and shows it on the cursor's line", () => {
-    const doc = "# Title\n\nSome **bold** and [[Note|alias]] and [web](https://x.org).\n\n- [x] done\n\n$a+b$";
+    const doc = "# Title\n\nSome **bold** and [[Note|alias]] and [web](https://x.org).\n\n- [x] done\n- item\n1. first\n\n$a+b$";
     const far = decoText(doc, doc.length);
     expect(far).toContain("Title\n");
     expect(far).not.toContain("# Title");
     expect(far).toContain("Some bold and <alias> and web.");
-    expect(far).toContain("- <x> done");
+    // A task shows its box alone, a bullet becomes a dot, a number stays.
+    expect(far).toContain("\n<x> done\n<w> item\n1. first");
     // Cursor on the paragraph: its markup comes back.
     const near = decoText(doc, doc.indexOf("Some"));
     expect(near).toContain("Some **bold** and [[Note|alias]]");

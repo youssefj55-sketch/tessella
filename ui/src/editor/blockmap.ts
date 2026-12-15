@@ -6,8 +6,8 @@
 
 import type { Text, Transaction } from "@codemirror/state";
 
-/** Lines that can start, end or continue a fenced, quoted or math block. */
-const STRUCTURE = /^\s*(?:`{3}|~{3}|>|\$\$)/;
+/** Lines that can start, end or continue a fenced, quoted or math block, or a table. */
+const STRUCTURE = /^\s*(?:`{3}|~{3}|>|\$\$)|\|/;
 
 /** Beyond this many changed lines, a rescan is cheaper than checking each. */
 const MAX_LINES = 40;

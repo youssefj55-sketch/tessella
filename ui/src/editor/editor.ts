@@ -40,7 +40,7 @@ export interface EditorOptions {
 }
 
 const highlight = HighlightStyle.define([
-  { tag: t.heading, fontWeight: "700" },
+  { tag: t.heading, fontWeight: "600" },
   { tag: t.strong, fontWeight: "700" },
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through" },
@@ -149,7 +149,7 @@ const baseTheme = EditorView.theme({
   "&": { fontSize: "var(--font-size)" },
   ".cm-scroller": { fontFamily: "var(--font-text)", lineHeight: "1.65" },
   // Here rather than in styles.css: CodeMirror's own padding would win there.
-  ".cm-content": { padding: "48px 32px 40vh" },
+  ".cm-content": { padding: "var(--page-top) var(--page-side) 40vh" },
 });
 
 export interface Editor {
@@ -212,7 +212,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
         { key: "Mod-Shift-h", run: toggleWrap("==") },
         { key: "Mod-`", run: toggleWrap("`") },
         { key: "Mod-l", run: toggleTask },
-        { key: "Mod-k", run: insertLink },
+        { key: "Mod-Alt-k", run: insertLink },
         ...[0, 1, 2, 3, 4, 5, 6].map((n) => ({ key: `Mod-Alt-${n}`, run: setHeading(n) })),
         ...closeBracketsKeymap,
         ...markdownKeymap,

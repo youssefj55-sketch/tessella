@@ -53,6 +53,16 @@ write("Idées.md", "# Idées\n\nUne idée liée à [[Bienvenue]]. Tessella est r
 write("Projets/Feuille de route.md", "# Feuille de route\n\n1. Cœur Rust\n2. Interface\n\nMentionne Bienvenue sans lien.\n\n## Plus tard\n\nSynchronisation chiffrée.\n");
 write("Journal/2026-12-15.md", "# 15 décembre\n\nRelecture de l'interface.\n");
 write("Courses.md", "# Courses\n\n- [ ] pain\n- [ ] lait\n- [ ] café\n");
+// The hard cases: nested folders, a very long name, an empty note, a long note, 500 notes.
+mkdirSync(join(vault, "Projets/Archives/2025/Été"), { recursive: true });
+write("Projets/Archives/2025/Été/Compte rendu de la réunion trimestrielle avec toute l'équipe produit et les partenaires.md", "# Compte rendu\n\nRien à signaler.\n");
+write("Vide.md", "");
+write(
+  "Longue note.md",
+  `# Une longue note\n\n${Array.from({ length: 40 }, (_, i) => `## Partie ${i + 1}\n\nUn paragraphe de texte courant pour juger le gris typographique, la mesure et l'interligne. Voir [[Idées]].\n\n- un point\n- un autre point\n  - un point imbriqué\n\n1. premier\n2. second\n\n> Une citation qui court sur deux lignes pour voir son retrait et sa couleur, sans plus.\n\n| Élément | Prix |\n|---|---:|\n| Pain | 1,20 € |\n| Café | 12,90 € |\n`).join("\n")}`,
+);
+mkdirSync(join(vault, "Lot"));
+for (let i = 1; i <= 500; i++) write(`Lot/Note ${String(i).padStart(3, "0")}.md`, `# Note ${i}\n`);
 
 const env = {
   ...process.env,
@@ -98,6 +108,7 @@ const ENTER = "";
 const ESC = "";
 const TAB = "";
 const F9 = "";
+const END = "";
 async function press(mods, key) {
   const actions = [...mods.map((m) => ({ type: "keyDown", value: m })), { type: "keyDown", value: key }, { type: "keyUp", value: key }, ...[...mods].reverse().map((m) => ({ type: "keyUp", value: m }))];
   await wd("POST", s("/actions"), { actions: [{ type: "key", id: "kb", actions }] });
@@ -169,7 +180,14 @@ async function tour(mode) {
     check((await exec("return document.title")) === "Tessella", "window title");
     check(!(await exec("return document.querySelector('.notices .notice')")), "a notice is shown at start");
     const col = await exec("const c = document.querySelector('.note-view:not([hidden]) .cm-content'); const cs = getComputedStyle(c); return { w: c.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), top: parseFloat(cs.paddingTop), lh: parseFloat(getComputedStyle(c.querySelector('.cm-line:nth-of-type(8)')).lineHeight) / parseFloat(getComputedStyle(c.querySelector('.cm-line:nth-of-type(8)')).fontSize), fs: parseFloat(getComputedStyle(c.querySelector('.cm-line:nth-of-type(8)')).fontSize) }");
-    check(col.w <= 701 && col.top === 48 && Math.abs(col.lh - 1.65) < 0.02 && col.fs >= 16 && col.fs <= 17, `text column ${JSON.stringify(col)}`);
+    check(col.w <= 681 && col.w >= 600 && col.top === 72 && Math.abs(col.lh - 1.65) < 0.02 && col.fs === 17, `text column ${JSON.stringify(col)}`);
+    // The top row: the tab's text, the view-mode control and the icons share one axis.
+    const axis = await exec(
+      "const mid = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2 * 2) / 2; }; const tab = document.querySelector('.tab[aria-selected=true] .tab-title'); const range = document.createRange(); range.selectNodeContents(tab); const tr = range.getBoundingClientRect(); return { text: (tr.top + tr.bottom) / 2, seg: mid(document.querySelector('.segmented')), toggle: mid(document.querySelector('.sidebar-toggle')), icons: mid(document.querySelector('.sidebar-tabs button')), dots: mid(document.querySelector('.window-controls')), plus: mid(document.querySelector('#new-note')) }",
+    );
+    const mids = Object.values(axis).filter((v) => v !== null);
+    check(Math.max(...mids) - Math.min(...mids) <= 1.5, `top row axis ${JSON.stringify(axis)}`);
+    check((await exec("return getComputedStyle(document.body).fontFamily")).includes("Inter"), "interface font is Inter");
     check(!(await exec("return !!document.querySelector('.cm-activeLine')")), "active line highlight");
     await shot("01-note");
     if (process.env.TOUR_QUICK) return;
@@ -192,6 +210,10 @@ async function tour(mode) {
     await hover(".menu [data-id=git]");
     await shot("05-menu-left");
     await press([], ESC);
+    // The right bar starts folded: show it for the panels on that side.
+    if (mode === "light") check(await exec("return document.querySelector('.sidebar.right').hidden"), "right bar shown on first launch");
+    if (await exec("return document.querySelector('.sidebar.right').hidden")) await press([SHIFT], F9);
+    await until("right bar", () => exec("return !document.querySelector('.sidebar.right').hidden"));
     await click("#more-right");
     await until("menu", () => exec("return !!document.querySelector('.menu')"));
     await shot("06-menu-right");
@@ -245,18 +267,22 @@ async function tour(mode) {
     await sleep(300);
     await shot("17-quick-switcher");
     await press([], ESC);
-    await press([CTRL], "p");
-    await until("palette", () => exec("return !!document.querySelector('.modal-input')"));
+    await press([CTRL], "k");
+    await until("palette", () => exec("return !!document.querySelector('.modal.palette .modal-input')"));
+    await sleep(300);
     await shot("18-palette");
+    await type("nou");
+    await sleep(400);
+    await shot("18b-palette-query");
     await press([], ESC);
     await openNote("Bienvenue");
     await press([CTRL], "e");
     await until("reading", () => exec("const r = document.querySelector('.note-view:not([hidden]) .reading'); return r && !r.hidden && r.querySelector('.callout')"));
     await shot("19-reading");
     await press([CTRL], "e");
-    await click(".segmented [role=radio]:nth-child(2)");
+    await click(".segmented button:nth-of-type(2)");
     await shot("20-source");
-    await click(".segmented [role=radio]:nth-child(1)");
+    await click(".segmented button:nth-of-type(1)");
 
     // The note's own menu, and a text selection in the editor.
     await click(".view-actions button.icon");
@@ -297,6 +323,59 @@ async function tour(mode) {
     await press([CTRL], "g");
     await sleep(1500);
     await shot("26-graph");
+
+    // A link's preview card on hover.
+    await openNote("Bienvenue");
+    await hover(".note-view:not([hidden]) [data-wikilink='Idées']");
+    await until("preview", () => exec("const p = document.querySelector('.hover-preview'); return p && !p.hidden && p.querySelector('.hover-body')?.textContent"), 4000);
+    await sleep(300);
+    await shot("28-link-preview");
+    await park();
+    await press([], ESC);
+
+    // Focus mode: typing fades the frame away, a move of the pointer brings it back.
+    await click(".note-view:not([hidden]) .cm-line:nth-of-type(8)");
+    await press([], END);
+    await type(" abc");
+    await sleep(500);
+    check(await exec("return document.documentElement.classList.contains('focus-typing')"), "focus mode did not start");
+    await shot("29-focus-mode");
+    await hover(".tabstrip");
+    await sleep(400);
+    check(!(await exec("return document.documentElement.classList.contains('focus-typing')")), "focus mode did not end on a pointer move");
+    await press([CTRL], "z");
+
+    // The hard cases: a long note, an empty one, long names in nested folders, 500 notes.
+    await openNote("Longue note");
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-scroller').scrollTop = 900; return true;");
+    await sleep(300);
+    await shot("30-long-note");
+    await openNote("Vide");
+    await shot("31-empty-note");
+    await exec("for (const d of ['Projets', 'Projets/Archives', 'Projets/Archives/2025', 'Projets/Archives/2025/Été', 'Lot']) document.querySelector(`.tree [data-path='${d}']`)?.click(); return true;");
+    await sleep(400);
+    await shot("32-nested-and-500");
+    await exec("document.querySelector('.explorer').scrollTop = 9000; return true;");
+    await sleep(200);
+    await shot("33-500-scrolled");
+
+    // A small window and a large one.
+    await wd("POST", s("/window/rect"), { width: 900, height: 640 }).catch(() => undefined);
+    await sleep(500);
+    await shot("34-small-window");
+    await wd("POST", s("/window/rect"), { width: 1280, height: 800 }).catch(() => undefined);
+    await sleep(300);
+
+    // No note open: the empty page.
+    for (let i = 0; i < 12 && (await exec("return document.querySelectorAll('.tab').length")) > 0; i++) await press([CTRL], "w");
+    await until("empty page", () => exec("return !!document.querySelector('.empty-view')"));
+    await sleep(900);
+    await shot("35-empty-state");
+    await press([CTRL], "k");
+    await until("palette", () => exec("return !!document.querySelector('.modal.palette')"));
+    await sleep(300);
+    await shot("36-empty-palette");
+    await press([], ESC);
 
     // Keyboard only: Tab through the window, and every focus shows a ring.
     await openNote("Bienvenue");

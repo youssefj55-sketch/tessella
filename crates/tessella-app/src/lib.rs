@@ -836,6 +836,7 @@ async fn window_new(app: AppHandle, path: Option<String>) -> Res<String> {
             .title("Tessella")
             .inner_size(1000.0, 760.0)
             .min_inner_size(420.0, 320.0)
+            .decorations(false)
             .build()
             .map_err(err)?;
     allow_recording(&window);

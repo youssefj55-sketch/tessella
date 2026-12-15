@@ -77,11 +77,17 @@ export interface PickOptions<T> {
   choose: (item: T | null, query: string, mod: boolean) => void;
   empty?: (query: string) => string;
   initial?: string;
+  /** The heading of the item's group: a heading line is drawn where the group changes. */
+  group?: (item: T) => string;
+  /** Extra class for the dialog (its look). */
+  kind?: string;
+  /** The words under the list; the default says which keys move and choose. */
+  footer?: Node;
 }
 
 export function pick<T>(o: PickOptions<T>): Promise<void> {
   return new Promise((resolve) => {
-    const { box, close } = shell(o.label, resolve);
+    const { root, box, close } = shell(o.label, resolve);
     const listId = `pick-${Math.random().toString(36).slice(2)}`;
     const input = h("input", {
       class: "modal-input",
@@ -95,30 +101,42 @@ export function pick<T>(o: PickOptions<T>): Promise<void> {
     });
     input.value = o.initial ?? "";
     const list = h("ul", { class: "modal-list", id: listId, role: "listbox", "aria-label": o.label });
-    const footer = h("div", { class: "modal-footer" }, t("modal.footer"));
+    const footer = h("div", { class: "modal-footer" }, o.footer ?? t("modal.footer"));
+    box.classList.add("pick");
+    if (o.kind) box.classList.add(o.kind);
     box.append(input, list, footer);
     let items: T[] = [];
+    let options: HTMLElement[] = [];
     let selected = 0;
     let seq = 0;
+    // The list being worked out: Enter waits for it, so that a fast typist gets what they typed.
+    let pending: Promise<void> = Promise.resolve();
     const select = (i: number) => {
       selected = Math.max(0, Math.min(items.length - 1, i));
-      list.querySelectorAll("li").forEach((li, j) => li.setAttribute("aria-selected", String(j === selected)));
-      const li = list.children[selected] as HTMLElement | undefined;
+      options.forEach((li, j) => li.setAttribute("aria-selected", String(j === selected)));
+      const li = options[selected];
       if (li) {
         input.setAttribute("aria-activedescendant", li.id);
-        li.scrollIntoView({ block: "nearest" });
-      }
+        // At the first item, its group's heading comes back into view too.
+        if (selected === 0) list.scrollTop = 0;
+        else li.scrollIntoView({ block: "nearest" });
+      } else input.removeAttribute("aria-activedescendant");
     };
     const refresh = async () => {
       const mine = ++seq;
       const got = await o.items(input.value);
       if (mine !== seq) return;
       items = got;
+      options = [];
       clear(list);
       if (items.length === 0) {
         list.append(h("li", { class: "modal-empty", role: "presentation" }, o.empty?.(input.value) ?? t("modal.nothing")));
       }
+      let group: string | null = null;
       items.forEach((item, i) => {
+        const g = o.group?.(item) ?? null;
+        if (g !== null && g !== group) list.append(h("li", { class: "modal-group", role: "presentation" }, g));
+        group = g;
         const hint = o.hint?.(item);
         const li = h("li", { id: `${listId}-${i}`, role: "option", "aria-selected": "false" }, o.render(item), hint ? h("span", { class: "modal-hint" }, hint) : null);
         li.addEventListener("mousemove", () => {
@@ -130,10 +148,13 @@ export function pick<T>(o: PickOptions<T>): Promise<void> {
           o.choose(item, input.value, e.ctrlKey || e.metaKey);
         });
         list.append(li);
+        options.push(li);
       });
       select(0);
     };
-    input.addEventListener("input", () => void refresh());
+    input.addEventListener("input", () => {
+      pending = refresh();
+    });
     input.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
         e.preventDefault();
@@ -149,13 +170,17 @@ export function pick<T>(o: PickOptions<T>): Promise<void> {
         select(selected - 10);
       } else if (e.key === "Enter") {
         e.preventDefault();
-        const item = items[selected] ?? null;
+        const { shiftKey, ctrlKey, metaKey } = e;
         const q = input.value;
-        close();
-        o.choose(e.shiftKey ? null : item, q, e.ctrlKey || e.metaKey);
+        void pending.then(() => {
+          if (!root.isConnected) return;
+          const item = items[selected] ?? null;
+          close();
+          o.choose(shiftKey ? null : item, q, ctrlKey || metaKey);
+        });
       }
     });
-    void refresh();
+    pending = refresh();
     input.focus();
     input.select();
   });

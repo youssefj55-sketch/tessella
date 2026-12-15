@@ -38,7 +38,17 @@ pub struct Settings {
     /// Key bindings chosen by the user, by command id; an empty list
     /// removes the command's default keys.
     pub keys: std::collections::BTreeMap<String, Vec<String>>,
+    /// While typing, the panels, tabs and status bar fade away until the
+    /// pointer moves or the keyboard leaves the text.
+    pub focus_mode: bool,
+    /// Version of the design the settings were saved under: a file from an
+    /// older design has none (0), so its defaults can move with the design.
+    #[serde(default)]
+    pub design: u8,
 }
+
+/// The design the defaults belong to (2: 17 px text).
+pub const DESIGN: u8 = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -53,7 +63,7 @@ impl Default for Settings {
             language: "auto".into(),
             theme: "system".into(),
             accent: String::new(),
-            font_size: 16,
+            font_size: 17,
             readable_width: true,
             spellcheck: true,
             vim: false,
@@ -66,6 +76,8 @@ impl Default for Settings {
             exact_match: false,
             system_notifications: true,
             keys: Default::default(),
+            focus_mode: true,
+            design: DESIGN,
         }
     }
 }
@@ -104,6 +116,13 @@ impl Settings {
             && self.accent[1..].chars().all(|c| c.is_ascii_hexdigit());
         if !hex && self.accent != "system" {
             self.accent.clear();
+        }
+        // The text grew from 16 to 17 px: a size left at the old default follows it.
+        if self.design < DESIGN {
+            if self.font_size == 16 {
+                self.font_size = 17;
+            }
+            self.design = DESIGN;
         }
         self.font_size = self.font_size.clamp(10, 32);
         self.autosave_ms = self.autosave_ms.clamp(100, 10_000);
@@ -282,6 +301,15 @@ mod tests {
             ),
             ("system", 32, "", "auto")
         );
+        // A file from the first design moves its default text size to 17 px.
+        std::fs::write(&f, r#"{"fontSize":16}"#).unwrap();
+        let old = Settings::load(&f).sanitized();
+        assert_eq!((old.font_size, old.design), (17, DESIGN));
+        std::fs::write(&f, r#"{"fontSize":15}"#).unwrap();
+        assert_eq!(Settings::load(&f).sanitized().font_size, 15);
+        let mut kept = Settings::default();
+        kept.font_size = 16;
+        assert_eq!(kept.sanitized().font_size, 16);
         std::fs::write(&f, "not json").unwrap();
         assert_eq!(Settings::load(&f), Settings::default());
     }

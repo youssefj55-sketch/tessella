@@ -799,3 +799,32 @@ finales, qui portent sur le code final. Toutes sont faites :
    d'essais.
 4. Proposer le correctif de @lezer/markdown en amont seulement avec l'accord de
    l'utilisateur (publication).
+
+## Refonte « Apple Design Award » : en pause (2026-12-15 14:50, à la demande de l'utilisateur)
+
+Fait : Inter intégrée (OFL-1.1, THIRD_PARTY.md, copyright) ; fenêtre sans barre de titre
+(boutons dans la rangée du haut, zones de déplacement, double-clic pour agrandir) ; « + »
+avant « … », outils de fichiers dans « … » ; panneau droit replié au premier lancement puis
+mémorisé ; mode concentration (réglable) ; palette Ctrl+K unique (notes, création,
+commandes ; insérer un lien passe à Ctrl+Alt+K) ; aperçu de lien sans Ctrl ; état vide en
+mosaïque ; page posée sur le cadre (12 px, marge 8 px) ; couleurs des deux thèmes ; éditeur
+17 px, 1,65, colonne 680 px, 72 px en haut ; listes, tâches, citations, code, tableaux de la
+vue lecture ; variables d'espacement, rayons, ombres et durées (docs/THEMES.md) ; sélection
+glissante de la liste et d'Aperçu / Source / Lecture ; entrée de la page à l'ouverture ;
+tableaux dessinés en aperçu direct ; « > » des citations masqué hors de la ligne active.
+Vitest 209/209, tsc et eslint propres, tests Rust de tessella-app passés, visite
+(tour.mjs) sans problème sur le binaire précédent.
+
+À reprendre :
+1. CSS : liens de la carte d'aperçu en couleur de lien (`.hover-body a`), titre h1 plus
+   petit dans la carte ; onglets : largeur minimale (≈ 64 px) pour ne pas disparaître dans
+   une fenêtre étroite ; barres latérales plafonnées vers 220 px sous 1100 px de large.
+2. Recompiler, puis e2e complet (`ui/e2e/run.mjs`) : la dernière série a échoué en cascade
+   parce que le test Ctrl+K cherchait « toggle reading » (corrigé en « switch between ») et
+   laissait la palette ouverte ; rendre ce test sûr (Échap dans un finally).
+3. Visite des deux thèmes, critique visuelle, corrections ; captures clair, sombre, état
+   vide, palette.
+4. clippy, cargo test complet, third_party --check, bench_check ; paquets .deb amd64 et
+   arm64 et tests en conteneur ; commit.
+5. Signaler : Ctrl+K pris par « insérer un lien », déplacé sur Ctrl+Alt+K ; barre de titre
+   fusionnée possible, mais sans ombre système autour de la fenêtre.

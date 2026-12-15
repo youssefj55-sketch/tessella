@@ -18,7 +18,7 @@ describe("link preview", () => {
     expect(findSubLine(lines, "Nope")).toBe(-1);
   });
 
-  it("shows on hover in the reading view, needs Ctrl in the editor, and closes with Escape", async () => {
+  it("shows on hover over a link, in the reading view and in the editor, and closes with Escape", async () => {
     vi.useFakeTimers();
     const root = document.createElement("div");
     root.innerHTML = `<div class="reading"><a class="internal-link" data-href="Other#Plan" href="#">x</a></div><div class="cm-editor"><span class="cm-wikilink" data-wikilink="Other">y</span></div>`;
@@ -45,9 +45,6 @@ describe("link preview", () => {
 
     const span = root.querySelector("span")!;
     span.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(400);
-    expect(hover.el.hidden).toBe(true);
-    span.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, ctrlKey: true }));
     await vi.advanceTimersByTimeAsync(400);
     expect(hover.el.hidden).toBe(false);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

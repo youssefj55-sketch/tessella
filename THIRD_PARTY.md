@@ -18,6 +18,12 @@ One dependency is patched: @lezer/markdown 1.8.3 (MIT), by
 to the last heading before it (ADR 0020). The patch is under the MIT licence of
 the package it changes.
 
+The interface font, Inter (@fontsource-variable/inter), is under the SIL Open
+Font License 1.1. It is shipped inside the application as a separate work, not
+combined with Tessella's code, which the OFL and the GPL both allow; its licence
+text is in `node_modules/@fontsource-variable/inter/LICENSE` and in the
+package's `/usr/share/doc/tessella/copyright`.
+
 | Component | Version | Licence | Used for | Source |
 |---|---|---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | runtime | crates.io |
@@ -486,6 +492,7 @@ the package it changes.
 | @eslint/object-schema | 3.0.5 | Apache-2.0 | build/tests (UI) | npm |
 | @eslint/plugin-kit | 0.7.3 | Apache-2.0 | build/tests (UI) | npm |
 | @exodus/bytes | 1.16.0 | MIT | build/tests (UI) | npm |
+| @fontsource-variable/inter | 5.3.2 | OFL-1.1 | runtime (UI) | npm |
 | @humanfs/core | 0.19.2 | Apache-2.0 | build/tests (UI) | npm |
 | @humanfs/node | 0.16.8 | Apache-2.0 | build/tests (UI) | npm |
 | @humanfs/types | 0.15.0 | Apache-2.0 | build/tests (UI) | npm |
@@ -776,4 +783,4 @@ the package it changes.
 | xmlchars | 2.2.0 | MIT | build/tests (UI) | npm |
 | yocto-queue | 0.1.0 | MIT | build/tests (UI) | npm |
 
-755 components.
+756 components.
