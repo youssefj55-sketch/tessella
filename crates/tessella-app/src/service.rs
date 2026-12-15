@@ -243,6 +243,9 @@ pub struct Workspace {
     last_replace: Vec<(String, Vec<u8>, blake3::Hash)>,
     pub vault_settings: VaultSettings,
     vault_settings_file: Option<PathBuf>,
+    /// The index on disk is missing or behind: built from scratch, or files
+    /// changed since it was saved. See `save_cache_if_stale`.
+    cache_stale: bool,
 }
 
 fn hex_hash(b: &[u8]) -> String {
@@ -338,6 +341,7 @@ impl Workspace {
             .or_else(|| History::default_dir(vault.root()))
             .ok_or_else(|| Error::Other("no data directory".into()))?;
         let (index, stats) = cache::open(vault, Some(&cache_file))?;
+        let cache_stale = !stats.from_cache || stats.added + stats.changed + stats.removed > 0;
         let history = History::open(&history_dir)?;
         let root_s = index.vault.root().to_string_lossy().to_string();
         let info = OpenInfo {
@@ -365,6 +369,7 @@ impl Workspace {
                 next_plan: 1,
                 vault_settings,
                 vault_settings_file,
+                cache_stale,
             },
             info,
         ))
@@ -372,6 +377,19 @@ impl Workspace {
 
     pub fn save_cache(&self) -> Result<()> {
         cache::save(&self.index, &self.cache_file)
+    }
+
+    /// Save the index once after opening when the copy on disk was missing
+    /// or behind, so that the next launch reads it even if this one ends
+    /// without closing its window (killed, logged out). Returns whether it
+    /// saved.
+    pub fn save_cache_if_stale(&mut self) -> Result<bool> {
+        if !self.cache_stale {
+            return Ok(false);
+        }
+        self.save_cache()?;
+        self.cache_stale = false;
+        Ok(true)
     }
 
     pub fn list(&self) -> Result<Listing> {
@@ -1421,6 +1439,26 @@ mod tests {
             files.iter().filter(|(p, _)| p.ends_with(".md")).count()
         );
         (d, state, w)
+    }
+
+    #[test]
+    fn index_saved_once_after_a_fresh_open() {
+        let (d, state, mut w) = ws(&[("a.md", "# A")]);
+        assert!(!state.path().join("c.bin").exists());
+        assert!(w.save_cache_if_stale().unwrap());
+        assert!(state.path().join("c.bin").exists());
+        assert!(!w.save_cache_if_stale().unwrap());
+        drop(w);
+        // The next opening reads it. (a.md was written less than two
+        // seconds before the save, so it is read again, on purpose.)
+        let (_w2, info) = Workspace::open(
+            d.path(),
+            Some(state.path().join("c.bin")),
+            Some(state.path().join("h")),
+            "asset://localhost/",
+        )
+        .unwrap();
+        assert!(info.from_cache);
     }
 
     #[test]

@@ -129,7 +129,7 @@ pub fn parse(link: &str, recent: &[String]) -> Result<Request, String> {
                 if !path.is_absolute() || !path.exists() {
                     return Err(format!("“{p}” does not exist"));
                 }
-                let (root, rel) = crate::locate_vault(path);
+                let (root, rel) = crate::locate_vault(path, recent);
                 let root = root.to_string_lossy().to_string();
                 if !recent.iter().any(|r| Path::new(r) == Path::new(&root)) {
                     return Err(format!(

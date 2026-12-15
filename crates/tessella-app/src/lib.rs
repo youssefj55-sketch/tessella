@@ -73,32 +73,31 @@ fn with_ws<T>(
 }
 
 /// The vault a file belongs to: the nearest folder above it that holds a
-/// `.tessella` or `.obsidian` folder, else the file's own folder.
-pub fn locate_vault(file: &Path) -> (PathBuf, Option<String>) {
+/// `.tessella` or `.obsidian` folder or that is a vault opened before
+/// (`known`, the recent vaults), else the file's own folder. Without the
+/// known vaults, a note opened from the file manager deep inside a vault
+/// with no marker would open its folder alone.
+pub fn locate_vault(file: &Path, known: &[String]) -> (PathBuf, Option<String>) {
     // A folder given on purpose is the vault itself.
     if file.is_dir() {
         return (file.to_path_buf(), None);
     }
-    let start = if file.is_dir() {
-        file.to_path_buf()
-    } else {
-        file.parent().map(Path::to_path_buf).unwrap_or_default()
-    };
+    let start = file.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut dir = Some(start.as_path());
     while let Some(d) = dir {
-        if d.join(".tessella").is_dir() || d.join(".obsidian").is_dir() {
+        if d.join(".tessella").is_dir()
+            || d.join(".obsidian").is_dir()
+            || known.iter().any(|k| Path::new(k) == d)
+        {
             break;
         }
         dir = d.parent();
     }
     let root = dir.map(Path::to_path_buf).unwrap_or(start);
-    let rel = if file.is_dir() {
-        None
-    } else {
-        file.strip_prefix(&root)
-            .ok()
-            .map(|r| r.to_string_lossy().replace('\\', "/"))
-    };
+    let rel = file
+        .strip_prefix(&root)
+        .ok()
+        .map(|r| r.to_string_lossy().replace('\\', "/"));
     (root, rel)
 }
 
@@ -215,8 +214,26 @@ fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenI
         }
     }
     start_watcher(app.clone(), &state);
-    start_sync(app, &state);
+    start_sync(app.clone(), &state);
+    save_cache_soon(app, info.root.clone());
     Ok(info)
+}
+
+/// A few seconds after a vault opens, once the first note is on screen,
+/// write its index to disk if the copy there was missing or behind.
+fn save_cache_soon(app: AppHandle, root: String) {
+    use tauri::Manager;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let state = app.state::<AppState>();
+        let Ok(mut g) = state.ws.lock() else { return };
+        if let Some(w) = g.as_mut() {
+            // The vault may have changed in the meantime.
+            if w.root().to_string_lossy() == root {
+                let _ = w.save_cache_if_stale();
+            }
+        }
+    });
 }
 
 #[tauri::command]
@@ -239,8 +256,9 @@ fn vault_save_cache(state: State<AppState>) -> Res<()> {
 #[tauri::command]
 fn take_pending_open(state: State<AppState>) -> Res<Option<(String, Option<String>)>> {
     let p = state.pending_open.lock().map_err(err)?.take();
+    let known = recent_paths(&state)?;
     Ok(p.map(|p| {
-        let (root, rel) = locate_vault(&p);
+        let (root, rel) = locate_vault(&p, &known);
         (root.to_string_lossy().to_string(), rel)
     }))
 }
@@ -298,7 +316,8 @@ fn second_launch(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
         let recent = recent_paths(&state).unwrap_or_default();
         let _ = app.emit_to("main", "tessella:uri", uri::outcome(link, &recent));
     } else if let Some(p) = file_arg(&args, Path::new(&cwd)) {
-        let (root, rel) = locate_vault(&p);
+        let known = recent_paths(&state).unwrap_or_default();
+        let (root, rel) = locate_vault(&p, &known);
         let _ = app.emit_to(
             "main",
             "tessella:open-file",
@@ -1654,13 +1673,23 @@ mod tests {
         std::fs::create_dir_all(d.path().join("v/sub")).unwrap();
         std::fs::write(d.path().join("v/sub/n.md"), "x").unwrap();
         std::fs::write(d.path().join("loose.md"), "x").unwrap();
-        let (root, rel) = locate_vault(&d.path().join("v/sub/n.md"));
+        let (root, rel) = locate_vault(&d.path().join("v/sub/n.md"), &[]);
         assert_eq!(root, d.path().join("v"));
         assert_eq!(rel.as_deref(), Some("sub/n.md"));
-        let (root, rel) = locate_vault(&d.path().join("loose.md"));
+        let (root, rel) = locate_vault(&d.path().join("loose.md"), &[]);
         assert_eq!(root, d.path());
         assert_eq!(rel.as_deref(), Some("loose.md"));
-        assert_eq!(locate_vault(&d.path().join("v")).1, None);
+        assert_eq!(locate_vault(&d.path().join("v"), &[]).1, None);
+        // A vault opened before needs no marker.
+        std::fs::create_dir_all(d.path().join("w/a/b")).unwrap();
+        std::fs::write(d.path().join("w/a/b/deep.md"), "x").unwrap();
+        let w = d.path().join("w").to_string_lossy().to_string();
+        let (root, rel) = locate_vault(&d.path().join("w/a/b/deep.md"), &[]);
+        assert_eq!(root, d.path().join("w/a/b"));
+        assert_eq!(rel.as_deref(), Some("deep.md"));
+        let (root, rel) = locate_vault(&d.path().join("w/a/b/deep.md"), &[w]);
+        assert_eq!(root, d.path().join("w"));
+        assert_eq!(rel.as_deref(), Some("a/b/deep.md"));
         let args = vec!["tessella".to_string(), "--flag".into(), "v/sub/n.md".into()];
         assert_eq!(file_arg(&args, d.path()), Some(d.path().join("v/sub/n.md")));
         assert_eq!(file_arg(&["t".into(), "nope.md".into()], d.path()), None);

@@ -12,7 +12,7 @@
 // bench-results/app-<notes>.json, raw numbers included.
 
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { cpus, release, tmpdir, totalmem } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +50,12 @@ const first = notes[0];
 // A long note for the typing test: 5 000 lines.
 const long = join(vault, "Bench long note.md");
 writeFileSync(long, Array.from({ length: 5000 }, (_, i) => (i % 25 === 0 ? `## Section ${i / 25}` : `Line ${i}: the quick brown fox jumps over the lazy dog, [[${basename(notes[i % notes.length], ".md")}]].`)).join("\n") + "\n");
+
+// The vault is one the user has opened before, as a real user's would be:
+// without it, a note opened from the file manager in a vault with no marker
+// folder opens its own folder alone, and the run would measure that folder.
+mkdirSync(join(base, "config", "tessella"), { recursive: true });
+writeFileSync(join(base, "config", "tessella", "settings.json"), JSON.stringify({ recentVaults: [{ path: vault, openedAt: Date.now() }] }));
 
 const env = {
   ...process.env,
@@ -171,10 +177,21 @@ const result = {
 };
 
 console.log(`vault: ${notes.length} notes; ${runs} runs`);
-// First launch: builds the index cache, as a user's first opening does.
-const firstOpen = await launch(first);
+// First launch: builds the index, as a user's first opening does, and stays
+// open long enough for the app to write it to disk (3 s after opening).
+const firstOpen = await launch(first, 10);
 result.firstOpenMs = firstOpen.ms;
 console.log(`first opening (index built): ${firstOpen.ms} ms`);
+// Proof that the whole vault was opened, not a folder of it: one vault in the
+// cache, and its index holds every note.
+{
+  const dir = join(base, "cache", "vaults");
+  const ids = existsSync(dir) ? readdirSync(dir) : [];
+  const file = ids.length === 1 ? join(dir, ids[0], "index.bin") : null;
+  result.indexCacheBytes = file && existsSync(file) ? statSync(file).size : null;
+  if (ids.length !== 1 || !result.indexCacheBytes) throw new Error(`expected one vault index in the cache, found ${ids.length}`);
+  console.log(`index cache: ${result.indexCacheBytes} bytes`);
+}
 
 const warm = [];
 for (let i = 0; i < runs; i++) warm.push((await launch(first)).ms);
