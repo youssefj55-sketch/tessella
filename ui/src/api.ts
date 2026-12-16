@@ -72,8 +72,6 @@ export type UriOutcome = { kind: "ok"; request: UriRequest } | { kind: "error"; 
 export interface Settings {
   language: "auto" | "fr" | "en";
   theme: "system" | "light" | "dark";
-  /** #rrggbb, "system" for the desktop's accent, or "" for the theme's own. */
-  accent: string;
   fontSize: number;
   readableWidth: boolean;
   spellcheck: boolean;
@@ -365,8 +363,8 @@ export const api = {
   vaultOpen: (path: string) => c<OpenInfo>("vault_open", { path }),
   vaultClose: () => c<null>("vault_close"),
   saveCache: () => c<null>("vault_save_cache"),
+  exportPdf: (path: string) => c<null>("export_pdf", { path }).then(() => undefined),
   audioArm: (on: boolean) => c<null>("audio_arm", { on }).then(() => undefined),
-  systemAccent: () => c<string | null>("system_accent"),
   windowTheme: (mode: "light" | "dark") => c<null>("window_theme", { mode }).then(() => undefined),
   takePendingUri: () => c<UriOutcome | null>("take_pending_uri"),
   benchMark: (label: string) => c<null>("bench_mark", { label }),
@@ -428,6 +426,8 @@ export const api = {
   unresolvedLinks: () => c<UnresolvedLink[]>("unresolved_links"),
   unusedAttachments: () => c<FileInfo[]>("unused_attachments"),
   tags: () => c<TagCount[]>("tags"),
+  /** Every alias in the vault, as [alias, note path]. */
+  aliases: () => c<[string, string][]>("aliases"),
   properties: () => c<PropertyInfo[]>("properties"),
   meta: (text: string) => c<NoteMeta>("meta", { text }),
   outline: (text: string) => c<HeadingItem[]>("outline", { text }),

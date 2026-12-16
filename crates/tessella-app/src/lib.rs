@@ -1,8 +1,8 @@
 //! Tessella desktop application (Tauri 2). The commands below are thin
 //! wrappers over [`service::Workspace`]; the web interface lives in `ui/`.
 
-pub mod accent;
 pub mod notify;
+pub mod pdf;
 pub mod plugins;
 pub mod publish_cli;
 pub mod service;
@@ -284,15 +284,6 @@ fn bench_mark(label: String) {
 #[tauri::command]
 fn window_theme(window: tauri::WebviewWindow, mode: String) {
     titlebar::apply(&window, mode == "dark");
-}
-
-/// The desktop's accent colour, for when the user chose to follow it.
-#[tauri::command]
-async fn system_accent() -> Option<String> {
-    tauri::async_runtime::spawn_blocking(accent::system)
-        .await
-        .ok()
-        .flatten()
 }
 
 /// The `tessella://` link this launch was started with, read against the recent vaults.
@@ -844,6 +835,13 @@ async fn window_new(app: AppHandle, path: Option<String>) -> Res<String> {
 }
 
 /// When the microphone may next be granted (ms since the epoch), set by
+/// Prints the calling window's page (the note, laid out for print) to a PDF
+/// file at `path`, with no print dialog.
+#[tauri::command]
+async fn export_pdf(window: tauri::WebviewWindow, path: String) -> Result<(), String> {
+    pdf::export(window, path).await
+}
+
 /// `audio_arm` just before the recorder asks. Zero: no request is expected.
 static RECORD_UNTIL: AtomicU64 = AtomicU64::new(0);
 
@@ -879,6 +877,17 @@ fn allow_recording<R: tauri::Runtime>(w: &tauri::WebviewWindow<R>) {
             UserMediaPermissionRequestExt, WebViewExt,
         };
         let view = wv.inner();
+        // Tessella shows local documents, not web pages: the smallest cache model
+        // keeps the web process from holding decoded pages and resources it never
+        // reuses. TESSELLA_WEB_CACHE=browser restores WebKit's default, to measure.
+        if let Some(ctx) = WebViewExt::context(&view) {
+            use webkit2gtk::{CacheModel, WebContextExt};
+            let model = match std::env::var("TESSELLA_WEB_CACHE").as_deref() {
+                Ok("browser") => CacheModel::WebBrowser,
+                _ => CacheModel::DocumentViewer,
+            };
+            ctx.set_cache_model(model);
+        }
         if let Some(settings) = WebViewExt::settings(&view) {
             settings.set_enable_media_stream(true);
             // For the end-to-end tests, which run without a sound card: WebKit's
@@ -1059,6 +1068,11 @@ fn unlinked(state: State<AppState>, path: String) -> Res<Vec<MentionHit>> {
 #[tauri::command]
 fn tags(state: State<AppState>) -> Res<Vec<TagCount>> {
     with_ws(&state, |w| Ok(w.tags()))
+}
+
+#[tauri::command]
+fn aliases(state: State<AppState>) -> Res<Vec<(String, String)>> {
+    with_ws(&state, |w| Ok(w.aliases()))
 }
 
 #[tauri::command]
@@ -1529,10 +1543,10 @@ pub fn run() {
             vault_save_cache,
             take_pending_open,
             take_pending_uri,
-            system_accent,
             window_theme,
             bench_mark,
             audio_arm,
+            export_pdf,
             settings_get,
             settings_set,
             list,
@@ -1568,6 +1582,7 @@ pub fn run() {
             unresolved_links,
             unused_attachments,
             tags,
+            aliases,
             properties,
             meta,
             outline,

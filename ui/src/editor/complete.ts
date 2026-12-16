@@ -1,7 +1,8 @@
 // Autocompletion of [[links]] (note names, then #headings), #tags and
 // frontmatter-free property names.
 
-import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
+import { pickedCompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import type { EditorView } from "@codemirror/view";
 import { rank } from "../fuzzy";
 import { basename } from "../ui/dom";
 
@@ -11,6 +12,22 @@ export interface CompletionSource {
   headings(path: string): Promise<string[]>;
   /** Link text to insert for a note: shortest unambiguous name. */
   linkText(path: string): string;
+  /** Every alias with its note, as [alias, path]: a pick inserts [[note|alias]]. */
+  aliases?(): [string, string][];
+}
+
+/** What a pick inserts. When the brackets are already closed after the cursor,
+ * the cursor lands after them, so typing goes on outside the link. */
+function linkApply(text: string, closing: string): Completion["apply"] {
+  if (closing) return `${text}${closing}`;
+  return (view: EditorView, completion: Completion, from: number, to: number) => {
+    view.dispatch({
+      changes: { from, to, insert: text },
+      selection: { anchor: from + text.length + 2 },
+      annotations: pickedCompletion.of(completion),
+      userEvent: "input.complete",
+    });
+  };
 }
 
 export function linkCompletion(src: CompletionSource) {
@@ -29,7 +46,7 @@ export function linkCompletion(src: CompletionSource) {
       if (target && !path) return null;
       const heads = path ? await src.headings(path) : [];
       const q = typed.slice(hash + 1);
-      const options: Completion[] = rank(q, heads, (x) => x).slice(0, 50).map(({ item }) => ({ label: item, apply: `${item}${closing}`, type: "text" }));
+      const options: Completion[] = rank(q, heads, (x) => x).slice(0, 50).map(({ item }) => ({ label: item, apply: linkApply(item, closing), type: "text" }));
       return { from: from + hash + 1, options, filter: false };
     }
     if (typed.includes("|")) return null;
@@ -38,10 +55,20 @@ export function linkCompletion(src: CompletionSource) {
     const options: Completion[] = ranked.map(({ item, match }) => ({
       label: basename(item),
       detail: item.includes("/") ? item.slice(0, item.lastIndexOf("/")) : undefined,
-      apply: `${src.linkText(item)}${closing}`,
+      apply: linkApply(src.linkText(item), closing),
       boost: Math.max(-99, Math.min(99, Math.round(match.score / 10))),
       type: item.endsWith(".md") ? "text" : "file",
     }));
+    const aliases = typed.trim() && src.aliases ? rank(typed, src.aliases(), ([alias]) => alias).slice(0, 20) : [];
+    for (const { item: [alias, path], match } of aliases) {
+      options.push({
+        label: alias,
+        detail: `→ ${basename(path)}`,
+        apply: linkApply(`${src.linkText(path)}|${alias}`, closing),
+        boost: Math.max(-99, Math.min(99, Math.round(match.score / 10))) - 1,
+        type: "text",
+      });
+    }
     return { from, options, filter: false };
   };
 }

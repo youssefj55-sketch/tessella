@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { CompletionContext } from "@codemirror/autocomplete";
 import { splitWiki, tessellaMarkdown } from "../src/editor/syntax";
-import { buildDecorations, frontmatterPreview, frontmatterRange, previewHost } from "../src/editor/livepreview";
+import { buildDecorations, frontmatterPreview, frontmatterRange, previewHost, shownProps } from "../src/editor/livepreview";
 import { bodyStart, setHeading, toggleTask, toggleWrap, insertLink } from "../src/editor/editor";
 import { getStyleTags } from "@lezer/highlight";
 import { hashtag } from "../src/editor/syntax";
@@ -100,6 +101,18 @@ describe("properties block", () => {
     expect(bodyStart("---\na: 1\n---\r\nx")).toBe("---\na: 1\n---\r\n".length);
     expect(frontmatterRange("\uFEFF---\n---\n")).not.toBeNull();
   });
+  it("reads lists as lists, for pills, and leaves values as written", () => {
+    expect(shownProps(["tags: [demo, accueil]", "aliases:", "  - Home", "  - 'Point de départ'", "cssclasses:", "- large", "statut: en cours", "fait: true", "vide:", "# commentaire", "lien: \"[[Plan]]\""])).toEqual([
+      { key: "tags", value: ["demo", "accueil"] },
+      { key: "aliases", value: ["Home", "Point de départ"] },
+      { key: "cssclasses", value: ["large"] },
+      { key: "statut", value: "en cours" },
+      { key: "fait", value: "true" },
+      { key: "vide", value: "" },
+      { key: "lien", value: "[[Plan]]" },
+    ]);
+  });
+
   it("draws the properties as a table until the cursor enters them", () => {
     const doc = "---\ntags: [a]\nlist:\n  - x\n---\nbody";
     const at = (cursor: number) => {
@@ -167,6 +180,24 @@ describe("completion", () => {
     expect(r?.options[0]?.apply).toBe("Alpha]]");
     const b = await linkCompletion(src)(ctx("[[beta"));
     expect(b?.options.map((o) => o.apply)).toEqual(expect.arrayContaining(["Beta]]", "Projects/Beta]]"]));
+  });
+  it("offers aliases and links them as [[note|alias]]", async () => {
+    const withAliases: CompletionSource = { ...src, aliases: () => [["Home", "Projects/Alpha.md"], ["Zeta", "Beta.md"]] };
+    const r = await linkCompletion(withAliases)(ctx("[[ho"));
+    const home = r?.options.find((o) => o.label === "Home");
+    expect(home?.apply).toBe("Alpha|Home]]");
+    expect(home?.detail).toBe("→ Alpha");
+    expect(r?.options.some((o) => o.label === "Zeta")).toBe(false);
+  });
+  it("puts the cursor after brackets that are already closed", async () => {
+    const view = new EditorView({ state: EditorState.create({ doc: "see [[alp]] then", selection: { anchor: 9 } }) });
+    const r = await linkCompletion(src)(new CompletionContext(view.state, 9, true));
+    const pick = r!.options[0]!;
+    expect(typeof pick.apply).toBe("function");
+    (pick.apply as (v: EditorView, c: typeof pick, f: number, t: number) => void)(view, pick, r!.from, 9);
+    expect(view.state.doc.toString()).toBe("see [[Alpha]] then");
+    expect(view.state.selection.main.head).toBe(13);
+    view.destroy();
   });
   it("completes headings after #", async () => {
     const r = await linkCompletion(src)(ctx("[[Alpha#pl"));

@@ -330,7 +330,8 @@ impl Workspace {
             Some(c) => c.parent().map(|d| d.join("vault-settings.json")),
             None => VaultSettings::default_file(vault.root()),
         };
-        let vault_settings = vault_settings_file
+        let first_open = vault_settings_file.as_deref().is_some_and(|f| !f.exists());
+        let mut vault_settings = vault_settings_file
             .as_deref()
             .map(VaultSettings::load)
             .unwrap_or_default();
@@ -341,6 +342,43 @@ impl Workspace {
             .or_else(|| History::default_dir(vault.root()))
             .ok_or_else(|| Error::Other("no data directory".into()))?;
         let (index, stats) = cache::open(vault, Some(&cache_file))?;
+        if first_open {
+            // A vault made elsewhere: take its templates, daily notes and
+            // attachments folders from how it is laid out, and keep them.
+            let files: Vec<(&str, bool, bool)> = index
+                .files()
+                .map(|f| {
+                    (
+                        f.path.as_str(),
+                        f.kind == vault::FileKind::Note,
+                        f.kind == vault::FileKind::Image,
+                    )
+                })
+                .collect();
+            let folders = index.vault.list_folders().unwrap_or_default();
+            let folders: Vec<&str> = folders.iter().map(String::as_str).collect();
+            let g = tessella_core::guess::guess(&files, &folders);
+            let found = g.templates_folder.is_some()
+                || g.daily_folder.is_some()
+                || g.daily_template.is_some()
+                || g.attachments_folder.is_some();
+            if let Some(t) = g.templates_folder {
+                vault_settings.templates.folder = t;
+            }
+            if let Some(d) = g.daily_folder {
+                vault_settings.periodic.day.folder = d;
+            }
+            if let Some(t) = g.daily_template {
+                vault_settings.periodic.day.template = t;
+            }
+            if let Some(a) = g.attachments_folder {
+                vault_settings.attachments.folder = a;
+            }
+            // Nothing is written for a vault that gave nothing to go by.
+            if let (true, Some(f)) = (found, vault_settings_file.as_deref()) {
+                let _ = vault_settings.save(f);
+            }
+        }
         let cache_stale = !stats.from_cache || stats.added + stats.changed + stats.removed > 0;
         let history = History::open(&history_dir)?;
         let root_s = index.vault.root().to_string_lossy().to_string();
@@ -1215,6 +1253,21 @@ impl Workspace {
         self.index.tag_counts()
     }
 
+    /// Every alias in the vault with its note, sorted, for link suggestions.
+    pub fn aliases(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = self
+            .index
+            .notes()
+            .flat_map(|(_, path, note)| {
+                note.aliases
+                    .iter()
+                    .map(move |a| (a.to_string(), path.to_string()))
+            })
+            .collect();
+        out.sort();
+        out
+    }
+
     pub fn properties(&self) -> Vec<PropertyInfo> {
         self.index
             .property_names()
@@ -1682,6 +1735,56 @@ mod tests {
         )
         .unwrap();
         assert_eq!(w2.vault_settings.periodic.day.folder, "Journal");
+    }
+
+    #[test]
+    fn a_vault_made_elsewhere_gets_its_folders_on_first_open() {
+        let d = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        for (p, text) in [
+            ("Modèles/Quotidien.md", "# {{date}}\n"),
+            ("Journal/2026-12-14.md", "a\n"),
+            ("Journal/2026-12-15.md", "b\n"),
+            ("Accueil.md", "c\n"),
+        ] {
+            let f = d.path().join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, text).unwrap();
+        }
+        std::fs::create_dir_all(d.path().join("Pièces jointes")).unwrap();
+        std::fs::write(
+            d.path().join("Pièces jointes/carte.png"),
+            b"\x89PNG\r\n\x1a\n",
+        )
+        .unwrap();
+        let open = || {
+            Workspace::open(
+                d.path(),
+                Some(state.path().join("c.bin")),
+                Some(state.path().join("h")),
+                "asset://localhost/",
+            )
+            .unwrap()
+            .0
+        };
+        let w = open();
+        assert_eq!(w.vault_settings.templates.folder, "Modèles");
+        assert_eq!(w.vault_settings.periodic.day.folder, "Journal");
+        assert_eq!(
+            w.vault_settings.periodic.day.template,
+            "Modèles/Quotidien.md"
+        );
+        assert_eq!(w.vault_settings.attachments.folder, "Pièces jointes");
+        // The vault's files are untouched, and a choice made later is kept.
+        assert_eq!(
+            std::fs::read_to_string(d.path().join("Accueil.md")).unwrap(),
+            "c\n"
+        );
+        let mut s = w.vault_settings.clone();
+        s.templates.folder = "Autres".into();
+        s.save(&state.path().join("vault-settings.json")).unwrap();
+        drop(w);
+        assert_eq!(open().vault_settings.templates.folder, "Autres");
     }
 
     #[test]
