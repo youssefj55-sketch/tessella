@@ -53,6 +53,8 @@ export class HoverPreview {
     document.body.append(this.el);
     root.addEventListener("mouseover", this.over);
     root.addEventListener("mouseout", this.out);
+    // A click follows the link: no card for it afterwards.
+    root.addEventListener("mousedown", this.pressed, true);
     this.el.addEventListener("mouseenter", () => this.cancelHide());
     this.el.addEventListener("mouseleave", () => this.hideSoon());
     this.el.addEventListener("keydown", (e) => {
@@ -67,6 +69,7 @@ export class HoverPreview {
   destroy(): void {
     this.root.removeEventListener("mouseover", this.over);
     this.root.removeEventListener("mouseout", this.out);
+    this.root.removeEventListener("mousedown", this.pressed, true);
     document.removeEventListener("keydown", this.escape, true);
     this.el.remove();
   }
@@ -92,7 +95,18 @@ export class HoverPreview {
       return;
     }
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.show(link.raw, link.a.getBoundingClientRect(), link.a), DELAY);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      // The link may be gone (the note changed under the pointer).
+      if (link.a.isConnected) void this.show(link.raw, link.a.getBoundingClientRect(), link.a);
+    }, DELAY);
+  };
+
+  private pressed = (e: MouseEvent): void => {
+    if (this.timer && this.linkOf(e.target)) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
   };
 
   private out = (e: MouseEvent): void => {
