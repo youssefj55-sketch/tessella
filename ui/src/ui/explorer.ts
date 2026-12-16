@@ -58,7 +58,8 @@ const counts = new WeakMap<Node, number>();
 function countNotes(n: Node): number {
   let k = counts.get(n);
   if (k === undefined) {
-    k = n.children.reduce((sum, c) => sum + (c.folder ? countNotes(c) : c.file?.kind === "note" ? 1 : 0), 0);
+    // Every file the tree shows, in the folder and its subfolders (DESIGN.md §5).
+    k = n.children.reduce((sum, c) => sum + (c.folder ? countNotes(c) : c.file ? 1 : 0), 0);
     counts.set(n, k);
   }
   return k;
@@ -128,15 +129,24 @@ export class Explorer {
       for (const c of n.children) {
         visible.push(c.path);
         const isOpen = c.folder && this.expanded.has(c.path);
-        const label = c.folder ? c.name : c.file?.kind === "note" ? basename(c.name) : c.name;
+        // A badge names the type, so the name drops its extension: « Suivi » + BASE.
+        const badged = !c.folder && !!c.file && c.file.kind !== "note";
+        const label = c.folder ? c.name : badged ? c.name.replace(/\.[^.]+$/, "") || c.name : basename(c.name);
+        const count = c.folder ? countNotes(c) : 0;
+        const labelEl = h("span", { class: "tree-label" }, label);
+        // A name cut short shows in full when pointed at.
+        labelEl.addEventListener("pointerenter", () => {
+          if (labelEl.scrollWidth > labelEl.clientWidth) labelEl.dataset.tip = label;
+          else delete labelEl.dataset.tip;
+        });
         const row = h(
           "div",
           { class: "tree-row", style: `--level:${level}` },
           // A folder's arrow before its name; a file keeps the same room, so that names line up.
           c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }, icon("chevron")) : h("span", { class: "chevron-room", "aria-hidden": "true" }),
-          h("span", { class: "tree-label" }, label),
-          !c.folder && c.file && c.file.kind !== "note" ? h("span", { class: "tree-ext" }, c.name.slice(c.name.lastIndexOf(".") + 1)) : null,
-          c.folder ? h("span", { class: "tree-count", "aria-hidden": "true" }, String(countNotes(c))) : null,
+          labelEl,
+          badged ? h("span", { class: "tree-ext" }, c.name.slice(c.name.lastIndexOf(".") + 1)) : null,
+          count ? h("span", { class: "tree-count", "aria-hidden": "true" }, String(count)) : null,
         );
         const li = h("li", {
           role: "treeitem",
@@ -146,7 +156,7 @@ export class Explorer {
           tabindex: (this.focusPath ?? this.active) === c.path ? "0" : "-1",
           "data-path": c.path,
           "data-folder": c.folder ? "" : null,
-          "aria-description": c.folder ? t("explorer.count", { n: countNotes(c) }) : null,
+          "aria-description": c.folder ? t("explorer.count", { n: count }) : null,
           draggable: "true",
         }, row);
         li.addEventListener("click", (e) => {
