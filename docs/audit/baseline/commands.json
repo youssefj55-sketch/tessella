@@ -1,0 +1,1974 @@
+{
+  "app": "/usr/bin/tessella",
+  "at": "2026-12-16T09:13:21.411Z",
+  "vault": "/tmp/tessella-audit-6OSMUE/vault",
+  "results": [
+    {
+      "name": "About Tessella",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "About Tessella"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Bookmark the current search",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "Type a search first, then bookmark it."
+            ]
+          },
+          "panels": {
+            "before": [
+              "panel-files"
+            ],
+            "after": [
+              "panel-search"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Bookmark the heading at the cursor",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [
+              "Type a search first, then bookmark it."
+            ],
+            "after": []
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Bookmark this note (or remove its bookmark)",
+      "ran": true,
+      "visible": false,
+      "effect": {
+        "changed": {},
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Close the tab",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": ""
+          },
+          "doc": {
+            "before": 577,
+            "after": -1
+          },
+          "tabs": {
+            "before": [
+              "Accueil"
+            ],
+            "after": []
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Customize keyboard shortcuts",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Keyboard shortcuts"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Default text size",
+      "ran": true,
+      "visible": false,
+      "effect": {
+        "changed": {},
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Export the note to PDF…",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "In the print dialog, choose “Print to File” and the PDF format."
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Find and replace in all notes…",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Find and replace in all notes"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Focus the file list",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "panels": {
+            "before": [
+              "panel-search"
+            ],
+            "after": [
+              "panel-files"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Git: commit all changes",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "Git: this vault is not in a Git repository"
+            ]
+          },
+          "panels": {
+            "before": [
+              "panel-files"
+            ],
+            "after": [
+              "panel-git"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Git: synchronise",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [
+              "Git: this vault is not in a Git repository"
+            ],
+            "after": [
+              "Git: this vault is not in a Git repository",
+              "Git: this vault is not in a Git repository"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Go back",
+      "ran": true,
+      "visible": false,
+      "effect": {
+        "changed": {},
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Go forward",
+      "ran": true,
+      "visible": false,
+      "effect": {
+        "changed": {},
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Insert a template",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [
+              "Git: this vault is not in a Git repository",
+              "Git: this vault is not in a Git repository"
+            ],
+            "after": [
+              "Git: this vault is not in a Git repository",
+              "No template found in the folder “Templates”. Choose the templates folder in Sett"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Keyboard shortcuts",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [
+              "Git: this vault is not in a Git repository",
+              "No template found in the folder “Templates”. Choose the templates folder in Sett"
+            ],
+            "after": [
+              "No template found in the folder “Templates”. Choose the templates folder in Sett"
+            ]
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Keyboard shortcuts"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Larger text",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "root": {
+            "before": "readable {\"theme\":\"light\"} --font-size: 17px;",
+            "after": "readable {\"theme\":\"light\"} --font-size: 18px;"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Merge this note into another…",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Merge Accueil into…"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Move the note to a folder",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Move to folder…"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Move the selection to a new note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "Select the text to move first."
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "New canvas",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "Untitled canvas.canvas"
+          },
+          "tabs": {
+            "before": [
+              "Accueil"
+            ],
+            "after": [
+              "Accueil",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [
+            "Untitled canvas.canvas"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "New folder",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "New folder"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "New note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "Untitled"
+          },
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Rename…"
+            ]
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "Accueil",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [
+            "Untitled.md"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "New note from a template",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "No template found in the folder “Templates”. Choose the templates folder in Sett"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "New note named after the current time",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "202612160911"
+          },
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "Accueil",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [
+            "202612160911.md"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "New view (table, cards, kanban, calendar)",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "View.tql"
+          },
+          "doc": {
+            "before": 577,
+            "after": 0
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "View.tql",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [
+            "View.tql"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Next tab",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "202612160911"
+          },
+          "notices": {
+            "before": [
+              "No template found in the folder “Templates”. Choose the templates folder in Sett"
+            ],
+            "after": []
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open a note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Open a note"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open a random note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "202612160911"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open a saved layout",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "No saved layouts in this vault yet."
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open another vault",
+      "ran": true,
+      "visible": false,
+      "effect": {
+        "changed": {},
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open note to the side",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [
+              "No saved layouts in this vault yet."
+            ],
+            "after": []
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open the graph",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "Graph"
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "Accueil",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open the next existing daily note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "No later note"
+            ]
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open the note of the next day, week or month",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "2026-12-17"
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "2026-12-17",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [
+            "2026-12-17.md"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open the note of the previous day, week or month",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "2026-12-15"
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "2026-12-15",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [
+            "2026-12-15.md"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open the previous existing daily note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "2026-12-15"
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "2026-12-15",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open today's daily note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "2026-12-16"
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "2026-12-16",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [
+            "2026-12-16.md"
+          ],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open tomorrow's daily note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "2026-12-17"
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "2026-12-17",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open yesterday's daily note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "2026-12-15"
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          },
+          "tabs": {
+            "before": [
+              "Accueil",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ],
+            "after": [
+              "2026-12-15",
+              "Graph",
+              "202612160911",
+              "Untitled",
+              "Untitled canvas.canvas"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Present the note as slides",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Presentation of Accueil"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Preview the link at the cursor",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "Put the cursor on a link to a note first."
+            ]
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Previous tab",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": "Untitled canvas.canvas"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Publish as a static site…",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Publish as a static site"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Record audio into this note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "This system cannot record audio here: GStreamer's Opus and WebM or Ogg plugins a"
+            ]
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Rename a property in every note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Rename property in every note"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Rename block id and update links",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [
+              "This system cannot record audio here: GStreamer's Opus and WebM or Ogg plugins a"
+            ],
+            "after": [
+              "The cursor is not on a line with a block id (^id)."
+            ]
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Rename heading and update links",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Rename heading"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Rename the note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Rename…"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Save layout as…",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Layout name"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Save now",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Search the vault",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          },
+          "panels": {
+            "before": [
+              "panel-git"
+            ],
+            "after": [
+              "panel-search"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Settings",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Settings"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show bookmarks",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Preview of 2026-12-14"
+            ]
+          },
+          "panels": {
+            "before": [
+              "panel-search"
+            ],
+            "after": [
+              "panel-bookmarks"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show links to this note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-bookmarks"
+            ],
+            "after": [
+              "panel-bookmarks",
+              "panel-links"
+            ]
+          },
+          "sidebars": {
+            "before": "shown,hidden",
+            "after": "shown,shown"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show or hide the left sidebar",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-bookmarks",
+              "panel-links"
+            ],
+            "after": [
+              "panel-links"
+            ]
+          },
+          "sidebars": {
+            "before": "shown,shown",
+            "after": "hidden,shown"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show or hide the right sidebar",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-links"
+            ],
+            "after": []
+          },
+          "sidebars": {
+            "before": "hidden,shown",
+            "after": "hidden,hidden"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show properties",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [],
+            "after": [
+              "panel-properties"
+            ]
+          },
+          "sidebars": {
+            "before": "hidden,hidden",
+            "after": "hidden,shown"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show tags",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-properties"
+            ],
+            "after": [
+              "panel-tags",
+              "panel-properties"
+            ]
+          },
+          "sidebars": {
+            "before": "hidden,shown",
+            "after": "shown,shown"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show the calendar",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-tags",
+              "panel-properties"
+            ],
+            "after": [
+              "panel-tags",
+              "panel-calendar"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show the local graph",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-tags",
+              "panel-calendar"
+            ],
+            "after": [
+              "panel-tags",
+              "panel-localgraph"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show the note in the file list",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-tags",
+              "panel-localgraph"
+            ],
+            "after": [
+              "panel-files",
+              "panel-localgraph"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show the note's history",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-files",
+              "panel-localgraph"
+            ],
+            "after": [
+              "panel-files",
+              "panel-history"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Show the outline",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-files",
+              "panel-history"
+            ],
+            "after": [
+              "panel-files",
+              "panel-outline"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Smaller text",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "root": {
+            "before": "readable {\"theme\":\"light\"} --font-size: 18px;",
+            "after": "readable {\"theme\":\"light\"} --font-size: 17px;"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Switch between editing and reading",
+      "ran": true,
+      "visible": false,
+      "effect": {
+        "changed": {},
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Switch between light and dark",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "root": {
+            "before": "readable {\"theme\":\"light\"} --font-size: 17px;",
+            "after": "readable {\"theme\":\"dark\"} --font-size: 17px;"
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Switch between live preview and source",
+      "ran": true,
+      "visible": false,
+      "effect": {
+        "changed": {},
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Sync: sync now",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "panels": {
+            "before": [
+              "panel-files",
+              "panel-outline"
+            ],
+            "after": [
+              "panel-sync",
+              "panel-outline"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Undo the last replace in all notes",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "there is no replace to undo"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Unused attachments…",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Unused attachments"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Open a new window",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [
+              "there is no replace to undo"
+            ],
+            "after": []
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 2,
+        "errors": []
+      }
+    },
+    {
+      "name": "Delete a saved layout",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "notices": {
+            "before": [],
+            "after": [
+              "No saved layouts in this vault yet."
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Delete the note",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "doc": {
+            "before": 577,
+            "after": 575
+          },
+          "dialogs": {
+            "before": [],
+            "after": [
+              "Delete"
+            ]
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    },
+    {
+      "name": "Close the vault",
+      "ran": true,
+      "visible": true,
+      "effect": {
+        "changed": {
+          "active": {
+            "before": "Accueil",
+            "after": ""
+          },
+          "doc": {
+            "before": 577,
+            "after": -1
+          },
+          "notices": {
+            "before": [
+              "No saved layouts in this vault yet."
+            ],
+            "after": []
+          },
+          "panels": {
+            "before": [
+              "panel-files",
+              "panel-links"
+            ],
+            "after": []
+          },
+          "sidebars": {
+            "before": "shown,shown",
+            "after": ""
+          },
+          "tabs": {
+            "before": [
+              "Accueil"
+            ],
+            "after": []
+          }
+        },
+        "files": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        },
+        "windows": 1,
+        "errors": []
+      }
+    }
+  ]
+}

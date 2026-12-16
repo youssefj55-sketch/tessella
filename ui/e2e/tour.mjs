@@ -3,9 +3,11 @@
 // It drives the release binary like run.mjs, on a throw-away vault, and
 // checks a few things on the way (no hard-coded colour, contrast, focus).
 //
-//   dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" node ui/e2e/tour.mjs [out-dir]
+//   dbus-run-session -- xvfb-run -a -s "-screen 0 1920x1080x24" node ui/e2e/tour.mjs [out-dir]
 //
 // Pictures go to target/tour/<theme>-<name>.png unless out-dir is given.
+// TOUR_BIN picks the binary (default: the release build), TOUR_SIZE the
+// window size (default 1280x800).
 
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -15,7 +17,8 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
-const app = join(repo, "target/release/tessella");
+const app = resolve(process.env.TOUR_BIN ?? join(repo, "target/release/tessella"));
+const [W0, H0] = (process.env.TOUR_SIZE ?? "1280x800").split("x").map(Number);
 const out = resolve(process.argv[2] ?? join(repo, "target/tour"));
 mkdirSync(out, { recursive: true });
 
@@ -170,7 +173,7 @@ async function tour(mode) {
     await until("tauri-driver", async () => (await fetch(`${W}/status`)).ok, 15000);
     const session = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: app, args: [join(vault, "Bienvenue.md")] } } } });
     sid = session.sessionId;
-    await wd("POST", s("/window/rect"), { width: 1280, height: 800 }).catch(() => undefined);
+    await wd("POST", s("/window/rect"), { width: W0, height: H0 }).catch(() => undefined);
     await until("note open", () => exec("return document.querySelector('.tab[aria-selected=true]')?.textContent"), 20000);
     await until("theme", () => exec("return document.documentElement.dataset.theme === arguments[0]", mode));
     await until("katex", () => exec("return document.querySelector('.cm-math .katex') !== null"));
@@ -363,7 +366,7 @@ async function tour(mode) {
     await wd("POST", s("/window/rect"), { width: 900, height: 640 }).catch(() => undefined);
     await sleep(500);
     await shot("34-small-window");
-    await wd("POST", s("/window/rect"), { width: 1280, height: 800 }).catch(() => undefined);
+    await wd("POST", s("/window/rect"), { width: W0, height: H0 }).catch(() => undefined);
     await sleep(300);
 
     // No note open: the empty page.

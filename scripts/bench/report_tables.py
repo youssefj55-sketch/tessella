@@ -4,13 +4,17 @@
 Every number in the report's tables comes from this script, so that none is
 typed by hand. Sizes with no result file are left out.
 
-Usage: scripts/bench/report_tables.py
+With 10 runs, the 95th percentile by nearest rank is the slowest run, so
+"p95" below is the maximum of 10 runs where a result file gives no p95.
+
+Usage: scripts/bench/report_tables.py [--dir DIR]   (bench-results by default)
 """
 import json
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RES = os.path.join(ROOT, "bench-results")
+RES = sys.argv[sys.argv.index("--dir") + 1] if "--dir" in sys.argv else os.path.join(ROOT, "bench-results")
 SIZES = [1000, 10000, 100000]
 
 
@@ -26,7 +30,11 @@ def fr(x, digits=0):
 
 
 def stat(d, unit, digits=0):
-    return f"{fr(d['median'], digits)} {unit} ({fr(d['min'], digits)} à {fr(d['max'], digits)})"
+    return f"{fr(d['median'], digits)} {unit} (p95 {fr(d['p95'], digits)})"
+
+
+def p95(q):
+    return q.get("p95_ms", q["max_ms"])
 
 
 def app_tables():
@@ -38,9 +46,9 @@ def app_tables():
     print("|---|" + "---|" * len(rows))
     line = lambda label, f: print(f"| {label} | " + " | ".join(f(d) for _, d in rows) + " |")
     line("Première ouverture (index construit)", lambda d: f"{fr(d['firstOpenMs'])} ms")
-    line("Démarrage à chaud, médiane (min à max), 10 essais", lambda d: stat(d["startWarmMs"], "ms"))
-    line("Démarrage à froid, caches vidés, 10 essais", lambda d: stat(d["startColdMs"], "ms"))
-    line("RAM au repos (PSS, tous processus, 60 s)", lambda d: stat(d["idlePssMiB"], "Mio", 1))
+    line("Démarrage à chaud, médiane (p95), 10 essais", lambda d: stat(d["startWarmMs"], "ms"))
+    line("Démarrage à froid, caches vidés, médiane (p95), 10 essais", lambda d: stat(d["startColdMs"], "ms"))
+    line("RAM au repos (PSS, tous processus, 60 s), médiane (p95)", lambda d: stat(d["idlePssMiB"], "Mio", 1))
     line("RAM en charge (21 onglets, recherche, graphe)", lambda d: f"{fr(d['loadPssMiB']['mib'], 1)} Mio")
     line("Frappe, touche → image qui dessine le caractère", lambda d: f"{fr(d['typingFirstFrameMs']['median'])} ms (p95 {fr(d['typingFirstFrameMs']['p95'])})")
     line("Frappe, touche → image suivante (borne haute)", lambda d: f"{fr(d['typingMs']['median'])} ms (p95 {fr(d['typingMs']['p95'])})")
@@ -54,21 +62,21 @@ def core_tables():
     print("| Mesure (cœur seul) | " + " | ".join(f"{fr(n)} notes" for n, _ in rows) + " |")
     print("|---|" + "---|" * len(rows))
     line = lambda label, f: print(f"| {label} | " + " | ".join(f(d) for _, d in rows) + " |")
-    line("Indexation complète", lambda d: f"{fr(d['index']['index_ms'])} ms")
+    line("Indexation complète", lambda d: stat({"median": d["index"]["runs"]["median_ms"], "p95": d["index"]["runs"]["p95_ms"]}, "ms") if "runs" in d["index"] else f"{fr(d['index']['index_ms'])} ms (1 essai)")
     line("Mémoire du processus après indexation (RSS)", lambda d: f"{fr(d['index']['rss_mb'])} Mo")
     line("Recherche, pire médiane sur 18 requêtes", lambda d: f"{fr(max(q['median_ms'] for q in d['search']), 2)} ms")
-    line("Recherche, pire maximum sur 18 requêtes", lambda d: f"{fr(max(q['max_ms'] for q in d['search']), 2)} ms")
+    line("Recherche, pire p95 sur 18 requêtes", lambda d: f"{fr(max(p95(q) for q in d['search']), 2)} ms")
     line("Sélecteur rapide, pire médiane (8 requêtes)", lambda d: f"{fr(max(q['median_ms'] for q in d['switcher']), 2)} ms")
-    line("Sélecteur rapide, pire maximum", lambda d: f"{fr(max(q['max_ms'] for q in d['switcher']), 2)} ms")
+    line("Sélecteur rapide, pire p95", lambda d: f"{fr(max(p95(q) for q in d['switcher']), 2)} ms")
     line("Requêtes TQL, pire médiane (5 requêtes)", lambda d: f"{fr(max(q['median_ms'] for q in d['tql']), 2)} ms")
     print()
     big = rows[-1]
-    print(f"Détail de la recherche sur {fr(big[0])} notes (médiane et maximum sur 10 essais) :")
+    print(f"Détail de la recherche sur {fr(big[0])} notes (médiane et p95 sur 10 essais) :")
     print()
-    print("| Requête | Résultats | Médiane | Maximum |")
+    print("| Requête | Résultats | Médiane | p95 |")
     print("|---|---|---|---|")
     for q in big[1]["search"]:
-        print(f"| `{q['query']}` | {fr(q['results'])} | {fr(q['median_ms'], 2)} ms | {fr(q['max_ms'], 2)} ms |")
+        print(f"| `{q['query'].replace('|', '\\|')}` | {fr(q['results'])} | {fr(q['median_ms'], 2)} ms | {fr(p95(q), 2)} ms |")
     print()
 
 

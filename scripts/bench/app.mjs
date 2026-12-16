@@ -27,6 +27,9 @@ const runs = Number(arg("runs", "10"));
 const idleSeconds = Number(arg("idle", "60"));
 const app = resolve(arg("app", join(repo, "target/release/tessella")));
 const keystrokes = Number(arg("keys", "1000"));
+// The long note of the typing test: 10 000 lines, as the project's goal says.
+const longLines = Number(arg("lines", "10000"));
+const outArg = arg("out", "");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 if (!existsSync(join(vaultSrc, "manifest.json"))) throw new Error(`${vaultSrc} is not a vault made by tessella-bench gen`);
@@ -47,9 +50,9 @@ const notes = [];
 })(vault);
 notes.sort();
 const first = notes[0];
-// A long note for the typing test: 5 000 lines.
+// A long note for the typing test (10 000 lines by default).
 const long = join(vault, "Bench long note.md");
-writeFileSync(long, Array.from({ length: 5000 }, (_, i) => (i % 25 === 0 ? `## Section ${i / 25}` : `Line ${i}: the quick brown fox jumps over the lazy dog, [[${basename(notes[i % notes.length], ".md")}]].`)).join("\n") + "\n");
+writeFileSync(long, Array.from({ length: longLines }, (_, i) => (i % 25 === 0 ? `## Section ${i / 25}` : `Line ${i}: the quick brown fox jumps over the lazy dog, [[${basename(notes[i % notes.length], ".md")}]].`)).join("\n") + "\n");
 
 // The vault is one the user has opened before, as a real user's would be:
 // without it, a note opened from the file manager in a vault with no marker
@@ -257,7 +260,7 @@ try {
   await until("tauri-driver", async () => (await fetch(`${W}/status`)).ok, 15000);
   sid = (await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: app, args: [process.env.BENCH_NOTE === "short" ? first : long] } } } })).sessionId;
   await wd("POST", s("/window/rect"), { width: 1280, height: 800 }).catch(() => undefined);
-  await until("long note", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content') !== null && (arguments[0] || document.querySelector('.title-input')?.value === 'Bench long note')", process.env.BENCH_NOTE === "short"));
+  await until("long note", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content') !== null && (arguments[0] || document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Bench long note')", process.env.BENCH_NOTE === "short"));
   // Cursor in the middle of the note.
   await exec("const c = document.querySelector('.note-view:not([hidden]) .cm-content'); c.focus(); return true;");
   await actions(ctrl("\uE011"));
@@ -333,7 +336,7 @@ try {
   }
   await sleep(500);
   const lat = await exec("return window.__lat");
-  result.typingMs = { ...stats(lat), keystrokes: lat.length, method: "keydown event timeStamp to the second requestAnimationFrame, in the page; keys sent by WebDriver at 10 per second into a 5 000-line note" };
+  result.typingMs = { ...stats(lat), keystrokes: lat.length, method: `keydown event timeStamp to the second requestAnimationFrame, in the page; keys sent by WebDriver at 10 per second into a ${longLines}-line note` };
   result.typingRaw = lat.map((x) => Math.round(x * 100) / 100);
   console.log("typing:", result.typingMs);
   // The frame that runs right after the key: the browser draws the character
@@ -386,7 +389,7 @@ try {
 } finally {
   if (sid) await wd("DELETE", `/session/${sid}`).catch(() => undefined);
   driver.kill();
-  const out = join(repo, `bench-results/app-${result.vault.notes}.json`);
+  const out = outArg ? resolve(outArg) : join(repo, `bench-results/app-${result.vault.notes}.json`);
   writeFileSync(out, JSON.stringify(result, null, 2) + "\n");
   console.log(`written: ${out}`);
   try {

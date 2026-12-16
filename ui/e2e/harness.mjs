@@ -1,0 +1,102 @@
+// Shared WebDriver helpers for the scripts that drive the real application
+// (tauri-driver + WebKitWebDriver): start the driver, open a session on the
+// binary, send keys, wait for conditions and take screenshots.
+
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+
+export const W = "http://127.0.0.1:4444";
+const ELEMENT = "element-6066-11e4-a52e-4f735466cecc";
+export const KEY = {
+  CTRL: "",
+  ALT: "",
+  SHIFT: "",
+  ENTER: "",
+  ESCAPE: "",
+  TAB: "",
+  LEFT: "",
+  UP: "",
+  RIGHT: "",
+  DOWN: "",
+  BACKSPACE: "",
+  F2: "",
+};
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function wd(method, path, body) {
+  const r = await fetch(`${W}${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`${method} ${path}: ${JSON.stringify(j.value)}`);
+  return j.value;
+}
+
+export async function until(what, fn, ms = 8000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch (e) {
+      last = e;
+    }
+    await sleep(100);
+  }
+  throw new Error(`timed out: ${what} (${last instanceof Error ? last.message : JSON.stringify(last)})`);
+}
+
+/** Starts tauri-driver with `env`; call stop() when done. */
+export async function startDriver(env) {
+  const driver = spawn("tauri-driver", ["--native-driver", "/usr/bin/WebKitWebDriver"], { env, stdio: ["ignore", "inherit", "inherit"] });
+  await until("tauri-driver", async () => (await fetch(`${W}/status`)).ok, 15000);
+  return { stop: () => driver.kill() };
+}
+
+/** A WebDriver session on the application, with the helpers bound to it. */
+export async function openApp(app, args, { width = 1280, height = 800 } = {}) {
+  const session = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: app, args } } } });
+  const sid = session.sessionId;
+  const s = (p) => `/session/${sid}${p}`;
+  const exec = (script, ...a) => wd("POST", s("/execute/sync"), { script, args: a });
+  const find = async (css) => {
+    const v = await wd("POST", s("/element"), { using: "css selector", value: css });
+    const id = v?.[ELEMENT] ?? v?.ELEMENT ?? Object.values(v ?? {})[0];
+    if (typeof id !== "string") throw new Error(`no element for ${css}: ${JSON.stringify(v)}`);
+    return id;
+  };
+  const click = async (css) => {
+    for (let i = 0; ; i++) {
+      try {
+        return await wd("POST", s(`/element/${await find(css)}/click`), {});
+      } catch (e) {
+        if (i >= 5 || !/stale element/.test(String(e))) throw e;
+        await sleep(100);
+      }
+    }
+  };
+  /** Types text; "^x" presses Ctrl+x. */
+  const keys = async (...seq) => {
+    const actions = [];
+    for (const k of seq) {
+      if (k.length > 1 && k.startsWith("^")) {
+        const key = k.slice(1);
+        actions.push({ type: "keyDown", value: KEY.CTRL }, { type: "keyDown", value: key }, { type: "keyUp", value: key }, { type: "keyUp", value: KEY.CTRL });
+      } else for (const ch of k) actions.push({ type: "keyDown", value: ch }, { type: "keyUp", value: ch });
+    }
+    await wd("POST", s("/actions"), { actions: [{ type: "key", id: "kb", actions }] });
+    await wd("DELETE", s("/actions"));
+  };
+  /** Presses `key` while holding the modifier keys. */
+  const chord = async (mods, key) => {
+    const actions = [...mods.map((m) => ({ type: "keyDown", value: m })), { type: "keyDown", value: key }, { type: "keyUp", value: key }, ...[...mods].reverse().map((m) => ({ type: "keyUp", value: m }))];
+    await wd("POST", s("/actions"), { actions: [{ type: "key", id: "kb", actions }] });
+    await wd("DELETE", s("/actions"));
+  };
+  const shot = async (file) => {
+    const png = await wd("GET", s("/screenshot"));
+    writeFileSync(file, Buffer.from(png, "base64"));
+  };
+  const resize = (w, h) => wd("POST", s("/window/rect"), { width: w, height: h }).catch(() => undefined);
+  await resize(width, height);
+  return { sid, s, exec, find, click, keys, chord, shot, resize, close: () => wd("DELETE", `/session/${sid}`).catch(() => undefined) };
+}

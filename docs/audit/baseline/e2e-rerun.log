@@ -1,0 +1,61 @@
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  app ready in 1374 ms (including WebDriver start-up)
+  ok   opens the vault from a file argument (528 ms)
+  FAIL Ctrl+K: one bar finds a note, creates one, or runs a command
+       timed out: link inserted (false)
+  ok   typing fades the frame away; a move of the pointer brings it back (990 ms)
+  ok   live preview draws links, tasks, math and properties (112 ms)
+  ok   typing is saved to disk (1194 ms)
+  ok   ticking a task in live preview edits the file (718 ms)
+  ok   reading view renders math, callouts and code (Ctrl+E) (523 ms)
+  FAIL callouts and diagrams are drawn in live preview
+       POST /session/a7726b46-10ea-4e81-a088-11ab0463a812/element/node-4E60CBEA-6A3D-40B7-9188-778F1D7DA4B1/click: {"error":"element click intercepted","message":"","stacktrace":""}
+
+6/8 end-to-end tests passed
+EXIT 1
