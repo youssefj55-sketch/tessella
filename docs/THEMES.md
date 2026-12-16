@@ -63,6 +63,7 @@ les espacements sont les mêmes dans les deux, seules les couleurs changent.
 | `--btn-strong-bg` | fond du bouton principal d'une fenêtre |
 | `--btn-strong-text` | texte de ce bouton |
 | `--check` | cases à cocher et curseurs |
+| `--check-border` | contour d'une case non cochée, 3:1 au moins (#8C8982 clair, #6F7177 sombre) |
 | `--text` | texte |
 | `--text-muted` | texte secondaire |
 | `--mark` | surlignage `==texte==` et résultats de recherche |
@@ -155,8 +156,8 @@ valeurs écrites en dur : CSS n'accepte pas de variable à cet endroit.
 | Variable | Rôle |
 |---|---|
 | `--curve` | courbe de toutes les animations, cubic-bezier(0.2, 0, 0, 1) |
-| `--dur-hover` | survols, menus, infobulles (150 ms) |
-| `--dur-panel` | panneaux, palette, fenêtres (220 ms) |
+| `--dur-hover` | survols, infobulles (120 ms) |
+| `--dur-panel` | panneaux, menus, palette, fenêtres (200 ms) |
 | `--ease`, `--ease-panel` | durée et courbe ensemble, pour un survol et pour un panneau |
 | `--stagger`, `--stagger-start` | décalage entre éléments qui apparaissent l'un après l'autre (40 ms, départ à 60 ms) |
 | `--dur-pulse` | battement d'un indicateur d'enregistrement (1,2 s) |

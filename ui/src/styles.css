@@ -117,8 +117,9 @@
 
   /* Motion: precise and calm, never in the way of typing. */
   --curve: cubic-bezier(0.2, 0, 0, 1);
-  --dur-hover: 150ms;
-  --dur-panel: 220ms;
+  /* DESIGN.md §6: hover in 120 ms, panels and menus in 200 ms. */
+  --dur-hover: 120ms;
+  --dur-panel: 200ms;
   --ease: var(--dur-hover) var(--curve);
   --ease-panel: var(--dur-panel) var(--curve);
   --dur-none: 0.01ms;
@@ -161,6 +162,8 @@
   --on-danger: #ffffff;
   --focus: 2px solid var(--accent);
   --check: var(--btn-strong-bg);
+  /* An unticked box's outline: 3:1 against the page (DESIGN.md §6). */
+  --check-border: #8c8982;
   --code-keyword: #8a3ab9;
   --code-string: #256b29;
   --code-number: #974c00;
@@ -191,6 +194,7 @@
   --bg-side: #131416;
   --bg-raised: #2a2b30;
   --text: #e1e2e4;
+  --check-border: #6f7177;
   --text-muted: #a8aaaf;
   --accent: #e08a5b;
   --bg-select: rgba(255, 255, 255, 0.08);
@@ -238,6 +242,7 @@
     --bg-side: #131416;
     --bg-raised: #2a2b30;
     --text: #e1e2e4;
+    --check-border: #6f7177;
     --text-muted: #a8aaaf;
     --accent: #e08a5b;
     --bg-select: rgba(255, 255, 255, 0.08);
@@ -330,7 +335,12 @@ body {
 .modal-hint,
 kbd,
 .calendar-grid,
-.zoom-level {
+.zoom-level,
+.history-panel,
+.props,
+.cm-properties,
+.tql-result,
+.view-calendar-grid {
   font-variant-numeric: tabular-nums;
 }
 
@@ -1821,7 +1831,7 @@ input[type="radio"] {
   width: var(--icon);
   height: var(--icon);
   margin: 0;
-  border: var(--hairline-strong) solid var(--text-muted);
+  border: var(--hairline-strong) solid var(--check-border);
   border-radius: var(--radius-xs);
   background: transparent;
   display: inline-grid;
@@ -2375,7 +2385,8 @@ input[type="radio"]:disabled {
 .modal-list li {
   min-height: var(--control-lg);
   padding: var(--space-1) var(--space-2-5);
-  border-radius: var(--radius-sm);
+  /* Concentric with the dialog: its radius less the list's inset. */
+  border-radius: var(--radius-xs);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2555,7 +2566,7 @@ input[type="radio"]:disabled {
   background: var(--bg-raised);
   border-radius: var(--radius-menu);
   box-shadow: var(--shadow-pop);
-  animation: float-in var(--dur-hover) var(--curve);
+  animation: float-in var(--dur-panel) var(--curve);
 }
 
 .menu [role^="menuitem"] {
@@ -2718,7 +2729,7 @@ input[type="radio"]:disabled {
   height: var(--icon-sm);
   margin-top: var(--space-0-5);
   border-radius: var(--radius-xs);
-  box-shadow: inset 0 0 0 var(--hairline-strong) var(--sep-strong);
+  box-shadow: inset 0 0 0 var(--hairline-strong) var(--check-border);
 }
 
 .cm-prop-check.on {
