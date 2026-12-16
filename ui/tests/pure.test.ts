@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fuzzy, rank } from "../src/fuzzy";
 import { countText } from "../src/ui/count";
 import { keys, setLanguage, t } from "../src/i18n";
-import { apply, contrast, resolveMode, setDesktopAccent, THEME_ACCENT } from "../src/theme";
-import { keyLabel, keyName, register, run, all, clearAll, handleKey } from "../src/commands";
+import { apply, contrast, resolveMode, THEME_ACCENT } from "../src/theme";
+import { keyLabel, keyName, register, run, all, clearAll, handleKey, handleKeyInVim } from "../src/commands";
 import { basename, dirname, extension, highlighted, highlightedBytes } from "../src/ui/dom";
 import { byteToIndex } from "../src/ui/panels";
 import { propText } from "../src/api";
@@ -51,23 +51,12 @@ describe("status counts", () => {
 });
 
 describe("theme", () => {
-  it("keeps the theme's accent unless the user picks one or follows the desktop", () => {
+  it("applies the mode and leaves the accent to the theme", () => {
     const root = document.createElement("div");
     const base = { theme: "light" as const, fontSize: 16, readableWidth: true };
-    expect(apply({ ...base, accent: "" }, root)).toBe("light");
+    expect(apply(base, root)).toBe("light");
     expect(root.dataset.accent).toBeUndefined();
-    expect(root.style.getPropertyValue("--custom-accent")).toBe("");
-    apply({ ...base, accent: "#12abef" }, root);
-    expect(root.dataset.accent).toBe("custom");
-    expect(root.style.getPropertyValue("--custom-accent")).toBe("#12abef");
-    setDesktopAccent("#2190a4");
-    apply({ ...base, accent: "system" }, root);
-    expect(root.style.getPropertyValue("--custom-accent")).toBe("#2190a4");
-    setDesktopAccent("not a colour");
-    apply({ ...base, accent: "system" }, root);
-    expect(root.dataset.accent).toBeUndefined();
-    setDesktopAccent(null);
-    expect(apply({ ...base, theme: "dark", accent: "" }, root)).toBe("dark");
+    expect(apply({ ...base, theme: "dark" }, root)).toBe("dark");
     expect(root.dataset.theme).toBe("dark");
   });
 
@@ -92,6 +81,15 @@ describe("commands", () => {
     expect(all().map((c) => c.id)).toEqual(["x"]);
     expect(keyLabel("Alt+ArrowLeft")).toBe("Alt+←");
     expect(keyName(new KeyboardEvent("keydown", { key: " " }))).toBe("Space");
+  });
+  it("lets the app's shortcuts through Vim, but not the chords Vim needs", () => {
+    clearAll();
+    const ran: string[] = [];
+    register({ id: "p", name: () => "P", keys: ["Mod+P"], run: () => void ran.push("p") }, { id: "b", name: () => "B", keys: ["Mod+B"], run: () => void ran.push("b") });
+    expect(handleKeyInVim(new KeyboardEvent("keydown", { key: "p", ctrlKey: true }))).toBe(true);
+    expect(handleKeyInVim(new KeyboardEvent("keydown", { key: "b", ctrlKey: true }))).toBe(false);
+    expect(handleKeyInVim(new KeyboardEvent("keydown", { key: "p" }))).toBe(false);
+    expect(ran).toEqual(["p"]);
   });
 });
 

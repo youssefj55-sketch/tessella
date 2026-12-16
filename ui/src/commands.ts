@@ -124,6 +124,18 @@ export function handleKey(e: KeyboardEvent): boolean {
   return false;
 }
 
+/** Ctrl chords that Vim itself needs: moving, scrolling, redo, visual block,
+ * counters, window keys and Escape. The app's other shortcuts come first. */
+const VIM_OWN = new Set(["[", "R", "V", "O", "I", "D", "U", "F", "B", "E", "Y", "A", "X", "W", "C"].map((k) => `Mod+${k}`));
+
+/** A shortcut pressed in a Vim editor: the app's own shortcuts win over Vim's
+ * insert-mode chords (Ctrl+P, Ctrl+K…), except the ones Vim cannot do without. */
+export function handleKeyInVim(e: KeyboardEvent): boolean {
+  if (!(e.ctrlKey || e.metaKey)) return false;
+  if (VIM_OWN.has(keyName(e))) return false;
+  return handleKey(e);
+}
+
 export function clearAll(): void {
   commands.clear();
 }
