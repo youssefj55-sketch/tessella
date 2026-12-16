@@ -4,8 +4,8 @@
 import { api, propText, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort } from "../api";
 import { icon } from "./icons";
 import { t, formatTime, currentLanguage } from "../i18n";
-import { basename, clear, dirname, h, highlightedBytes } from "./dom";
-import { excerpt, outgoingEntries, type OutEntry, type Piece } from "./linkentries";
+import { basename, clear, dirname, h, highlightedReadable } from "./dom";
+import { excerpt, outgoingEntries, readable, type OutEntry, type Piece } from "./linkentries";
 import { confirm, notice, prompt } from "./modal";
 import type { NoteView } from "./note";
 import { footnotes } from "./footnotes";
@@ -207,7 +207,7 @@ export class SearchPanel implements Panel {
     for (const hit of res.hits) {
       const lines = h("div", { class: "result-lines" });
       for (const m of hit.matches.slice(0, 8)) {
-        lines.append(lineButton("", (e) => void this.host.open(hit.path, { line: m.line, newTab: e.ctrlKey }), highlightedBytes(m.text, m.spans)));
+        lines.append(lineButton("", (e) => void this.host.open(hit.path, { line: m.line, newTab: e.ctrlKey }), highlightedReadable(m.text, m.spans, readable)));
       }
       const title = h("button", { type: "button", class: "result-file" }, basename(hit.path), h("span", { class: "result-path" }, hit.path.includes("/") ? ` ${hit.path.slice(0, hit.path.lastIndexOf("/"))}` : ""));
       title.addEventListener("click", (e) => void this.host.open(hit.path, { newTab: e.ctrlKey }));

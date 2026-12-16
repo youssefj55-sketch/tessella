@@ -6,7 +6,8 @@
 
 import { api, type SearchResult, type TqlResult, type TqlRow, type TqlValue } from "../api";
 import { t } from "../i18n";
-import { basename, h, highlightedBytes } from "./dom";
+import { basename, h, highlightedReadable } from "./dom";
+import { readable } from "./linkentries";
 import { runView, type ViewHost } from "./views";
 import { pluginBlock } from "../plugins/blocks";
 
@@ -151,7 +152,7 @@ export function renderSearch(res: SearchResult, host: QueryHost): HTMLElement {
     const lines = h("ul", { class: "tql-matches" });
     for (const m of hit.matches.slice(0, 3)) {
       const open = linkButton(hit.path, "", host, m.line);
-      open.append(highlightedBytes(m.text, m.spans));
+      open.append(highlightedReadable(m.text, m.spans, readable));
       lines.append(h("li", {}, open));
     }
     if (hit.matches.length) li.append(lines);

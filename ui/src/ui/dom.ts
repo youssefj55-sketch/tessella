@@ -73,6 +73,42 @@ export function highlightedBytes(text: string, spans: [number, number][]): Docum
   return highlighted(text, positions);
 }
 
+/**
+ * A search hit's line as it reads (see `readable`), with the characters of
+ * the UTF-8 byte ranges `spans` wrapped in <mark>.
+ */
+export function highlightedReadable(line: string, spans: [number, number][], readable: (l: string) => { text: string; from: number[] }): DocumentFragment {
+  const enc = new TextEncoder();
+  const hit = new Set<number>();
+  let byte = 0;
+  let i = 0;
+  for (const ch of line) {
+    const on = spans.some(([s, e]) => byte >= s && byte < e);
+    if (on) for (let k = 0; k < ch.length; k++) hit.add(i + k);
+    byte += enc.encode(ch).length;
+    i += ch.length;
+  }
+  const r = readable(line);
+  const frag = document.createDocumentFragment();
+  let run = "";
+  let marked = false;
+  const flush = () => {
+    if (!run) return;
+    frag.append(marked ? h("mark", {}, run) : document.createTextNode(run));
+    run = "";
+  };
+  for (let k = 0; k < r.text.length; k++) {
+    const m = hit.has(r.from[k] ?? -1);
+    if (m !== marked) {
+      flush();
+      marked = m;
+    }
+    run += r.text[k];
+  }
+  flush();
+  return frag;
+}
+
 export function basename(path: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
   return name.endsWith(".md") ? name.slice(0, -3) : name;

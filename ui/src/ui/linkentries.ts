@@ -151,3 +151,65 @@ function trimEnds(pieces: Piece[]): Piece[] {
   }
   return pieces.filter((p) => p.text !== "");
 }
+
+/**
+ * A source line as it reads, for search results: link targets, "!", "#^",
+ * ".md", emphasis marks, comments and block ids hidden. Each character kept
+ * comes with its index in `line` (-1 for the " › " put between a note and its
+ * heading), so the highlights of the match follow the text.
+ */
+export function readable(line: string): { text: string; from: number[] } {
+  let text = "";
+  const from: number[] = [];
+  const keep = (a: number, b: number) => {
+    for (let i = a; i < b; i++) {
+      text += line[i];
+      from.push(i);
+    }
+  };
+  const put = (s: string) => {
+    text += s;
+    for (let i = 0; i < s.length; i++) from.push(-1);
+  };
+  const re =
+    /%%.*?%%|!?\[\[([^\]|]+?)(?:\|([^\]]*))?\]\]|!?\[([^\]]*)\]\(([^)]*)\)|\*\*|__|==|~~|`|\s\^[\w-]+\s*$|(?<=^|[^\p{L}\p{N}])[*_](?=\S)|(?<=\S)[*_](?=$|[^\p{L}\p{N}])/gu;
+  let at = LEAD.exec(line)?.[0].length ?? 0;
+  re.lastIndex = at;
+  for (let m = re.exec(line); m; m = re.exec(line)) {
+    keep(at, m.index);
+    at = m.index + m[0].length;
+    const bang = m[0].startsWith("!") ? 1 : 0;
+    if (m[1] !== undefined) {
+      const inner = m.index + bang + 2;
+      if (m[2] !== undefined && m[2].trim()) {
+        const bar = m.index + m[0].indexOf("|") + 1;
+        keep(bar, bar + m[2].length);
+        continue;
+      }
+      const hash = m[1].indexOf("#");
+      const target = hash < 0 ? m[1] : m[1].slice(0, hash);
+      const nameStart = inner + target.lastIndexOf("/") + 1;
+      const nameEnd = inner + target.length - (/\.md$/i.test(target) ? 3 : 0);
+      keep(nameStart, nameEnd);
+      if (hash >= 0) {
+        const sub = inner + hash + 1;
+        if (line[sub] === "^") {
+          if (nameEnd === nameStart) keep(sub + 1, inner + m[1].length);
+        } else {
+          if (nameEnd > nameStart) put(" › ");
+          keep(sub, inner + m[1].length);
+        }
+      }
+    } else if (m[3] !== undefined) {
+      const start = m.index + bang + 1;
+      keep(start, start + m[3].length);
+    }
+  }
+  keep(at, line.length);
+  let a = 0;
+  let b = text.length;
+  while (a < b && /\s/.test(text[a]!)) a++;
+  while (b > a && /\s/.test(text[b - 1]!)) b--;
+  if (a === b) return { text: line, from: [...line].map((_, i) => i) };
+  return { text: text.slice(a, b), from: from.slice(a, b) };
+}

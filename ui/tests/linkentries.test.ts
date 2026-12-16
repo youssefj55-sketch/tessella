@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { excerpt, outgoingEntries } from "../src/ui/linkentries";
+import { excerpt, outgoingEntries, readable } from "../src/ui/linkentries";
+import { highlightedReadable } from "../src/ui/dom";
 import type { OutLink } from "../src/api";
 
 const link = (target: string, resolved: string | null, subpath: string | null = null, embed = false): OutLink => ({ target, resolved, subpath, embed, line: 0 });
@@ -66,5 +67,32 @@ describe("excerpts", () => {
   });
   it("drops emphasis and comment marks", () => {
     expect(excerpt("**Gras** et ==fort== %%caché%% vers [[Accueil]]", names)?.map((p) => p.text).join("")).toBe("Gras et fort  vers Accueil");
+  });
+});
+
+describe("readable search lines", () => {
+  const read = (s: string) => readable(s).text;
+  it("hides link syntax, marks and block ids", () => {
+    expect(read("- Titre : [[Projets/Atlas/Plan Atlas#Jalons]] et ![[carte.png]]")).toBe("Titre : Plan Atlas › Jalons et carte.png");
+    expect(read("Voir [[Projets/Atlas/Plan Atlas|le plan Atlas]], **gras** et `code` ^b1")).toBe("Voir le plan Atlas, gras et code");
+    expect(read("Bloc : [[Plan Atlas.md#^decision]] %%note%%")).toBe("Bloc : Plan Atlas");
+    expect(read("# Plan [site](https://x.org) snake_case")).toBe("Plan site snake_case");
+  });
+  it("keeps where each character came from", () => {
+    const line = "a [[x/Nom|Alias]] b";
+    const r = readable(line);
+    expect(r.text).toBe("a Alias b");
+    expect(r.from.map((i) => line[i]).join("")).toBe("a Alias b");
+  });
+  it("leaves a line made only of marks as it is", () => {
+    expect(read("---")).toBe("---");
+  });
+  it("highlights the match where it is shown", () => {
+    const line = "- voir [[Projets/Atlas/Plan Atlas]]";
+    const at = line.indexOf("Plan Atlas") + 5;
+    const frag = highlightedReadable(line, [[at, at + 5]], readable);
+    const div = document.createElement("div");
+    div.append(frag);
+    expect(div.innerHTML).toBe("voir Plan <mark>Atlas</mark>");
   });
 });
