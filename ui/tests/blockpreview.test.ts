@@ -61,7 +61,6 @@ describe("block preview", () => {
 
   it("draws blocks away from the cursor and shows the source under it", async () => {
     const rendered: string[] = [];
-    const hrefs: string[] = [];
     const parent = document.createElement("div");
     document.body.append(parent);
     const view = new EditorView({
@@ -74,35 +73,37 @@ describe("block preview", () => {
           blockHost.of({
             render: async (src) => {
               rendered.push(src);
-              return src.startsWith(">")
-                ? '<div class="callout" data-callout="warning" data-fold="-"><div class="callout-title">Attention</div><div class="callout-content"><ul><li data-line="1"><input type="checkbox" class="task-box" data-task="1"> vérifier <a href="Cible">lien</a></li></ul></div></div>'
-                : '<pre class="mermaid">graph</pre>';
+              return '<pre class="mermaid">graph</pre>';
             },
             enhance: async () => undefined,
-            openHref: (href) => hrefs.push(href),
+            openHref: () => undefined,
           }),
         ],
       }),
     });
     await settle();
     await settle();
-    expect(view.dom.querySelectorAll(".cm-block-preview")).toHaveLength(2);
-    expect(rendered).toHaveLength(2);
-    const callout = view.dom.querySelector<HTMLElement>(".cm-block-callout")!;
-    expect(callout.querySelector(".callout.is-collapsed")).not.toBeNull();
-    // A link is followed, not edited.
-    const link = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
-    callout.querySelector("a")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    callout.querySelector("a")!.dispatchEvent(link);
-    expect(hrefs).toEqual(["Cible"]);
-    expect(link.defaultPrevented).toBe(true);
-    expect(view.dom.querySelectorAll(".cm-block-preview")).toHaveLength(2);
-    // The task box ticks the line in the note itself.
-    callout.querySelector("input")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
-    expect(view.state.doc.line(3).text).toBe("> - [x] vérifier");
-    // Clicking elsewhere in the block opens its source.
-    view.dom.querySelector<HTMLElement>(".cm-block-mermaid .cm-block-body")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    // The diagram is drawn; the callout stays text, drawn as a card.
     expect(view.dom.querySelectorAll(".cm-block-preview")).toHaveLength(1);
+    expect(rendered).toEqual(["```mermaid\ngraph TD; A-->B\n```"]);
+    const lines = [...view.dom.querySelectorAll<HTMLElement>(".cm-line.cm-callout")];
+    expect(lines.map((l) => l.dataset.callout)).toEqual(["warning", "warning", "warning"]);
+    expect(lines[0]!.classList.contains("cm-callout-first")).toBe(true);
+    expect(lines[2]!.classList.contains("cm-callout-last")).toBe(true);
+    // Away from the cursor, "[!warning]-" is hidden; its title stays.
+    expect(lines[0]!.textContent).toBe("> Attention");
+    expect(view.dom.querySelector(".cm-callout-title")?.textContent).toBe("Attention");
+    // In the callout, its marker shows, on the same lines.
+    view.dispatch({ selection: { anchor: view.state.doc.line(3).from + 4 } });
+    const shown = [...view.dom.querySelectorAll<HTMLElement>(".cm-line.cm-callout")];
+    expect(shown).toHaveLength(3);
+    expect(shown[0]!.querySelector(".cm-callout-marker")?.textContent).toBe("[!warning]- ");
+    // An untitled callout is named by its kind.
+    view.dispatch({ changes: { from: view.state.doc.line(2).from, to: view.state.doc.line(2).to, insert: "> [!tip]" }, selection: { anchor: 0 } });
+    expect(view.dom.querySelector(".cm-callout-kind")?.textContent).toBe("Tip");
+    // Clicking the diagram opens its source.
+    view.dom.querySelector<HTMLElement>(".cm-block-mermaid .cm-block-body")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    expect(view.dom.querySelectorAll(".cm-block-preview")).toHaveLength(0);
     expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe("```mermaid");
   });
 });

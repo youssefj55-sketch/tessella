@@ -146,10 +146,11 @@ export class Presentation {
 }
 
 /**
- * Prints `html` (the sanitized reading view of a note) alone, so that the
- * system dialog can save it as a PDF. Resolves once the dialog is closed.
+ * Lays out `html` (the sanitized reading view of a note) alone for print, then
+ * calls `print` (the system dialog by default, or a direct export to PDF) and
+ * restores the page once it has finished.
  */
-export async function printHtml(html: string, title: string, enhance: (el: HTMLElement) => Promise<void>, print: () => void = () => window.print()): Promise<void> {
+export async function printHtml(html: string, title: string, enhance: (el: HTMLElement) => Promise<void>, print: () => void | Promise<void> = () => window.print()): Promise<void> {
   const root = h("article", { class: "print-root reading markdown" }, h("h1", { class: "print-title" }, title));
   const body = h("div", {});
   body.innerHTML = html;
@@ -172,7 +173,7 @@ export async function printHtml(html: string, title: string, enhance: (el: HTMLE
             }),
       ),
     );
-    print();
+    await print();
   } finally {
     document.title = oldTitle;
     document.body.classList.remove("printing");

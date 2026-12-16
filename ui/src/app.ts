@@ -42,6 +42,8 @@ import { bookmark, BookmarksPanel, moveInBookmarks, renameHeadingInBookmarks, to
 
 export interface Platform {
   pickFolder(title: string): Promise<string | null>;
+  /** Asks where to save a new file (`name` proposed, `ext` without the dot). Absent in tests. */
+  pickSaveFile?(title: string, name: string, ext: string): Promise<string | null>;
   openUrl(url: string): Promise<void>;
   setTitle(title: string): void;
   onVaultChanged(cb: (paths: string[]) => void): void;
@@ -129,8 +131,9 @@ class Sidebar {
     private icons: Record<string, IconName>,
     /** How many panels get a tab; the rest are in the "…" menu. */
     private primary: number,
-    /** Buttons that sit just before "…", and tools listed at the top of its menu. */
-    private extra: { actions?: HTMLElement[]; tools?: () => MenuItem[] } = {},
+    /** Buttons that sit just before "…", tools listed at the top of its menu, and
+     * the shortcut shown in a panel tab's tooltip. */
+    private extra: { actions?: HTMLElement[]; tools?: () => MenuItem[]; keys?: (panel: string) => string | undefined } = {},
   ) {
     this.active = panels[0]!;
     const label = t(side === "left" ? "sidebar.left" : "sidebar.right");
@@ -167,6 +170,8 @@ class Sidebar {
       // With a menu panel shown, the first tab keeps the tab stop.
       const stop = selected || (this.inMenu && p === main[0]);
       const b = h("button", { type: "button", role: "tab", class: "icon", "aria-selected": String(selected), tabindex: stop ? "0" : "-1", "aria-controls": `panel-${p.id}`, id: `tab-${p.id}`, "aria-label": p.title(), "data-tip": p.title() }, icon(this.icons[p.id] ?? "files"));
+      const keys = this.extra.keys?.(p.id);
+      if (keys) b.dataset.tipKeys = keys;
       b.addEventListener("click", () => this.show(p.id));
       this.tabs.append(b);
     }
@@ -282,6 +287,7 @@ export class App implements NoteHost, PanelHost {
   info: OpenInfo | null = null;
   listing: Listing = { files: [], folders: [] };
   private tagList: string[] = [];
+  private aliasList: [string, string][] = [];
   private tabs: Tab[] = [];
   private activeTab: Tab | null = null;
   private nextId = 1;
@@ -326,21 +332,6 @@ export class App implements NoteHost, PanelHost {
     setLanguage(settings.language);
     this.applyTheme();
     theme.watchSystem(() => this.applyTheme());
-    // The desktop's accent, when the user follows it: read now and again when the
-    // window comes back to the front (it may have changed in the system settings).
-    const readAccent = () => {
-      if (this.settings.accent !== "system") return;
-      void api
-        .systemAccent()
-        .then((c) => {
-          theme.setDesktopAccent(c);
-          this.applyTheme();
-        })
-        .catch(() => undefined);
-    };
-    this.readAccent = readAccent;
-    readAccent();
-    window.addEventListener("focus", readAccent);
     this.registerCommands();
     this.hover = new HoverPreview(
       {
@@ -385,6 +376,16 @@ export class App implements NoteHost, PanelHost {
       if (isModalOpen()) return;
       commands.handleKey(e);
     });
+    // Vim's key map stops the keys it takes before they reach the listener
+    // above, so in a Vim editor the app's shortcuts are looked at first.
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (isModalOpen() || !(e.target instanceof Element) || !e.target.closest(".cm-vimMode")) return;
+        commands.handleKeyInVim(e);
+      },
+      true,
+    );
     platform.onVaultChanged((paths) => void this.onExternalChange(paths));
     platform.onPeer?.("tessella:wrote", (p) => void this.onPeerWrote(p.paths));
     platform.onPeer?.("tessella:vault-closed", () => {
@@ -477,7 +478,7 @@ export class App implements NoteHost, PanelHost {
   toggleBookmark(b: Bookmark): void {
     const { list, added } = toggleBookmark(this.bookmarks(), b);
     this.setBookmarks(list);
-    announce(t(added ? "bookmarks.added" : "bookmarks.removed"));
+    notice(t(added ? "bookmarks.added" : "bookmarks.removed"), "info", 2500);
   }
 
   private bookmarksPanel(): BookmarksPanel {
@@ -528,6 +529,12 @@ export class App implements NoteHost, PanelHost {
     const open = this.tabs.find((x) => x.view.path === path)?.view;
     const text = open instanceof NoteView ? open.text() : (await api.read(path)).text;
     return (await api.outline(text)).map((x) => x.text);
+  }
+
+  /** Every alias (from the notes' `aliases` property) with its note. Kept with
+   * the file list, so link suggestions never wait on the backend. */
+  aliases(): [string, string][] {
+    return this.aliasList;
   }
 
   /** Shortest name that still resolves to `path` (like the Rust refactorer does). */
@@ -690,6 +697,23 @@ export class App implements NoteHost, PanelHost {
       this.countTimer = null;
       this.updateStatus(this.lastSaveState);
     }, 300);
+    if (this.panelTimer) this.refreshPanelsAfterPause();
+  }
+
+  private panelTimer: ReturnType<typeof setTimeout> | null = null;
+  private queriesAfterPause = false;
+
+  /** Refreshes the right panels, and the query blocks if a save asked for it, once typing has paused. */
+  private refreshPanelsAfterPause(): void {
+    if (this.panelTimer) clearTimeout(this.panelTimer);
+    this.panelTimer = setTimeout(() => {
+      this.panelTimer = null;
+      this.right.refresh();
+      if (this.queriesAfterPause) {
+        this.queriesAfterPause = false;
+        this.refreshAllQueries(0);
+      }
+    }, 400);
   }
 
   saved(view: NoteView, out: SaveOutcome): void {
@@ -698,12 +722,26 @@ export class App implements NoteHost, PanelHost {
       notice(t("save.conflict", { copy: out.copy }), "error", 8000);
       this.scheduleListing();
     }
+    // While typing goes on (a save now comes at least once a second), only the
+    // save state changes at once; the counts, the side panels and the query
+    // blocks, which read whole notes, wait for a pause so that a keystroke stays cheap.
+    const typing = view === this.current() && this.countTimer !== null;
     if (view === this.current()) {
-      this.updateStatus(t("status.saved"));
-      this.right.refresh();
+      if (typing) {
+        this.lastSaveState = t("status.saved");
+        const el = this.status.querySelector(".save-state");
+        if (el) el.textContent = this.lastSaveState;
+        this.refreshPanelsAfterPause();
+      } else {
+        this.updateStatus(t("status.saved"));
+        this.right.refresh();
+      }
     }
     if (out.status !== "unchanged") {
-      this.refreshAllQueries(400);
+      if (typing) {
+        this.queriesAfterPause = true;
+        this.refreshPanelsAfterPause();
+      } else this.refreshAllQueries(400);
       this.plugins.emit("note-save", { path: view.path });
     }
   }
@@ -1049,9 +1087,10 @@ export class App implements NoteHost, PanelHost {
 
   async reloadListing(): Promise<void> {
     if (!this.info) return;
-    const [listing, tags] = await Promise.all([api.list(), api.tags()]);
+    const [listing, tags, aliases] = await Promise.all([api.list(), api.tags(), api.aliases().catch(() => [] as [string, string][])]);
     this.listing = listing;
     this.tagList = tags.map((x) => x.tag);
+    this.aliasList = aliases;
     this.explorer.setListing(listing);
   }
 
@@ -1155,7 +1194,7 @@ export class App implements NoteHost, PanelHost {
       [filesPanel, this.search, this.bookmarksPanel(), tagsPanel, new UnresolvedPanel(this), this.git, this.syncPanel],
       { files: "files", search: "search", bookmarks: "bookmark", tags: "tag", unresolved: "unlinked", git: "git", sync: "sync" },
       4,
-      { actions: [newNote], tools: fileTools },
+      { actions: [newNote], tools: fileTools, keys: (id) => this.keyTip(({ files: "view:files", search: "app:search", bookmarks: "view:bookmarks", tags: "view:tags" } as Record<string, string>)[id] ?? "") },
     );
     this.calendarPanel = new CalendarPanel({
       openPeriodic: (p, d, newTab) => this.openPeriodic(p, d, newTab),
@@ -1170,6 +1209,7 @@ export class App implements NoteHost, PanelHost {
       [new LinksPanel(this), new OutlinePanel(this), new PropertiesPanel(this), new HistoryPanel(this), this.calendarPanel, this.localGraph],
       { links: "links", outline: "outline", properties: "properties", history: "history", calendar: "calendar", localgraph: "graph" },
       4,
+      { keys: (id) => this.keyTip(({ links: "note:backlinks", outline: "note:outline", properties: "note:properties", history: "note:history" } as Record<string, string>)[id] ?? "") },
     );
     this.tabBar = h("div", { class: "tabbar", role: "tablist", "aria-label": t("tabs.label") });
     // The view's own controls (Live preview / Source / Reading, and its menu) sit at the
@@ -1349,6 +1389,22 @@ export class App implements NoteHost, PanelHost {
       });
       this.header.append(group);
       this.glideMark(group, buttons, v.path);
+      // In a narrow pane the three words do not fit beside the tabs: one button with
+      // the mode's icon takes their place and lists the three (see .segmented in CSS).
+      const iconOf: Record<ViewMode, IconName> = { live: "pencil", source: "source", reading: "reading" };
+      const current = modes.find(([m]) => m === v.mode)!;
+      const compact = iconButton(iconOf[v.mode], t("mode.current", { mode: current[1] }), () => {
+        const r = compact.getBoundingClientRect();
+        openMenu(
+          modes.map(([m, label]) => ({ id: `mode-${m}`, label, icon: iconOf[m], checked: m === v.mode, run: () => this.setMode(m) })),
+          r.right - 200,
+          r.bottom + 4,
+          t("mode.label"),
+        );
+      });
+      compact.classList.add("mode-compact");
+      compact.setAttribute("aria-haspopup", "menu");
+      this.header.append(compact);
     }
     const more = iconButton("more", t("header.more"), () => {
       const r = more.getBoundingClientRect();
@@ -1530,6 +1586,8 @@ export class App implements NoteHost, PanelHost {
 
   activate(tab: Tab, focusTab = false, focusView = true): void {
     this.activeTab = tab;
+    // The empty state goes as soon as a tab shows, or it stays behind the page.
+    this.views.querySelector(":scope > .empty-view")?.remove();
     if (tab.view instanceof GraphView && tab.view.stale) tab.view.refresh(0);
     for (const x of this.tabs) x.view.el.hidden = x !== tab;
     if (!tab.view.el.isConnected) this.views.append(tab.view.el);
@@ -1846,7 +1904,6 @@ export class App implements NoteHost, PanelHost {
   }
   private vaultSaved: Promise<void> = Promise.resolve();
   private vaultSaves = 0;
-  private readAccent: () => void = () => undefined;
   private windowMode: theme.Mode | null = null;
 
   /** Applies the theme to the page, and the matching light or dark variant to the window frame. */
@@ -1897,7 +1954,7 @@ export class App implements NoteHost, PanelHost {
       if (ev.state.sliceDoc(from, to) === text) ev.dispatch({ changes: { from, to, insert: link }, selection: { anchor: from + link.length } });
       else ev.dispatch(ev.state.replaceSelection(link));
       await view.save();
-      announce(t("extract.done", { name: basename(path) }));
+      notice(t("extract.done", { name: basename(path) }), "info", 3000);
     } catch (e) {
       notice(String(e), "error");
     }
@@ -1932,7 +1989,7 @@ export class App implements NoteHost, PanelHost {
       this.setBookmarks(moveInBookmarks(this.bookmarks(), from, target));
       await this.reloadListing();
       await this.open(target);
-      announce(t("merge.done", { from: basename(from), into: basename(target) }));
+      notice(t("merge.done", { from: basename(from), into: basename(target) }), "info", 3000);
     }
   }
 
@@ -2058,7 +2115,7 @@ export class App implements NoteHost, PanelHost {
   }
 
   /** Saves open notes, plans a refactoring, shows what cannot be updated, applies it. */
-  private async runPlan(make: () => Promise<PlanView>): Promise<boolean> {
+  private async runPlan(make: () => Promise<PlanView>, done?: (plan: PlanView) => string): Promise<boolean> {
     await this.saveAll();
     try {
       const plan = await make();
@@ -2090,7 +2147,8 @@ export class App implements NoteHost, PanelHost {
       this.setTitle();
       this.explorer.setActive(this.activeTab?.view.path ?? null);
       this.right.refresh();
-      if (plan.links_updated > 0) notice(t("rename.done", { n: plan.links_updated, files: plan.files.length }));
+      if (done) notice(done(plan));
+      else if (plan.links_updated > 0) notice(t("rename.done", { n: plan.links_updated, files: plan.files.length }));
       return true;
     } catch (e) {
       notice(String(e), "error", 8000);
@@ -2158,7 +2216,10 @@ export class App implements NoteHost, PanelHost {
     if (!chosen) return;
     const typed = (await prompt(t("property.renameAll"), chosen))?.trim();
     if (!typed || typed === chosen) return;
-    await this.runPlan(() => api.planRenameProperty(chosen, typed));
+    await this.runPlan(
+      () => api.planRenameProperty(chosen, typed),
+      (plan) => t("property.renamed", { n: plan.files.length }),
+    );
   }
 
   async deletePath(path: string, folder: boolean): Promise<void> {
@@ -2191,6 +2252,7 @@ export class App implements NoteHost, PanelHost {
     await pick({
       label: t("switcher.title"),
       placeholder: t("switcher.placeholder"),
+      footer: document.createTextNode(t("modal.footer")),
       items: async (q) => (q.trim() ? api.switcher(q, 50) : this.recentItems()),
       render: (item) => {
         const label = item.is_alias ? item.label : item.label.replace(/\.md$/, "");
@@ -2221,6 +2283,7 @@ export class App implements NoteHost, PanelHost {
     await pick<Item>({
       label: t("palette.title"),
       placeholder: this.info ? t("palette.placeholder") : t("palette.placeholderCommands"),
+      footer: document.createTextNode(t(this.info ? "modal.footer" : "modal.footerChoose")),
       kind: "palette",
       items: async (q) => {
         const query = q.trim();
@@ -2265,7 +2328,6 @@ export class App implements NoteHost, PanelHost {
     commands.setOverrides(this.settings.keys);
     setExactMatch(this.settings.exactMatch === true);
     this.applyTheme();
-    if (this.settings.accent === "system" && before.accent !== "system") this.readAccent();
     for (const tab of this.tabs) if (tab.view instanceof GraphView) tab.view.restyle();
     this.localGraph.graph?.restyle();
     if (before.gitAutoCommitMinutes !== this.settings.gitAutoCommitMinutes) this.scheduleGit();
@@ -2459,9 +2521,20 @@ export class App implements NoteHost, PanelHost {
         run: async () => {
           const view = this.current()!;
           await view.save();
-          notice(t("pdf.hint"), "info", 6000);
+          const name = basename(view.path);
           const html = await api.render(view.path, view.text(), this.settings.remoteMedia);
-          await printHtml(html, basename(view.path), (el) => enhanceReading(el));
+          if (!this.platform.pickSaveFile) {
+            await printHtml(html, name, (el) => enhanceReading(el));
+            return;
+          }
+          const target = await this.platform.pickSaveFile(t("pdf.saveTitle"), `${name}.pdf`, "pdf");
+          if (!target) return;
+          try {
+            await printHtml(html, name, (el) => enhanceReading(el), () => api.exportPdf(target));
+            notice(t("pdf.saved", { name: target.split("/").pop() ?? target }), "info", 5000);
+          } catch (e) {
+            notice(t("pdf.failed", { error: String(e) }), "error", 8000);
+          }
         },
       },
       {

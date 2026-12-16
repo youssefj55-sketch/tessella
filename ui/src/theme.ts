@@ -1,5 +1,5 @@
 // Light/dark theme following the system (GNOME's colour-scheme reaches the
-// web view as prefers-color-scheme), and an optional custom accent.
+// web view as prefers-color-scheme). The accent is fixed per mode.
 
 import type { Settings } from "./api";
 
@@ -36,36 +36,18 @@ export function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-let desktopAccent: string | null = null;
-
-/** The desktop's accent, used when the user chose to follow it. */
-export function setDesktopAccent(c: string | null): void {
-  desktopAccent = c && parseHex(c) ? c : null;
-}
-
-/** The accent of each mode, used while the user has not chosen one. */
+/** The accent of each mode (fixed: #A84B24 light, #E08A5B dark). */
 export const THEME_ACCENT: Record<Mode, string> = { light: "#a84b24", dark: "#e08a5b" };
-/** Kept for the settings' colour picker when nothing is chosen. */
-export const DEFAULT_ACCENT = THEME_ACCENT.light;
 
 /**
- * Applies the theme. Colours come from the CSS variables of the mode; a custom accent
- * replaces only the accent. During the switch, transitions are off, so nothing fades or
+ * Applies the theme. Colours come from the CSS variables of the mode. During the switch, transitions are off, so nothing fades or
  * flashes, and nothing moves: the two modes share every size and space.
  */
-export function apply(s: Pick<Settings, "theme" | "accent" | "fontSize" | "readableWidth">, root: HTMLElement = document.documentElement): Mode {
+export function apply(s: Pick<Settings, "theme" | "fontSize" | "readableWidth">, root: HTMLElement = document.documentElement): Mode {
   const mode = resolveMode(s);
   const changing = root.dataset.theme !== undefined && root.dataset.theme !== mode;
   if (changing) root.classList.add("theme-switching");
   root.dataset.theme = mode;
-  const accent = s.accent === "system" ? desktopAccent : s.accent;
-  if (accent && parseHex(accent)) {
-    root.dataset.accent = "custom";
-    root.style.setProperty("--custom-accent", accent);
-  } else {
-    delete root.dataset.accent;
-    root.style.removeProperty("--custom-accent");
-  }
   root.style.setProperty("--font-size", `${s.fontSize}px`);
   root.classList.toggle("readable", s.readableWidth);
   if (changing) {

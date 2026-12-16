@@ -53,6 +53,17 @@ export function buildTree(listing: Listing, sort: ExplorerSort = "name"): Node {
   return root;
 }
 
+const counts = new WeakMap<Node, number>();
+/** Notes in a folder and its sub-folders. */
+function countNotes(n: Node): number {
+  let k = counts.get(n);
+  if (k === undefined) {
+    k = n.children.reduce((sum, c) => sum + (c.folder ? countNotes(c) : c.file?.kind === "note" ? 1 : 0), 0);
+    counts.set(n, k);
+  }
+  return k;
+}
+
 export class Explorer {
   readonly el: HTMLElement;
   private tree: HTMLElement;
@@ -121,10 +132,11 @@ export class Explorer {
         const row = h(
           "div",
           { class: "tree-row", style: `--level:${level}` },
-          // The name comes first, on the icons' edge; a folder's arrow sits at the row's end.
+          // A folder's arrow before its name; a file keeps the same room, so that names line up.
+          c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }, icon("chevron")) : h("span", { class: "chevron-room", "aria-hidden": "true" }),
           h("span", { class: "tree-label" }, label),
           !c.folder && c.file && c.file.kind !== "note" ? h("span", { class: "tree-ext" }, c.name.slice(c.name.lastIndexOf(".") + 1)) : null,
-          c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }, icon("chevron")) : null,
+          c.folder ? h("span", { class: "tree-count", "aria-hidden": "true" }, String(countNotes(c))) : null,
         );
         const li = h("li", {
           role: "treeitem",
@@ -134,6 +146,7 @@ export class Explorer {
           tabindex: (this.focusPath ?? this.active) === c.path ? "0" : "-1",
           "data-path": c.path,
           "data-folder": c.folder ? "" : null,
+          "aria-description": c.folder ? t("explorer.count", { n: countNotes(c) }) : null,
           draggable: "true",
         }, row);
         li.addEventListener("click", (e) => {

@@ -6,6 +6,7 @@ import { syntaxTree } from "@codemirror/language";
 import { Facet, StateField, type EditorState, type Range } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { splitWiki } from "./syntax";
+import { t } from "../i18n";
 
 export interface PreviewHost {
   /** Open a note by link target; `newTab` for Ctrl+click or middle click. */
@@ -162,12 +163,17 @@ export function textWidth(text: string): number {
 }
 
 /** A list line whose wrapped lines start under its text, not under its bullet. */
-function hanging(px: number) {
+function hanging(px: number, quoted = false) {
   const w = Math.round(px * 100) / 100;
-  return Decoration.line({ class: "cm-list-line", attributes: { style: `padding-left: calc(${w}px + 6px); text-indent: -${w}px` } });
+  // In a quote or callout, the indent adds to the quote's own.
+  const base = quoted ? "var(--quote-pad)" : "6px";
+  const strong = quoted ? " !important" : "";
+  return Decoration.line({ class: "cm-list-line", attributes: { style: `padding-left: calc(${w}px + ${base})${strong}; text-indent: -${w}px` } });
 }
 
 const hide = Decoration.replace({});
+/** Markup shown in the margin, left of the text, so that the text does not move. */
+const outdent = Decoration.mark({ class: "cm-outdent" });
 const headingLine = [1, 2, 3, 4, 5, 6].map((n) => Decoration.line({ class: `cm-h cm-h${n}` }));
 // Block lines know whether they open or close their block, so it can be drawn as one rounded shape.
 const blockLine = (base: string) => {
@@ -206,6 +212,7 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
   };
   const host = state.facet(previewHost);
   const live = opts.live;
+  let quote: { to: number; active: boolean } | null = null;
   for (const { from, to } of ranges) {
     syntaxTree(state).iterate({
       from,
@@ -215,12 +222,14 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
         const heading = /^ATXHeading(\d)$/.exec(name);
         if (heading) {
           out.push(headingLine[Number(heading[1]) - 1]!.range(doc.lineAt(node.from).from));
-          if (live && !isActive(node.from, node.to)) {
+          if (live) {
             const mark = node.node.getChild("HeaderMark");
             if (mark && mark.from === doc.lineAt(node.from).from) {
               const after = doc.sliceString(mark.to, mark.to + 1) === " " ? mark.to + 1 : mark.to;
-              out.push(hide.range(mark.from, after));
+              out.push((isActive(node.from, node.to) ? outdent : hide).range(mark.from, after));
             }
+          }
+          if (live && !isActive(node.from, node.to)) {
             const closing = node.node.getChildren("HeaderMark")[1];
             if (closing) out.push(hide.range(closing.from, closing.to));
           }
@@ -233,6 +242,8 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
           return false;
         }
         if (name === "Blockquote") {
+          // Inside a quote being edited, every ">" of the quote shows.
+          if (!quote || node.from >= quote.to) quote = { to: node.to, active: isActive(node.from, node.to) };
           const a = doc.lineAt(node.from).number;
           const b = doc.lineAt(node.to).number;
           for (let l = a; l <= b; l++) out.push(quoteLine(l, a, b).range(doc.line(l).from));
@@ -309,34 +320,39 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
           case "ListMark": {
             const line = doc.lineAt(node.from);
             const lead = doc.sliceString(line.from, node.from);
-            // Lists inside quotes keep their plain look.
-            if (!/^[\t ]*$/.test(lead)) return;
+            // Lists inside quotes and callouts look as elsewhere: the ">" before them
+            // are hidden or in the margin, so they take no room.
+            const bare = lead.replace(/^([\t ]*> ?)+/, "");
+            if (!/^[\t ]*$/.test(bare)) return;
             const item = node.node.parent;
             const ordered = item?.parent?.name === "OrderedList";
             const mark = doc.sliceString(node.from, node.to);
             const space = doc.sliceString(node.to, node.to + 1) === " ";
             const taskMarker = item?.getChild("Task")?.getChild("TaskMarker");
             const showsSource = isActive(line.from, line.to);
-            let prefix = textWidth(lead + mark + (space ? " " : ""));
+            let prefix = textWidth(bare + mark + (space ? " " : ""));
             if (ordered) {
               out.push(Decoration.mark({ class: "cm-list-number" }).range(node.from, node.to));
             } else if (taskMarker && (!opts.focused || !state.selection.ranges.some((r) => r.from <= taskMarker.to && r.to >= taskMarker.from))) {
               // A task shows its box alone: the bullet before it goes.
               out.push(hide.range(node.from, space ? node.to + 1 : node.to));
-              prefix = textWidth(lead) + TASK_BOX + textWidth(" ");
+              prefix = textWidth(bare) + TASK_BOX + textWidth(" ");
             } else if (!showsSource) {
               out.push(Decoration.replace({ widget: new BulletWidget(textWidth(mark)) }).range(node.from, node.to));
             }
-            if (prefix > 0) out.push(hanging(prefix).range(line.from));
+            if (prefix > 0) out.push(hanging(prefix, bare !== lead).range(line.from));
             return;
           }
           case "HorizontalRule":
             if (inactive) out.push(Decoration.replace({ widget: new RuleWidget() }).range(node.from, node.to));
             return false;
           case "QuoteMark": {
-            // A quote reads as its rule and its text: the ">" shows on the line being edited.
+            // A quote reads as its rule and its text: its ">" show, in the margin,
+            // while the cursor is in the quote.
             const line = doc.lineAt(node.from);
-            if (!isActive(line.from, line.to)) out.push(hide.range(node.from, doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to));
+            const after = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
+            if (!quote?.active) out.push(hide.range(node.from, after));
+            else if (node.from === line.from || doc.sliceString(line.from, node.from).trim() === "") out.push(outdent.range(line.from, after));
             return;
           }
         }
@@ -418,32 +434,80 @@ export function frontmatterRange(doc: string): { from: number; to: number } | nu
   return { from: 0, to: m[0].length - m[3]!.length };
 }
 
+/** One property as drawn: its name, and its value as text or as a list. */
+export interface ShownProp {
+  key: string;
+  value: string | string[];
+}
+
+/** Reads the top-level properties of a YAML block, with flow (`[a, b]`) and
+ * block (`- a`) lists, for display only; the file is never rewritten here. */
+export function shownProps(body: string[]): ShownProp[] {
+  const out: ShownProp[] = [];
+  const unquote = (v: string) => v.trim().replace(/^(["'])(.*)\1$/, "$2");
+  for (let i = 0; i < body.length; i++) {
+    const m = /^([^:#\s][^:]*):[ \t]*(.*)$/.exec(body[i]!);
+    if (!m) continue;
+    const key = unquote(m[1]!);
+    const raw = m[2]!.trim();
+    if (raw === "" || raw === "|" || raw === ">") {
+      const items: string[] = [];
+      // Obsidian writes block lists without indent ("- a"); others indent them.
+      while (i + 1 < body.length && /^\s*(- |-$)/.test(body[i + 1]!)) items.push(unquote(body[++i]!.replace(/^\s*-\s?/, "")));
+      while (i + 1 < body.length && /^\s+\S/.test(body[i + 1]!) && !items.length) i++;
+      out.push({ key, value: items.length ? items.filter((x) => x) : "" });
+    } else if (/^\[.*\]$/.test(raw)) {
+      const inner = raw.slice(1, -1).trim();
+      out.push({ key, value: inner ? (inner.match(/"[^"]*"|'[^']*'|[^,]+/g) ?? []).map(unquote).filter((x) => x) : [] });
+    } else out.push({ key, value: unquote(raw) });
+  }
+  return out;
+}
+
 class PropertiesWidget extends WidgetType {
-  constructor(readonly lines: string[]) {
+  constructor(readonly props: ShownProp[]) {
     super();
   }
   override eq(o: PropertiesWidget): boolean {
-    return o.lines.join("\n") === this.lines.join("\n");
+    return JSON.stringify(o.props) === JSON.stringify(this.props);
   }
   toDOM(view: EditorView): HTMLElement {
     const box = document.createElement("div");
     box.className = "cm-properties";
-    box.setAttribute("role", "button");
+    // A group named by its own text: the hint to click is a tooltip, so that
+    // what a screen reader says matches what is on screen.
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", t("props.title"));
+    box.title = t("props.edit");
     box.tabIndex = -1;
-    for (const line of this.lines) {
-      const m = /^([^:#\s][^:]*):\s*(.*)$/.exec(line);
-      const row = document.createElement("div");
-      row.className = m ? "cm-prop" : "cm-prop-more";
-      if (m) {
-        const k = document.createElement("span");
-        k.className = "cm-prop-key";
-        k.textContent = m[1]!.replace(/^["']|["']$/g, "");
-        const v = document.createElement("span");
-        v.className = "cm-prop-value";
-        v.textContent = m[2]!;
-        row.append(k, v);
-      } else row.textContent = line.trim();
-      box.append(row);
+    for (const p of this.props) {
+      const k = document.createElement("span");
+      k.className = "cm-prop-key";
+      k.textContent = p.key;
+      const v = document.createElement("span");
+      v.className = "cm-prop-value";
+      if (Array.isArray(p.value)) {
+        for (const item of p.value) {
+          const pill = document.createElement("span");
+          pill.className = "cm-prop-pill";
+          pill.textContent = /^tags?$/i.test(p.key) ? `#${item.replace(/^#/, "")}` : item.replace(/^\[\[(?:[^\]|]*\|)?([^\]]*)\]\]$/, "$1");
+          v.append(pill);
+        }
+        if (!p.value.length) v.classList.add("cm-prop-empty");
+      } else if (p.value === "") v.classList.add("cm-prop-empty");
+      else if (/^(true|false)$/i.test(p.value)) {
+        const check = document.createElement("span");
+        check.className = `cm-prop-check${/^true$/i.test(p.value) ? " on" : ""}`;
+        check.setAttribute("aria-label", p.value.toLowerCase());
+        v.append(check);
+      } else v.textContent = p.value.replace(/^\[\[(?:[^\]|]*\|)?([^\]]*)\]\]$/, "$1");
+      box.append(k, v);
+    }
+    if (!this.props.length) {
+      const empty = document.createElement("span");
+      empty.className = "cm-prop-key";
+      empty.textContent = "—";
+      box.append(empty);
     }
     box.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -471,7 +535,5 @@ function frontmatterDecorations(state: EditorState): DecorationSet {
   const inside = state.selection.ranges.some((s) => s.from <= r.to && s.to >= r.from);
   if (inside) return Decoration.none;
   const body = head.slice(0, r.to).split(/\r?\n/).slice(1, -1);
-  const shown = body.filter((l) => /^\S/.test(l)).slice(0, 12);
-  if (body.length === 0) shown.push("—");
-  return Decoration.set([Decoration.replace({ widget: new PropertiesWidget(shown), block: true }).range(r.from, r.to)]);
+  return Decoration.set([Decoration.replace({ widget: new PropertiesWidget(shownProps(body).slice(0, 20)), block: true }).range(r.from, r.to)]);
 }

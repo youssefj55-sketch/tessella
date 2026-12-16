@@ -11,6 +11,12 @@ const platform: Platform = {
     const dir = await open({ directory: true, multiple: false, title });
     return typeof dir === "string" ? dir : null;
   },
+  async pickSaveFile(title, name, ext) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const path = await save({ title, defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (typeof path !== "string" || !path) return null;
+    return path.toLowerCase().endsWith(`.${ext}`) ? path : `${path}.${ext}`;
+  },
   async openUrl(url) {
     const { openUrl } = await import("@tauri-apps/plugin-opener");
     await openUrl(url);

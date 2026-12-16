@@ -82,9 +82,7 @@ les espacements sont les mêmes dans les deux, seules les couleurs changent.
 ### Accent
 
 `--accent` est réservé aux liens, au curseur et au focus clavier. Par défaut c'est
-celui du thème (#A84B24 en clair, #E08A5B en sombre). Le réglage Couleur d'accent
-peut prendre celle du bureau ou une couleur choisie, que Tessella écrit alors sur
-l'élément racine à la place de celle du thème.
+fixe : #A84B24 en clair, #E08A5B en sombre. Un extrait CSS peut le redéfinir.
 
 ### Code et formats
 
@@ -111,6 +109,10 @@ l'élément racine à la place de celle du thème.
 | `--ui-size`, `--ui-small` | taille du texte de l'interface (13 px) et des petites légendes (12 px) |
 | `--leading` | interligne des notes (1,65) |
 | `--heading-weight`, `--heading-tracking` | graisse (600) et interlettrage (-0,02 em) des titres |
+| `--ui-micro`, `--ui-tiny`, `--ui-large` | très petites légendes (10 et 11 px) et texte d'interface agrandi (15 px) |
+| `--title-size` | titre d'une page d'accueil ou d'une vue (28 px) |
+| `--panel-title-size`, `--panel-text-size`, `--panel-leading` | panneau de droite : titres (14 px), extraits (13 px) et interligne (1,5) |
+| `--weight-regular`, `--weight-medium`, `--weight-strong`, `--weight-bold` | graisses 400, 500, 600 et 700 |
 
 ### Espacements, tailles et rayons
 
@@ -119,14 +121,33 @@ Tout est réglé sur une grille de 4 px.
 | Variable | Rôle |
 |---|---|
 | `--space-1`, `--space-2`, `--space-3`, `--space-4`, `--space-5`, `--space-6`, `--space-8` | espacements de 4, 8, 12, 16, 20, 24 et 32 px |
+| `--space-0-5`, `--space-1-5`, `--space-2-5`, `--space-3-5` | demi-pas de la grille : 2, 6, 10 et 14 px |
+| `--hairline-thin`, `--hairline`, `--hairline-strong` | traits fins : 0,5, 1 et 1,5 px |
+| `--rule`, `--rule-strong` | traits marqués (2 et 3 px) : citations, onglet actif |
+| `--focus-offset`, `--focus-offset-far` | écart entre un élément et son contour de focus (2 et 3 px) |
+| `--line-pad-left`, `--line-pad-right` | marge intérieure d'une ligne de l'éditeur, sur laquelle s'alignent propriétés, encadrés et blocs de code |
+| `--tree-indent` | retrait du contenu d'un dossier dans la liste des fichiers (16 px) |
+| `--control-sm`, `--control-lg` | petits et grands boutons (24 et 32 px) |
+| `--icon-xs`, `--icon-sm`, `--icon`, `--icon-lg`, `--icon-glyph`, `--hero-icon` | icônes de 12, 14, 16 et 20 px, glyphe de 16 px, grande icône d'un écran vide (96 px) |
+| `--sidebar-width`, `--sidebar-min`, `--sidebar-min-narrow`, `--sidebar-max-narrow` | largeur des panneaux latéraux et ses bornes, en fenêtre large et étroite |
+| `--tab-min`, `--tab-max` | largeurs minimale et maximale d'un onglet |
+| `--welcome-width`, `--modal-width`, `--modal-wide`, `--palette-width`, `--menu-min`, `--notice-max`, `--tip-max`, `--panel-min` | largeurs de l'accueil, des fenêtres, de la palette, des menus, des notifications, des infobulles et d'un panneau |
+| `--prop-key-min`, `--prop-key-col`, `--prop-key-max` | colonne des noms de propriétés |
+| `--card-min`, `--kanban-column`, `--calendar-cell`, `--floating-panel`, `--view-min` | cartes, colonnes de kanban, cases de calendrier, panneaux flottants et largeur minimale des vues |
+| `--canvas-min`, `--canvas-notice` | largeur minimale d'une carte du Canvas et de son message |
+| `--slide-width`, `--slide-text-min`, `--slide-text-max` | largeur d'une diapositive et bornes de la taille du texte |
 | `--bar` | hauteur de la rangée d'onglets et des en-têtes de panneau (40 px) |
 | `--row` | hauteur d'une ligne de liste ou de menu (28 px) |
 | `--control` | hauteur d'un bouton ou d'un onglet (28 px) |
 | `--column` | largeur de la colonne de texte (680 px) |
-| `--page-top`, `--page-side` | espace au-dessus du texte (72 px) et sur ses côtés |
+| `--page-top`, `--page-side` | espace au-dessus du texte (48 px) et sur ses côtés |
 | `--page-margin` | marge entre la page et le cadre (8 px) |
 | `--radius` | arrondi par défaut |
 | `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-menu`, `--radius-lg` | rayons imbriqués : 4, 6, 8, 10 et 12 px (la page et les fenêtres prennent le plus grand) |
+| `--radius-xxs`, `--radius-pill` | très petit arrondi (2 px) et pastille entièrement arrondie |
+
+Les requêtes de taille de fenêtre (`@media`, `@container` à 1 100 et 600 px) gardent des
+valeurs écrites en dur : CSS n'accepte pas de variable à cet endroit.
 
 ### Mouvement
 
@@ -136,6 +157,9 @@ Tout est réglé sur une grille de 4 px.
 | `--dur-hover` | survols, menus, infobulles (150 ms) |
 | `--dur-panel` | panneaux, palette, fenêtres (220 ms) |
 | `--ease`, `--ease-panel` | durée et courbe ensemble, pour un survol et pour un panneau |
+| `--stagger`, `--stagger-start` | décalage entre éléments qui apparaissent l'un après l'autre (40 ms, départ à 60 ms) |
+| `--dur-pulse` | battement d'un indicateur d'enregistrement (1,2 s) |
+| `--dur-none` | durée quasi nulle utilisée quand les animations sont réduites |
 
 Quand le système demande de réduire les animations, Tessella les coupe toutes.
 | `--focus` | contour du focus clavier (laisser bien visible : il sert à la navigation au clavier et à Orca) |

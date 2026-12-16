@@ -54,6 +54,8 @@ export interface CanvasHost {
 const MIN_W = 60;
 const MIN_H = 40;
 const COLORS = ["", "1", "2", "3", "4", "5", "6"];
+/** The spacing of the backdrop dots, in canvas units. */
+const GRID = 20;
 const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"]);
 
 type Drag =
@@ -68,6 +70,8 @@ export class CanvasView {
   private viewport: HTMLElement;
   private world: HTMLElement;
   private svg: SVGSVGElement;
+  /** The dotted backdrop under the cards. */
+  private grid: SVGSVGElement;
   private live: HTMLElement;
   private zoomOut: HTMLOutputElement;
   private colorSel: HTMLSelectElement;
@@ -129,10 +133,17 @@ export class CanvasView {
       '<defs><marker id="canvas-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>';
     this.world = h("div", { class: "canvas-world" });
     this.world.append(this.svg);
+    // The dotted backdrop: an SVG pattern that follows the pan and the zoom.
+    const dots = `canvas-dots-${Math.random().toString(36).slice(2)}`;
+    this.grid = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    this.grid.setAttribute("class", "canvas-grid");
+    this.grid.setAttribute("aria-hidden", "true");
+    this.grid.innerHTML = `<defs><pattern id="${dots}" patternUnits="userSpaceOnUse" width="${GRID}" height="${GRID}"><circle class="canvas-dot" cx="1" cy="1" r="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#${dots})"/>`;
     const helpId = `canvas-help-${Math.random().toString(36).slice(2)}`;
     this.viewport = h(
       "div",
       { class: "canvas-viewport", tabindex: "0", role: "region", "aria-roledescription": t("canvas.role"), "aria-label": basename(path), "aria-describedby": helpId },
+      this.grid,
       this.world,
     );
     this.live = h("div", { class: "sr-only", "aria-live": "polite" });
@@ -269,6 +280,7 @@ export class CanvasView {
 
   private applyTransform(): void {
     this.world.style.transform = `translate(${this.tx}px, ${this.ty}px) scale(${this.zoom})`;
+    this.grid.querySelector("pattern")?.setAttribute("patternTransform", `translate(${this.tx} ${this.ty}) scale(${this.zoom})`);
     this.zoomOut.value = `${Math.round(this.zoom * 100)} %`;
   }
 

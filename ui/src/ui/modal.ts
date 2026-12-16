@@ -101,7 +101,7 @@ export function pick<T>(o: PickOptions<T>): Promise<void> {
     });
     input.value = o.initial ?? "";
     const list = h("ul", { class: "modal-list", id: listId, role: "listbox", "aria-label": o.label });
-    const footer = h("div", { class: "modal-footer" }, o.footer ?? t("modal.footer"));
+    const footer = h("div", { class: "modal-footer" }, o.footer ?? t("modal.footerChoose"));
     box.classList.add("pick");
     if (o.kind) box.classList.add(o.kind);
     box.append(input, list, footer);

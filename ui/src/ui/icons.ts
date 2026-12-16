@@ -41,6 +41,8 @@ const ICONS = {
   wcMinimize: { d: "M5.75 8h4.5" },
   wcMaximize: { d: "M6.25 9.75 9.75 6.25M7 6.25h2.75V9" },
   today: { d: "M10.25 8a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0" },
+  reading: { d: "M8 4.25C6.5 3.25 4.5 2.75 2.25 2.75v9.5c2.25 0 4.25.5 5.75 1.5 1.5-1 3.5-1.5 5.75-1.5v-9.5c-2.25 0-4.25.5-5.75 1.5M8 4.25v9.5" },
+  source: { d: "M5.5 4.75 2.25 8l3.25 3.25M10.5 4.75 13.75 8l-3.25 3.25" },
 } satisfies Record<string, { d: string; fill?: string }>;
 
 export type IconName = keyof typeof ICONS;

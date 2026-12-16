@@ -48,7 +48,7 @@ describe("theme colours (WCAG AA)", () => {
 
   it("uses the palette of the design", () => {
     expect([light["--bg"], light["--bg-side"], light["--text"], light["--text-muted"], light["--accent"]]).toEqual(["#fdfcfa", "#f3f1ec", "#2b2a28", "#66635d", "#a84b24"]);
-    expect([dark["--bg"], dark["--bg-side"], dark["--text"], dark["--text-muted"], dark["--accent"]]).toEqual(["#1e1f22", "#17181a", "#dcdddf", "#9a9ca1", "#e08a5b"]);
+    expect([dark["--bg"], dark["--bg-side"], dark["--text"], dark["--text-muted"], dark["--accent"]]).toEqual(["#1e1f22", "#17181a", "#dcdddf", "#a8aaaf", "#e08a5b"]);
   });
 
   it("keeps text, secondary text and links at 4.5:1 or more on every surface", async () => {

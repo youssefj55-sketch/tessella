@@ -1,8 +1,8 @@
-// Live preview of whole blocks that only make sense drawn: callouts
-// (`> [!note] Title`), tables and Mermaid diagrams. Each is shown as in the reading
-// view until the cursor enters it; then its source is edited as text.
+// Live preview of whole blocks that only make sense drawn: tables and Mermaid
+// diagrams. Each is shown as in the reading view until the cursor enters it; then
+// its source is edited as text. Callouts (`> [!note] Title`) stay text, drawn as a card.
 
-import { type EditorState, Facet, StateField, type Text } from "@codemirror/state";
+import { type EditorState, Facet, type Range, StateField, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { t } from "../i18n";
 import { toggleTaskLine } from "../ui/tql";
@@ -214,12 +214,61 @@ interface BlockState {
   deco: DecorationSet;
 }
 
+const CALLOUT_HEAD = /^( {0,3}> ?)\[!([\w-]+)\]([+-]?)( *)(.*)$/;
+
+/** The kind and title shown in place of `[!kind]` while the cursor is away. */
+class CalloutHead extends WidgetType {
+  constructor(
+    readonly kind: string,
+    readonly untitled: boolean,
+  ) {
+    super();
+  }
+  override eq(o: CalloutHead): boolean {
+    return o.kind === this.kind && o.untitled === this.untitled;
+  }
+  toDOM(): HTMLElement {
+    const el = document.createElement("span");
+    el.className = "cm-callout-kind";
+    el.setAttribute("aria-hidden", "true");
+    // With no title of its own, the kind names the callout, as in the reading view.
+    if (this.untitled) el.textContent = this.kind.charAt(0).toUpperCase() + this.kind.slice(1);
+    return el;
+  }
+}
+
+/**
+ * A callout stays text: its lines are drawn as one tinted card and its `[!kind]`
+ * shows only while the cursor is in it. Nothing is swapped for a widget, so the
+ * text does not move when the cursor comes in or goes out.
+ */
+function calloutDecorations(state: EditorState, b: PreviewBlock, active: boolean, out: Range<Decoration>[]): void {
+  const doc = state.doc;
+  const first = doc.lineAt(b.from).number;
+  const last = doc.lineAt(b.to).number;
+  const head = CALLOUT_HEAD.exec(doc.line(first).text);
+  const kind = (head?.[2] ?? "note").toLowerCase();
+  for (let l = first; l <= last; l++) {
+    const cls = `cm-callout${l === first ? " cm-callout-first" : ""}${l === last ? " cm-callout-last" : ""}`;
+    out.push(Decoration.line({ class: cls, attributes: { "data-callout": kind } }).range(doc.line(l).from));
+  }
+  if (!head) return;
+  const line = doc.line(first);
+  const from = line.from + head[1]!.length;
+  const to = from + 2 + head[2]!.length + 1 + head[3]!.length + head[4]!.length;
+  if (active) out.push(Decoration.mark({ class: "cm-callout-marker" }).range(from, to));
+  else out.push(Decoration.replace({ widget: new CalloutHead(kind, head[5]!.trim() === "") }).range(from, to));
+  if (head[5]!.trim()) out.push(Decoration.mark({ class: "cm-callout-title" }).range(to, line.to));
+}
+
 function decorate(state: EditorState, blocks: PreviewBlock[]): DecorationSet {
-  return Decoration.set(
-    blocks
-      .filter((b) => !state.selection.ranges.some((r) => r.from <= b.to && r.to >= b.from))
-      .map((b) => Decoration.replace({ widget: new BlockWidget(b.kind, b.src), block: true }).range(b.from, b.to)),
-  );
+  const out: Range<Decoration>[] = [];
+  for (const b of blocks) {
+    const active = state.selection.ranges.some((r) => r.from <= b.to && r.to >= b.from);
+    if (b.kind === "callout") calloutDecorations(state, b, active, out);
+    else if (!active) out.push(Decoration.replace({ widget: new BlockWidget(b.kind, b.src), block: true }).range(b.from, b.to));
+  }
+  return Decoration.set(out, true);
 }
 
 export const blockPreview = StateField.define<BlockState>({
