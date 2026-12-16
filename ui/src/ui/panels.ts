@@ -5,7 +5,7 @@ import { api, propText, type DiffHunk, type MentionHit, type PropKind, type Prop
 import { icon } from "./icons";
 import { t, formatTime, currentLanguage } from "../i18n";
 import { basename, clear, h, highlightedBytes } from "./dom";
-import { announce, confirm, notice, prompt } from "./modal";
+import { confirm, notice, prompt } from "./modal";
 import type { NoteView } from "./note";
 import { footnotes } from "./footnotes";
 
@@ -561,7 +561,8 @@ export class HistoryPanel implements Panel {
       return;
     }
     const [versions, commits] = await Promise.all([
-      api.versions(note.path).then((v) => v.slice().reverse()),
+      // Newest first, as the core lists them.
+      api.versions(note.path),
       // Fails when the vault is not in a Git repository: no Git section then.
       api.gitLog(note.path, 50).catch(() => null),
     ]);
@@ -634,7 +635,7 @@ export class HistoryPanel implements Panel {
       await note.save();
       await from.restore();
       await note.reload();
-      announce(t("history.restored"));
+      notice(t("history.restored"), "info", 2500);
       await this.refresh();
     });
     clear(detail);

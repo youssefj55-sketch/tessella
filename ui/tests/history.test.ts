@@ -12,9 +12,10 @@ describe("history panel (P17)", () => {
     const texts: Record<string, string> = { a: "one\n", b: "one\ntwo\n" };
     const diffs: [string, string][] = [];
     setInvoker(async (cmd, args = {}) => {
+      // The core lists versions newest first.
       if (cmd === "versions") return [
-        { path: "n.md", hash: "a", size: 4, time: Date.UTC(2026, 11, 1), reason: "save" },
         { path: "n.md", hash: "b", size: 8, time: Date.UTC(2026, 11, 2), reason: "save" },
+        { path: "n.md", hash: "a", size: 4, time: Date.UTC(2026, 11, 1), reason: "save" },
       ];
       if (cmd === "git_log") throw new Error("not a repository");
       if (cmd === "version_text") return texts[args.hash as string];
