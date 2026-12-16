@@ -43,7 +43,7 @@ const visBox = (el) => { const bg = getComputedStyle(el).backgroundColor; return
 const report = {};
 const driver = await startDriver(env);
 try {
-  const a = await openApp(app, [join(vault, "Accueil.md")], { width: 1920, height: 1080 });
+  const a = await openApp(app, [join(vault, "Accueil.md")], { width: Number((process.env.MEASURE_SIZE ?? "1920x1080").split("x")[0]), height: Number((process.env.MEASURE_SIZE ?? "1920x1080").split("x")[1]) });
   try {
     await until("note", () => a.exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Accueil'"), 30000);
     const command = async (name) => {
@@ -85,6 +85,21 @@ try {
            const raw = /\\[\\[|\\]\\]|#\\^|\\.md\\b/.test(p.textContent);
            return { lefts: [...new Set(lefts)], entryGaps: [...new Set(gaps)], innerGaps: [...new Set(inner)], sectionGaps, raw };`,
       );
+    // The top row (DESIGN.md §4): the gaps inside each group and between groups.
+    report.topbar = await a.exec(
+      LIB +
+        `const gaps = (els) => els.slice(1).map((e, i) => round(e.getBoundingClientRect().left - els[i].getBoundingClientRect().right));
+         const kids = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+         const head = document.querySelector('.sidebar.left .sidebar-head');
+         const groups = [...head.children].filter((e) => e.offsetParent !== null);
+         const strip = document.querySelector('.tabstrip');
+         const sgroups = [...strip.children].filter((e) => e.offsetParent !== null && e.getBoundingClientRect().width > 0);
+         return {
+           leftHead: { width: round(head.clientWidth), tabsBox: [round(head.querySelector('.sidebar-tabs').getBoundingClientRect().right), round(head.querySelector('.sidebar-tabs').scrollWidth), round(head.querySelector('.sidebar-tabs').clientWidth)], icons: kids('.sidebar.left .sidebar-tabs > *').map((e) => [round(e.getBoundingClientRect().left), round(e.getBoundingClientRect().right)]), between: gaps(groups), tabs: gaps(kids('.sidebar.left .sidebar-tabs > *')), actions: gaps(kids('.sidebar.left .sidebar-actions > *')), overflow: head.scrollWidth > head.clientWidth },
+           rightHead: { between: gaps([...document.querySelector('.sidebar.right .sidebar-head').children].filter((e) => e.offsetParent !== null)), tabs: gaps(kids('.sidebar.right .sidebar-tabs > *')) },
+           strip: { between: gaps(sgroups), tabs: gaps(kids('.tabbar > .tab')), view: gaps(kids('.view-actions > *')) },
+         };`,
+    );
     // The editor's rhythm: the space between the boxes of consecutive blocks
     // (lines, images), in live preview and in reading, for the same note.
     const rhythm = (sel) =>

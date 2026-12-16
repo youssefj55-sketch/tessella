@@ -2,7 +2,8 @@ import { t } from "../i18n";
 import { h } from "./dom";
 
 const MIN = 180;
-const DEFAULT = 270;
+/** Wide enough for the bar's three groups at their spacing (DESIGN.md §4). */
+const DEFAULT = 288;
 const STEP = 16;
 
 function maxWidth(): number {

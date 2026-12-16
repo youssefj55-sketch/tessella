@@ -140,7 +140,7 @@
   --bg-hover: rgba(0, 0, 0, 0.03);
   --sep: rgba(0, 0, 0, 0.06);
   --sep-strong: rgba(0, 0, 0, 0.12);
-  --seg-bg: rgba(0, 0, 0, 0.05);
+  --seg-bg: rgba(0, 0, 0, 0.025);
   --seg-active: #ffffff;
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
   --field: rgba(0, 0, 0, 0.04);
@@ -198,7 +198,7 @@
   --bg-hover: rgba(255, 255, 255, 0.04);
   --sep: rgba(255, 255, 255, 0.05);
   --sep-strong: rgba(255, 255, 255, 0.12);
-  --seg-bg: rgba(255, 255, 255, 0.05);
+  --seg-bg: rgba(255, 255, 255, 0.025);
   --seg-active: rgba(255, 255, 255, 0.12);
   --seg-shadow: none;
   --field: rgba(255, 255, 255, 0.05);
@@ -245,7 +245,7 @@
     --bg-hover: rgba(255, 255, 255, 0.04);
     --sep: rgba(255, 255, 255, 0.05);
     --sep-strong: rgba(255, 255, 255, 0.12);
-    --seg-bg: rgba(255, 255, 255, 0.05);
+    --seg-bg: rgba(255, 255, 255, 0.025);
     --seg-active: rgba(255, 255, 255, 0.12);
     --seg-shadow: none;
     --field: rgba(255, 255, 255, 0.05);
@@ -416,10 +416,13 @@ button.icon[aria-selected="true"] {
   color: var(--text);
 }
 
-/* The bars' switches are toggles, but drawn like every other icon: same grey,
-   same stroke, whatever their state. */
-button.icon.sidebar-toggle[aria-pressed] {
+/* The bars' switches: grey at rest like every icon, in the text's colour when
+   on (DESIGN.md §4), with no fill so that they stay quiet. */
+button.icon.sidebar-toggle[aria-pressed="false"] {
   color: var(--text-muted);
+}
+button.icon.sidebar-toggle[aria-pressed="true"] {
+  color: var(--text);
 }
 
 button.icon.sidebar-toggle:hover {
@@ -573,6 +576,7 @@ button.big {
 }
 
 .sidebar {
+  container: sidebar / inline-size;
   width: var(--sidebar-width);
   min-width: var(--sidebar-min);
   max-width: 40vw;
@@ -666,25 +670,40 @@ body.resizing canvas {
 }
 
 /* One row: the main panels as icons, then "+" and "…". Its empty parts move the window. */
+/* Groups (DESIGN.md §4): 4 px between the icons of a group, 16 px between groups. */
 .sidebar-head {
   display: flex;
   align-items: center;
-  gap: var(--space-0-5);
+  gap: var(--space-4);
   height: var(--bar);
   padding: 0 var(--space-2);
   flex: none;
 }
 
+/* A bar made narrower than its default keeps every icon in view: the groups
+   come closer before any icon would be cut. */
+@container sidebar (max-width: 287px) {
+  .sidebar-head {
+    gap: var(--space-2);
+  }
+  /* A narrow sidebar keeps every icon in view: smaller hit areas, same glyphs. */
+  .sidebar-head button.icon {
+    width: var(--control-sm);
+    height: var(--control-sm);
+    min-height: var(--control-sm);
+  }
+}
+
 .sidebar-tabs {
   display: flex;
-  gap: var(--space-0-5);
+  gap: var(--space-1);
   align-items: center;
   min-width: 0;
 }
 
 .sidebar-actions {
   display: flex;
-  gap: var(--space-0-5);
+  gap: var(--space-1);
   align-items: center;
   margin-left: auto;
 }
@@ -694,8 +713,7 @@ body.resizing canvas {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0 var(--space-1-5);
-  margin-right: var(--space-2);
+  padding: 0;
   flex: none;
 }
 
@@ -1096,7 +1114,7 @@ mark {
   container: tabstrip / inline-size;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-4);
   height: var(--bar);
   padding: 0;
   flex: none;
@@ -1108,7 +1126,7 @@ mark {
   height: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-0-5);
+  gap: var(--space-1);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1191,7 +1209,8 @@ mark {
 .view-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  /* The view's modes and the note's menu are two groups. */
+  gap: var(--space-4);
   flex: none;
 }
 
@@ -1249,13 +1268,14 @@ mark {
   min-height: var(--control-sm);
   padding: 0 var(--space-2-5);
   background: transparent;
-  /* Same label colour on every segment: the active one stands out by its
-     background, and grey on the control's tint would fall short of 4.5:1. */
-  color: var(--text);
+  /* Only the active mode stands out (DESIGN.md §4): the others in the
+     secondary text, which keeps 4.5:1 on the bar's almost bare tint. */
+  color: var(--text-muted);
 }
 
 .segmented button:hover {
   background: var(--bg-hover);
+  color: var(--text);
 }
 
 .segmented button[aria-checked="true"] {
