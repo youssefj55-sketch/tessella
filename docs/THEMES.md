@@ -147,6 +147,7 @@ Tout est réglé sur une grille de 4 px.
 | `--radius` | arrondi par défaut |
 | `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-menu`, `--radius-lg` | rayons imbriqués : 4, 6, 8, 10 et 12 px (la page et les fenêtres prennent le plus grand) |
 | `--radius-xxs`, `--radius-pill` | très petit arrondi (2 px) et pastille entièrement arrondie |
+| `--chevron` | taille des petits signes dessinés par l'app : chevron des listes et des sections, croix du champ de recherche (10 px) |
 
 Les requêtes de taille de fenêtre (`@media`, `@container` à 1 100 et 600 px) gardent des
 valeurs écrites en dur : CSS n'accepte pas de variable à cet endroit.
