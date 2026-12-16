@@ -122,7 +122,7 @@ pas ici : ce fichier décrit la cible.
 
 | # | Fonction | Cible | Comment faire mieux |
 |---|---|---|---|
-| F95 | Thèmes clair/sombre | meilleur | Suit le thème et la couleur d'accent d'Ubuntu (portail `org.freedesktop.appearance`) en direct. |
+| F95 | Thèmes clair/sombre | meilleur | Suit le thème clair/sombre d'Ubuntu en direct ; accent fixe. |
 | F96 | Thèmes communautaires | parité (format propre) | Thèmes = un fichier CSS de variables documentées. Les thèmes Obsidian ne sont pas compatibles : leur CSS cible un DOM différent. |
 | F97 | Snippets CSS | parité | Dossier `$XDG_CONFIG_HOME/tessella/snippets` (hors du vault, ADR 0013), activés un par un, rechargés à chaud ; règles qui chargent des ressources distantes retirées. |
 | F98 | Plugins communautaires | meilleur | **Fait** (ADR 0018, docs/PLUGINS.md). Plugins isolés (Web Worker sans DOM, aucune API Node), permissions explicites (lecture/écriture fichiers, réseau par domaine) affichées avant activation, API TypeScript typée, extension arrêtée si elle cesse de répondre. Les plugins Obsidian ne sont pas compatibles (API différente). |

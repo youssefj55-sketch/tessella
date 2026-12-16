@@ -49,7 +49,7 @@ The interface is available in English and French. See [Install](#installer) and
   client), depuis l'app ou `tessella publish`.
 - **Étendre sans risque** : extensions isolées dans des Web Workers, sans accès au disque
   ni au réseau sauf permissions accordées coffre par coffre ; API TypeScript typée.
-- **Ubuntu** : suit le thème clair/sombre et la couleur d'accent du système, ouvre les
+- **Ubuntu** : suit le thème clair/sombre du système, ouvre les
   `.md` depuis Fichiers, notification du bureau quand une synchro en arrière-plan échoue
   ou laisse un conflit, liens `tessella://`.
 - **Accessibilité** : tout au clavier, rôles ARIA, testée avec axe-core (WCAG 2.1 A et AA)
