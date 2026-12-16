@@ -378,7 +378,16 @@ try {
     await until("confirm", () => exec("return document.querySelector('.modal-buttons .primary') !== null"));
     await clickOnce(".modal-buttons .primary");
     await until("linked", () => read("Mentions.md") === "[[Bienvenue]] ici, et [[Bienvenue|bienvenue]] là.\n" && read("Projets/Roadmap.md").includes("Mentionne [[Bienvenue]] sans lien."));
-    await until("panel emptied", () => exec("return document.querySelector('.links-panel')?.textContent.includes('Une idée liée') && !document.querySelector('.links-panel')?.textContent.includes('Mentionne Bienvenue')"));
+    // The mention is now a link: listed under linked mentions, no longer under unlinked ones.
+    await until("panel emptied", () => exec("const p = document.querySelector('.links-panel'); const unlinked = [...(p?.querySelectorAll('.panel-section') ?? [])].find((s) => s.querySelector('h3')?.textContent.startsWith('Unlinked')); return !!p?.textContent.includes('Une idée liée') && !unlinked?.textContent.includes('Mentionne Bienvenue')"));
+    // The panel reads as text (DESIGN.md §1): no link syntax, no .md, one entry per file.
+    write("Sortants.md", "Voir [[Bienvenue]], [[Bienvenue#Départ]], ![[Bienvenue#^b1]] et [[Pas encore écrite]].\n\n- [[Bienvenue]]\n");
+    await until("Sortants listed", () => exec("return document.querySelector(\".tree [data-path='Sortants.md']\") !== null"));
+    await click(".tree [data-path='Sortants.md']");
+    await until("outgoing", () => exec("return document.querySelectorAll('.links-panel .link-entry').length === 2"));
+    const panel = await exec("const p = document.querySelector('.links-panel'); return { text: p.textContent, entries: [...p.querySelectorAll('.link-entry')].map((e) => ({ title: e.querySelector('.link-entry-title').textContent, subs: [...e.querySelectorAll('.link-sub')].map((s) => s.textContent), missing: e.classList.contains('missing') })) };");
+    if (/\[\[|\]\]|#\^|\.md\b|!/.test(panel.text)) throw new Error(`raw syntax in the panel: ${panel.text}`);
+    if (JSON.stringify(panel.entries) !== JSON.stringify([{ title: "Bienvenue", subs: ["Départ", "Block b1"], missing: false }, { title: "Pas encore écrite", subs: [], missing: true }])) throw new Error(`entries: ${JSON.stringify(panel.entries)}`);
   });
 
   await test("the properties of the whole vault are listed and searchable (F33)", async () => {

@@ -223,6 +223,6 @@ describe("panels", () => {
     const panel = new LinksPanel({ open: async () => undefined, current: () => note, linkText: (p) => p });
     await Promise.all([panel.refresh(), panel.refresh(), panel.refresh()]);
     expect(panel.el.querySelectorAll(".panel-section")).toHaveLength(1);
-    expect(panel.el.querySelectorAll(".result-file")).toHaveLength(1);
+    expect(panel.el.querySelectorAll(".link-entry")).toHaveLength(1);
   });
 });

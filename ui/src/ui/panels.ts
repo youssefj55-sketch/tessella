@@ -4,7 +4,8 @@
 import { api, propText, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort } from "../api";
 import { icon } from "./icons";
 import { t, formatTime, currentLanguage } from "../i18n";
-import { basename, clear, h, highlightedBytes } from "./dom";
+import { basename, clear, dirname, h, highlightedBytes } from "./dom";
+import { excerpt, outgoingEntries, type OutEntry, type Piece } from "./linkentries";
 import { confirm, notice, prompt } from "./modal";
 import type { NoteView } from "./note";
 import { footnotes } from "./footnotes";
@@ -23,6 +24,8 @@ export interface PanelHost {
   searchFor?(query: string): void;
   /** Renames a property in every note that has it. */
   renamePropertyEverywhere?(name: string): Promise<void>;
+  /** The aliases of a note, from its properties. */
+  aliasesOf?(path: string): string[];
   /** Follows a link as a click would: opens its note or creates it. */
   followLink?(target: string, sub: string | null, newTab: boolean): Promise<void>;
 }
@@ -41,6 +44,35 @@ function section(title: string, count: number | null, body: Node): HTMLElement {
 
 function lineButton(text: string, onClick: (e: MouseEvent) => void, extra?: Node): HTMLElement {
   const b = h("button", { type: "button", class: "result-line" }, text, extra);
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+/**
+ * One entry of the links panel: the note's title (14 px), its folder under it
+ * (12 px, secondary), and room for sub-lines. The hover covers the whole entry.
+ */
+function noteEntry(path: string, onClick: (e: MouseEvent) => void, o?: OutEntry): HTMLElement {
+  const folder = o ? o.folder : dirname(path);
+  const title = o ? o.title : basename(path);
+  const head = h(
+    "button",
+    { type: "button", class: "link-entry-head", title: path },
+    h("span", { class: "link-entry-title" }, title),
+    o && !o.exists ? h("span", { class: "link-entry-new" }, t("links.toCreate")) : null,
+    // The type sits at the end, so every title starts on the same edge.
+    o && o.kind !== "note" ? h("span", { class: "link-entry-type", title: t(`links.kind.${o.kind}`) }, icon(o.kind === "image" ? "image" : "document", 14)) : null,
+    folder ? h("span", { class: "link-entry-folder" }, folder) : null,
+  );
+  head.addEventListener("click", onClick);
+  const entry = h("div", { class: "link-entry" }, head);
+  if (o && !o.exists) entry.classList.add("missing");
+  return entry;
+}
+
+/** An excerpt read as text, the cited name stronger; two lines at most. */
+function excerptButton(pieces: Piece[], onClick: (e: MouseEvent) => void): HTMLElement {
+  const b = h("button", { type: "button", class: "link-excerpt" }, ...pieces.map((p) => (p.cited ? h("strong", {}, p.text) : document.createTextNode(p.text))));
   b.addEventListener("click", onClick);
   return b;
 }
@@ -275,27 +307,25 @@ export class LinksPanel implements Panel {
     const path = note.path;
     const [back, out, unlinked] = await Promise.all([api.backlinks(path), api.outgoing(path), api.unlinked(path)]);
     if (mine !== this.seq || this.host.current()?.path !== path) return;
-    const backList = h("div", {});
+    const names = [path.replace(/\.md$/, ""), basename(path), ...(this.host.aliasesOf?.(path) ?? [])];
+    const backList = h("div", { class: "link-entries" });
     const bySource = new Map<string, typeof back>();
     for (const b of back) bySource.set(b.source, [...(bySource.get(b.source) ?? []), b]);
     for (const [source, hits] of bySource) {
-      const lines = h("div", { class: "result-lines" });
-      for (const hit of hits) lines.append(lineButton(hit.context, (e) => void this.host.open(source, { line: hit.line, newTab: e.ctrlKey })));
-      const title = h("button", { type: "button", class: "result-file" }, basename(source));
-      title.addEventListener("click", (e) => void this.host.open(source, { newTab: e.ctrlKey }));
-      backList.append(h("div", { class: "result" }, title, lines));
+      const entry = noteEntry(source, (e) => void this.host.open(source, { newTab: e.ctrlKey }));
+      // Two links on one line are one excerpt.
+      const lines = new Set<number>();
+      for (const hit of hits) {
+        if (lines.has(hit.line)) continue;
+        lines.add(hit.line);
+        const pieces = excerpt(hit.context, names);
+        if (pieces) entry.append(excerptButton(pieces, (e) => void this.host.open(source, { line: hit.line, newTab: e.ctrlKey })));
+      }
+      backList.append(entry);
     }
-    const outList = h("ul", { class: "plain-list" });
-    for (const o of out) {
-      const label = `${o.embed ? "!" : ""}${o.target}${o.subpath ? `#${o.subpath}` : ""}`;
-      const b = lineButton(label, (e) => {
-        if (o.resolved) void this.host.open(o.resolved, { sub: o.subpath ?? undefined, newTab: e.ctrlKey });
-        else void this.host.open(o.target.endsWith(".md") ? o.target : `${o.target}.md`, { newTab: e.ctrlKey });
-      });
-      if (!o.resolved) b.classList.add("unresolved");
-      outList.append(h("li", {}, b));
-    }
-    const unlinkedList = h("div", {});
+    const outList = h("div", { class: "link-entries" });
+    for (const o of outgoingEntries(out)) outList.append(this.outEntry(o));
+    const unlinkedList = h("div", { class: "link-entries" });
     if (unlinked.length > 1) {
       const all = h("button", { type: "button", class: "small" }, t("links.linkAll", { n: unlinked.length }));
       all.addEventListener("click", async () => {
@@ -305,12 +335,28 @@ export class LinksPanel implements Panel {
       });
       unlinkedList.append(h("div", { class: "panel-actions" }, all));
     }
-    for (const m of unlinked) unlinkedList.append(this.mention(m, path));
+    for (const m of unlinked) unlinkedList.append(this.mention(m, path, names));
     // Only the sections that hold something; one quiet line when none does.
-    if (back.length) this.el.append(section(t("links.backlinks"), back.length, backList));
-    if (out.length) this.el.append(section(t("links.outgoing"), out.length, outList));
+    if (back.length) this.el.append(section(t("links.backlinks"), bySource.size, backList));
+    if (out.length) this.el.append(section(t("links.outgoing"), outList.childElementCount, outList));
     if (unlinked.length) this.el.append(section(t("links.unlinked"), unlinked.length, unlinkedList));
     if (!back.length && !out.length && !unlinked.length) this.el.append(h("p", { class: "panel-empty" }, t("links.none")));
+  }
+
+  /** A linked file: its title and folder, its headings and blocks under it. */
+  private outEntry(o: OutEntry): HTMLElement {
+    const go = (sub?: string) => (e: MouseEvent) => {
+      if (o.exists) void this.host.open(o.path, { sub, newTab: e.ctrlKey });
+      else if (this.host.followLink) void this.host.followLink(o.path.replace(/\.md$/, ""), sub ?? null, e.ctrlKey);
+      else void this.host.open(o.path, { newTab: e.ctrlKey });
+    };
+    const entry = noteEntry(o.path, go(), o);
+    for (const s of o.subs) {
+      const b = h("button", { type: "button", class: "link-sub" }, s.kind === "block" ? t("links.block", { name: s.label }) : s.label);
+      b.addEventListener("click", go(s.sub));
+      entry.append(b);
+    }
+    return entry;
   }
 
   /** Links mentions, one save per note; the positions are from the last refresh. */
@@ -326,11 +372,15 @@ export class LinksPanel implements Panel {
     await this.refresh();
   }
 
-  private mention(m: MentionHit, target: string): HTMLElement {
+  private mention(m: MentionHit, target: string, names: string[]): HTMLElement {
     const link = h("button", { type: "button", class: "small" }, t("links.link"));
     link.addEventListener("click", () => void this.link([m], target));
-    return h("div", { class: "result" }, h("div", { class: "result-file" }, basename(m.source)), h("div", { class: "mention" }, lineButton(m.context, (e) => void this.host.open(m.source, { line: m.line, newTab: e.ctrlKey })), link));
+    const entry = noteEntry(m.source, (e) => void this.host.open(m.source, { newTab: e.ctrlKey }));
+    const pieces = excerpt(m.context, names) ?? [{ text: m.context.trim(), cited: false }];
+    entry.append(h("div", { class: "mention" }, excerptButton(pieces, (e) => void this.host.open(m.source, { line: m.line, newTab: e.ctrlKey })), link));
+    return entry;
   }
+
 }
 
 export class OutlinePanel implements Panel {

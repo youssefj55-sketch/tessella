@@ -3861,3 +3861,125 @@ a.remote-image::before {
 .vault-prop .prop-find .count {
   margin-inline-start: auto;
 }
+
+/* Links panel (DESIGN.md §1): one entry per file, read as text. Section titles,
+   entry titles and empty lines share one left edge; the hover covers the entry. */
+.links-panel .panel-section h3 {
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2);
+}
+.links-panel .panel-section + .panel-section {
+  margin-top: calc(var(--space-6) - var(--space-1-5));
+}
+.links-panel .panel-empty {
+  padding: var(--space-1) var(--space-2);
+}
+.links-panel .panel-actions {
+  padding: 0 var(--space-2) var(--space-1);
+}
+.link-entry {
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-hover) var(--curve);
+}
+.link-entry:hover {
+  background: var(--bg-hover);
+}
+.link-entry-head,
+.link-excerpt,
+.link-sub {
+  display: block;
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.link-entry-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-1-5) var(--space-2) 0;
+  line-height: var(--panel-leading);
+}
+.link-entry > :last-child {
+  padding-bottom: var(--space-1-5);
+}
+.link-entry-title {
+  grid-column: 1;
+  min-width: 0;
+  font-size: var(--panel-title-size);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-entry-new,
+.link-entry-type {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: var(--ui-small);
+  color: var(--text-muted);
+}
+.link-entry-type {
+  display: flex;
+  align-self: center;
+}
+.link-entry-folder {
+  grid-column: 1 / -1;
+  font-size: var(--ui-small);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-entry.missing .link-entry-title {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+.link-excerpt {
+  padding: var(--space-0-5) var(--space-2) 0;
+  font-size: var(--panel-text-size);
+  line-height: var(--panel-leading);
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.link-excerpt strong {
+  font-weight: var(--weight-strong);
+  color: var(--text);
+}
+.link-sub {
+  padding: var(--space-0-5) var(--space-2) 0 calc(var(--space-2) + var(--tree-indent));
+  font-size: var(--panel-text-size);
+  line-height: var(--panel-leading);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-excerpt:hover,
+.link-sub:hover,
+.link-entry-head:hover .link-entry-title {
+  color: var(--text);
+}
+.link-entry .mention {
+  align-items: flex-start;
+  padding-right: var(--space-2);
+}
+.link-entry .mention .link-excerpt {
+  flex: 1;
+  min-width: 0;
+}
+.link-entry :focus-visible {
+  outline: var(--focus);
+  outline-offset: calc(-1 * var(--focus-offset));
+  border-radius: var(--radius-sm);
+}

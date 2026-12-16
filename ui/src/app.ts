@@ -538,6 +538,10 @@ export class App implements NoteHost, PanelHost {
   }
 
   /** Shortest name that still resolves to `path` (like the Rust refactorer does). */
+  aliasesOf(path: string): string[] {
+    return this.aliasList.filter(([, p]) => p === path).map(([a]) => a);
+  }
+
   linkText(path: string): string {
     const name = path.replace(/\.md$/, "");
     const base = basename(path);
