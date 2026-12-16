@@ -187,5 +187,15 @@ write(
 );
 write("Suivi.base", 'filters:\n  and:\n    - file.inFolder("Projets")\nviews:\n  - type: table\n    name: Projets\n    order:\n      - file.name\n      - statut\n');
 write("Sans titre.md", "");
+// A note with forty links: to notes, headings, blocks, images, a PDF and notes still to write.
+{
+  const targets = ["Accueil", "Projets/Atlas/Plan Atlas", "Projets/Atlas/Plan Atlas#Jalons", "Projets/Atlas/Plan Atlas#^decision", "Lectures/Livres", "Journal/2026-12-14", "Images/carte.png", "Documents/Guide.pdf", "Idée à écrire", "Compte rendu du 3 mars"];
+  const lines = ["# Quarante liens", ""];
+  for (let i = 0; i < 40; i++) {
+    const t = targets[i % targets.length];
+    lines.push(`- Point ${i + 1} : voir ${/\.(png|pdf)$/.test(t) && i % 20 < 10 ? "!" : ""}[[${t}]] pour le détail.`);
+  }
+  write("Quarante liens.md", lines.join("\n") + "\n");
+}
 write("Espaces et accents – é à ü.md", "# Accents\n\nÇa marche ?\n");
 console.log(`rich vault written to ${out}`);
