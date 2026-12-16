@@ -34,7 +34,8 @@ const env = {
   XDG_CONFIG_HOME: join(base, "config"),
   XDG_CACHE_HOME: join(base, "cache"),
   XDG_DATA_HOME: join(base, "data"),
-  WEBKIT_DISABLE_COMPOSITING_MODE: "1",
+  // As installed, the app composites; SHOT_NO_COMPOSITING=1 turns it off.
+  ...(process.env.SHOT_NO_COMPOSITING ? { WEBKIT_DISABLE_COMPOSITING_MODE: "1" } : {}),
   LANG: "fr_FR.UTF-8",
   GDK_SCALE: String(scale),
 };
@@ -54,7 +55,16 @@ try {
         if (scale === 1) await a.shot(file);
         else execFileSync("import", ["-window", "root", "-crop", `${w * scale}x${h * scale}+0+0`, "+repage", file]);
       };
-      const escape = () => a.keys(KEY.ESCAPE ?? "");
+      // Closes whatever floats (menu, dialog), so that no screen shows the last one's.
+      const escape = async () => {
+        await a.keys(KEY.ESCAPE);
+        await sleep(150);
+        if (await a.exec("return document.querySelector('.menu, .modal') !== null")) {
+          await a.exec("document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true;");
+          await a.keys(KEY.ESCAPE);
+        }
+        await until("closed", () => a.exec("return document.querySelector('.menu, .modal') === null"), 5000).catch(() => undefined);
+      };
       const command = async (name) => {
         await a.keys("^k");
         await until("palette", () => a.exec("return document.querySelector('.modal input') !== null"));
@@ -117,7 +127,8 @@ try {
         await shot("settings");
         await escape();
         await a.keys("^g");
-        await sleep(1200);
+        // The layout settles before the picture.
+        await sleep(4000);
         await shot("graph");
         await open("Tableau blanc.canvas");
         await shot("canvas");
