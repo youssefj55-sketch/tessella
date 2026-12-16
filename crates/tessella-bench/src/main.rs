@@ -2,7 +2,7 @@
 //!
 //!   tessella-bench gen --notes 10000 --seed 42 --out /tmp/vault-10k
 //!   tessella-bench index /tmp/vault-10k
-//!   tessella-bench search /tmp/vault-10k [--runs 10]
+//!   tessella-bench search /tmp/vault-10k [--runs 10] [--index-runs 10]
 //!   tessella-bench all /tmp/vault-10k
 //!   tessella-bench sync /tmp/vault-10k [--runs 5]
 
@@ -218,11 +218,37 @@ fn rss_kb() -> u64 {
 
 fn median(v: &mut [f64]) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    if v.is_empty() {
-        0.0
-    } else {
-        v[v.len() / 2]
+    match v.len() {
+        0 => 0.0,
+        n if n % 2 == 1 => v[n / 2],
+        n => (v[n / 2 - 1] + v[n / 2]) / 2.0,
     }
+}
+
+/// The 95th percentile by nearest rank: with 10 runs, the slowest one.
+fn p95(v: &mut [f64]) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    if v.is_empty() {
+        return 0.0;
+    }
+    let rank = ((v.len() as f64) * 0.95).ceil() as usize;
+    v[rank.clamp(1, v.len()) - 1]
+}
+
+/// Median, 95th percentile, extremes and every raw time of one test.
+fn stats(mut times: Vec<f64>) -> serde_json::Value {
+    let raw = times.clone();
+    let min = times.iter().cloned().fold(f64::INFINITY, f64::min);
+    let max = times.iter().cloned().fold(0.0, f64::max);
+    serde_json::json!({"n": times.len(), "median_ms": median(&mut times), "p95_ms": p95(&mut times), "min_ms": min, "max_ms": max, "raw_ms": raw})
+}
+
+/// Merges the statistics of `times` into a result row.
+fn with_stats(mut row: serde_json::Value, times: Vec<f64>) -> serde_json::Value {
+    if let (Some(r), serde_json::Value::Object(s)) = (row.as_object_mut(), stats(times)) {
+        r.extend(s);
+    }
+    row
 }
 
 const QUERIES: &[&str] = &[
@@ -246,13 +272,23 @@ const QUERIES: &[&str] = &[
     "section:(zxqrareten marker)",
 ];
 
-fn bench_index(dir: &Path) -> (Index, serde_json::Value) {
+/// Builds the index once (its memory is measured), then `runs - 1` more
+/// times for the timing statistics; the first build reads a colder disk cache.
+fn bench_index(dir: &Path, runs: usize) -> (Index, serde_json::Value) {
     let rss0 = rss_kb();
     let t = Instant::now();
     let idx = Index::build(Vault::open(dir).expect("vault")).expect("index");
     let ms = t.elapsed().as_secs_f64() * 1000.0;
     let rss1 = rss_kb();
+    let mut times = vec![ms];
+    for _ in 1..runs {
+        let t = Instant::now();
+        let again = Index::build(Vault::open(dir).expect("vault")).expect("index");
+        times.push(t.elapsed().as_secs_f64() * 1000.0);
+        drop(again);
+    }
     let v = serde_json::json!({
+        "runs": stats(times),
         "index_ms": ms,
         "notes": idx.note_count(),
         "files": idx.file_count(),
@@ -278,9 +314,10 @@ fn bench_search(idx: &Index, runs: usize) -> serde_json::Value {
             times.push(t.elapsed().as_secs_f64() * 1000.0);
             count = r.total;
         }
-        let min = times.iter().cloned().fold(f64::INFINITY, f64::min);
-        let max = times.iter().cloned().fold(0.0, f64::max);
-        rows.push(serde_json::json!({"query": q, "results": count, "median_ms": median(&mut times), "min_ms": min, "max_ms": max}));
+        rows.push(with_stats(
+            serde_json::json!({"query": q, "results": count}),
+            times,
+        ));
     }
     serde_json::Value::Array(rows)
 }
@@ -303,8 +340,10 @@ fn bench_switcher(idx: &Index, runs: usize) -> serde_json::Value {
                 times.push(t.elapsed().as_secs_f64() * 1000.0);
                 count = r.len();
             }
-            let max = times.iter().cloned().fold(0.0, f64::max);
-            rows.push(serde_json::json!({"query": q, "exact": exact, "results": count, "median_ms": median(&mut times), "max_ms": max}));
+            rows.push(with_stats(
+                serde_json::json!({"query": q, "exact": exact, "results": count}),
+                times,
+            ));
         }
     }
     serde_json::Value::Array(rows)
@@ -336,10 +375,20 @@ fn bench_tql(idx: &Index, runs: usize) -> serde_json::Value {
             times.push(t.elapsed().as_secs_f64() * 1000.0);
             count = r.total;
         }
-        let max = times.iter().cloned().fold(0.0, f64::max);
-        rows.push(serde_json::json!({"query": q, "results": count, "median_ms": median(&mut times), "max_ms": max}));
+        rows.push(with_stats(
+            serde_json::json!({"query": q, "results": count}),
+            times,
+        ));
     }
     serde_json::Value::Array(rows)
+}
+
+/// `--index-runs N`: how many times the index is built (1 by default).
+fn index_runs(args: &[String]) -> usize {
+    arg(args, "--index-runs")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1)
+        .max(1)
 }
 
 fn arg(args: &[String], name: &str) -> Option<String> {
@@ -500,14 +549,14 @@ fn main() {
             println!("{}", serde_json::to_string_pretty(&v).unwrap());
         }
         "index" => {
-            let (_, v) = bench_index(Path::new(&args[2]));
+            let (_, v) = bench_index(Path::new(&args[2]), index_runs(&args));
             println!("{}", serde_json::to_string_pretty(&v).unwrap());
         }
         "search" | "all" => {
             let runs: usize = arg(&args, "--runs")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(10);
-            let (idx, iv) = bench_index(Path::new(&args[2]));
+            let (idx, iv) = bench_index(Path::new(&args[2]), index_runs(&args));
             let sv = bench_search(&idx, runs);
             let tv = bench_tql(&idx, runs);
             let wv = bench_switcher(&idx, runs);
@@ -521,7 +570,7 @@ fn main() {
         }
         "tql" => {
             // tessella-bench tql DIR "QUERY" [QUERY…]: times ad-hoc queries.
-            let (idx, _) = bench_index(Path::new(&args[2]));
+            let (idx, _) = bench_index(Path::new(&args[2]), 1);
             let env = tessella_core::tql::Env {
                 origin: String::new(),
                 now_ms: 1_797_000_000_000,
@@ -544,7 +593,7 @@ fn main() {
         }
         "graph" => {
             // Building the graph sent to the graph view, global and local.
-            let (idx, _) = bench_index(Path::new(&args[2]));
+            let (idx, _) = bench_index(Path::new(&args[2]), 1);
             let mut rows = Vec::new();
             let center = idx
                 .note_paths()
@@ -595,7 +644,7 @@ fn main() {
             // Static site export of every note (`--all`), into a fresh folder each
             // run. The site's own scripts are left out: copying them is a constant
             // 7.5 MB that does not depend on the vault.
-            let (idx, _) = bench_index(Path::new(&args[2]));
+            let (idx, _) = bench_index(Path::new(&args[2]), 1);
             let runs: usize = arg(&args, "--runs")
                 .and_then(|r| r.parse().ok())
                 .unwrap_or(3);
@@ -634,7 +683,7 @@ fn main() {
             );
         }
         "save-cache" => {
-            let (idx, mut iv) = bench_index(Path::new(&args[2]));
+            let (idx, mut iv) = bench_index(Path::new(&args[2]), 1);
             let cf = PathBuf::from(arg(&args, "--cache").expect("--cache FILE"));
             let t = Instant::now();
             tessella_core::cache::save(&idx, &cf).expect("save");
@@ -663,7 +712,7 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] | all DIR | save-cache DIR --cache FILE | open DIR --cache FILE | graph DIR | publish DIR [--runs N]");
+            eprintln!("usage: tessella-bench gen --notes N [--seed S] [--out DIR] | index DIR | search DIR [--runs N] [--index-runs N] | all DIR | save-cache DIR --cache FILE | open DIR --cache FILE | graph DIR | publish DIR [--runs N]");
             std::process::exit(2);
         }
     }

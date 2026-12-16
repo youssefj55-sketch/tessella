@@ -160,9 +160,11 @@ async function openPanel(side, id) {
 }
 /** Clicks an element; file-tree rows bring the Files panel back first. */
 async function click(css) {
-  if (css.startsWith(".tree") && !(await exec("return document.querySelector('.tree') !== null"))) {
-    await clickOnce("#tab-files");
-    await until("tree", () => exec("return document.querySelector('.tree') !== null"));
+  // The tree may be in the page but hidden behind another panel.
+  const treeShown = "const t = document.querySelector('.tree'); return t !== null && t.offsetParent !== null";
+  if (css.startsWith(".tree") && !(await exec(treeShown))) {
+    await openPanel("left", "files");
+    await until("tree", () => exec(treeShown));
   }
   return clickOnce(css);
 }
@@ -237,6 +239,8 @@ async function test(name, fn) {
     results.push({ name, ok: false, error: String(e) });
     console.log(`  FAIL ${name}\n       ${e instanceof Error ? e.message : e}`);
     await shot(`../../target/e2e-failure-${name.replace(/\W+/g, "-")}`).catch(() => undefined);
+    // A dialog or menu left open by a failed test would make every later test fail.
+    for (let i = 0; i < 3; i++) await keys("\uE00C").catch(() => undefined);
   }
 }
 
@@ -273,9 +277,10 @@ try {
     await clickOnce("#more-left");
     await until("menu", () => exec("return !!document.querySelector('.menu [data-id=folder-new]') && !!document.querySelector('.menu [data-id=sort]') && !!document.querySelector('.menu [data-id=collapse]')"));
     await keys("\uE00C");
-    // Folder names and note names share the left edge of the icons above.
-    const edges = await exec("const x = (e) => Math.round(e.getBoundingClientRect().left); const label = (p) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(`.tree [data-path='${p}'] .tree-label`)); return Math.round(r.getBoundingClientRect().left); }; return { note: label('Idées.md'), folder: label('Projets'), dots: x(document.querySelector('.window-controls .wc')) }");
-    if (edges.note !== edges.folder || Math.abs(edges.note - edges.dots) > 1) throw new Error(`edges: ${JSON.stringify(edges)}`);
+    // Folder names and note names share one edge; a folder's arrow stands on the
+    // left edge of the icons above.
+    const edges = await exec("const x = (e) => Math.round(e.getBoundingClientRect().left); const label = (p) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(`.tree [data-path='${p}'] .tree-label`)); return Math.round(r.getBoundingClientRect().left); }; return { note: label('Idées.md'), folder: label('Projets'), arrow: x(document.querySelector(\".tree [data-path='Projets'] .chevron svg\")), dots: x(document.querySelector('.window-controls .wc')) }");
+    if (edges.note !== edges.folder || Math.abs(edges.arrow - edges.dots) > 1) throw new Error(`edges: ${JSON.stringify(edges)}`);
   });
 
   await test("Ctrl+K: one bar finds a note, creates one, or runs a command", async () => {
@@ -285,7 +290,7 @@ try {
     await until("note found", () => exec("return document.querySelector('[role=option][aria-selected=true]')?.textContent.includes('Idées')"));
     await keys(ENTER);
     await until("Idées open", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Idées'"));
-    await keys("^k", "switch between");
+    await keys("^k", "switch between editing");
     await until("command first", () => exec("const o = document.querySelector('[role=option][aria-selected=true]'); return o?.textContent.toLowerCase().includes('reading') && o.closest('.modal.palette')"));
     await keys("\uE00C");
     await keys("^k", "Carnet de bord");
@@ -294,7 +299,7 @@ try {
     await until("created", () => existsSync(join(vault, "Carnet de bord.md")));
     // Insert link moved to Ctrl+Alt+K.
     await chord([CTRL, ALT], "k");
-    await until("link inserted", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('[]()') || document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('[](')"));
+    await until("link inserted", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('[[]]')"));
     await keys("^z");
   });
 
@@ -308,6 +313,9 @@ try {
     await until("back", () => exec("return !document.documentElement.classList.contains('focus-typing')"));
     await keys("^z");
     if (faded === "1") throw new Error("the side bar did not fade");
+    // The tests that follow work on the home note.
+    await click(".tree [data-path='Bienvenue.md']");
+    await until("home note", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Bienvenue'"));
   });
 
   await test("live preview draws links, tasks, math and properties", async () => {
@@ -315,9 +323,13 @@ try {
     const info = await exec(`return {
       links: [...document.querySelectorAll('.cm-wikilink')].map(x => x.textContent),
       boxes: document.querySelectorAll('input.cm-task').length,
-      props: document.querySelector('.cm-properties')?.textContent ?? ''
+      props: document.querySelector('.cm-properties')?.textContent ?? '',
+      pills: [...document.querySelectorAll('.cm-properties .cm-prop-pill')].map((x) => x.textContent)
     }`);
     if (!info.links.includes("la feuille de route") || info.boxes !== 3 || !info.props.includes("statut")) throw new Error(JSON.stringify(info));
+    // Tags show as pills, not as the text "[demo, accueil]"; the file keeps its text.
+    if (info.pills.join() !== "#demo,#accueil" || info.props.includes("[")) throw new Error(JSON.stringify(info));
+    if (!read("Bienvenue.md").includes("tags: [demo, accueil]")) throw new Error("the file changed");
     await shot("live-preview");
   });
 
@@ -492,6 +504,219 @@ try {
     if (inVault.some((f) => /tessella|\.tmp/i.test(f))) throw new Error(`stray files: ${inVault}`);
   });
 
+  /** Runs a command from the palette by its exact name. */
+  const command = async (name) => {
+    await keys("^p", name);
+    await until(`command ${name}`, () => exec("return document.querySelector('[role=option][aria-selected=true]')?.textContent.includes(arguments[0])", name));
+    await keys(ENTER);
+  };
+  // CodeMirror ignores Enter for 75 ms after its suggestion list opens, so a
+  // fast typist does not pick by accident; a person is never that quick.
+  const settle = () => sleep(120);
+  const activeTitle = () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent");
+
+  await test("typing [[ suggests notes and aliases, and links them", async () => {
+    write("Alias.md", "---\naliases: [Point fixe]\n---\n# Alias\n\nUne note qui a un alias.\n");
+    await until("Alias listed", () => exec("return !!document.querySelector(\".tree [data-path='Alias.md']\")"));
+    await keys("^n");
+    await until("name asked", () => exec("return document.activeElement?.classList.contains('modal-input')"));
+    await keys("^a", "Liens", ENTER);
+    await until("editor focused", () => exec("return document.activeElement?.classList.contains('cm-content')"));
+    await keys("Voir [[Roadm");
+    await until("note suggested", () => exec("return [...document.querySelectorAll('.cm-tooltip-autocomplete li')].some((li) => li.textContent.includes('Roadmap'))"));
+    await settle();
+    await keys(ENTER, " et [[Point fi");
+    await until("alias suggested", () => exec("return document.querySelector('.cm-tooltip-autocomplete li[aria-selected=true]')?.textContent.includes('Point fixe')"));
+    await settle();
+    await keys(ENTER, ".", ENTER);
+    await until("saved", () => existsSync(join(vault, "Liens.md")) && read("Liens.md").trim() === "Voir [[Roadmap]] et [[Alias|Point fixe]].", 6000).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify(existsSync(join(vault, "Liens.md")) ? read("Liens.md") : null)}`);
+    });
+  });
+
+  await test("moving a note to a folder keeps the links to it working", async () => {
+    await click(".tree [data-path='Alias.md']");
+    await until("Alias active", async () => (await activeTitle()) === "Alias");
+    await command("Move the note to a folder");
+    await until("folder asked", () => exec("return document.activeElement?.classList.contains('modal-input')"));
+    await keys("Projets");
+    await until("folder listed", () => exec("return document.querySelector('[role=option][aria-selected=true]')?.textContent === 'Projets'"));
+    await keys(ENTER);
+    await until("moved on disk", () => existsSync(join(vault, "Projets/Alias.md")) && !existsSync(join(vault, "Alias.md")));
+    await click(".tree [data-path='Liens.md']");
+    await until("Liens active", async () => (await activeTitle()) === "Liens");
+    // Off the link's line, so the link is drawn rather than shown as markup.
+    await chord([CTRL], "\uE010");
+    // The link still leads to the moved note.
+    await until("link drawn", () => exec("return [...document.querySelectorAll('.note-view:not([hidden]) .cm-wikilink')].some((a) => a.textContent === 'Point fixe')"));
+    await exec("[...document.querySelectorAll('.note-view:not([hidden]) .cm-wikilink')].find((a) => a.textContent === 'Point fixe').scrollIntoView(); return true;");
+    await exec("const a = [...document.querySelectorAll('.note-view:not([hidden]) .cm-wikilink')].find((x) => x.textContent === 'Point fixe'); a.id = 'e2e-target'; return true;");
+    await click("#e2e-target");
+    await until("followed", async () => (await activeTitle()) === "Alias");
+    await chord([ALT], LEFT);
+    await until("back on Liens", async () => (await activeTitle()) === "Liens");
+  });
+
+  await test("nested tags are listed under their parent, and a tag is searched", async () => {
+    write("Étiquettes.md", "# Étiquettes\n\nAvec #projet/atlas et aussi #projet.\n");
+    await command("Show tags");
+    await until("nested tag", () => exec("const b = [...document.querySelectorAll('.tag-item')].find((x) => x.firstChild.textContent === '#projet/atlas'); return !!b && b.style.getPropertyValue('--level') === '1'"), 10000);
+    await exec("[...document.querySelectorAll('.tag-item')].find((x) => x.firstChild.textContent === '#projet/atlas').id = 'e2e-tag'; return true;");
+    await click("#e2e-tag");
+    await until("found", () => exec("return [...document.querySelectorAll('.panel-results .result-file')].some((x) => x.textContent.startsWith('Étiquettes'))"), 10000);
+  });
+
+  await test("slash commands insert blocks", async () => {
+    await click(".tree [data-path='Liens.md']");
+    await until("Liens active", async () => (await activeTitle()) === "Liens");
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-content').focus(); return true;");
+    await chord([CTRL], "");
+    await keys(ENTER, ENTER, "/callo");
+    await until("menu", () => exec("return document.querySelector('.cm-tooltip-autocomplete li[aria-selected=true]')?.textContent.includes('Callout')"));
+    await settle();
+    await keys(ENTER, "Titre");
+    await until("inserted", () => read("Liens.md").includes("\n> [!note] Titre\n> "), 6000).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify(read("Liens.md"))}`);
+    });
+  });
+
+  await test("a version from the history is restored", async () => {
+    const before = read("Liens.md");
+    await command("Show the note's history");
+    await until("versions", () => exec("return document.querySelectorAll('.history-panel .plain-list .result-line').length >= 1"));
+    // The oldest version is the last line.
+    await exec("const l = document.querySelectorAll('.history-panel .plain-list .result-line'); l[l.length - 1].id = 'e2e-version'; return true;");
+    await click("#e2e-version");
+    await until("detail", () => exec("return !!document.querySelector('.history-detail button.primary')"));
+    await click(".history-detail button.primary");
+    await until("confirm", () => exec("return !!document.querySelector('.modal-buttons button.primary')"));
+    await click(".modal-buttons button.primary");
+    await until("restored on disk", () => read("Liens.md") !== before, 6000);
+    await until("notice", () => exec("return [...document.querySelectorAll('.notices .notice')].some((n) => n.textContent.includes('Version restored'))"));
+    // The replaced text is kept as a version too: nothing is lost.
+    await until("kept", () => exec("return document.querySelectorAll('.history-panel .plain-list .result-line').length >= 2"));
+  });
+
+  await test("Vim key bindings work when switched on", async () => {
+    write("Vim.md", "un\ndeux\ntrois\n");
+    await until("listed", () => exec("return !!document.querySelector(\".tree [data-path='Vim.md']\")"));
+    await click(".tree [data-path='Vim.md']");
+    await until("Vim active", async () => (await activeTitle()) === "Vim");
+    const setVim = async (on) => {
+      await command("Settings");
+      await until("settings", () => exec("return !!document.querySelector('.settings')"));
+      await exec("const r = [...document.querySelectorAll('.settings .setting')].find((x) => x.querySelector('label').textContent.startsWith('Vim key bindings')); const i = r.querySelector('input'); if (i.checked !== arguments[0]) i.click(); return true;", on);
+      await keys("");
+      await until("closed", () => exec("return !document.querySelector('.settings')"));
+    };
+    await setVim(true);
+    await until("vim on", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-vimMode, .note-view:not([hidden]) .cm-vim-panel')"));
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-content').focus(); return true;");
+    await keys("", "gg", "dd");
+    await until("line deleted", () => read("Vim.md") === "deux\ntrois\n", 6000).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify(read("Vim.md"))}`);
+    });
+    await keys("u");
+    await until("undone", () => read("Vim.md") === "un\ndeux\ntrois\n", 6000);
+    await setVim(false);
+  });
+
+
+  const END = "";
+  const UP = "";
+
+  await test("properties are edited in place, and a property is renamed in every note", async () => {
+    write("Props1.md", "---\njalon: brouillon\ntags: [a, b]\n---\n# P1\n\nTexte.\n");
+    write("Props2.md", "---\njalon: fini\n---\n# P2\n");
+    await until("listed", () => exec("return !!document.querySelector(\".tree [data-path='Props2.md']\")"));
+    await click(".tree [data-path='Props1.md']");
+    await until("P1 active", async () => (await activeTitle()) === "Props1");
+    await until("pills", () => exec("return [...document.querySelectorAll('.note-view:not([hidden]) .cm-properties .cm-prop-pill')].map((x) => x.textContent).join(',') === '#a,#b'"));
+    await click(".note-view:not([hidden]) .cm-properties");
+    await until("source shown", () => exec("return !document.querySelector('.note-view:not([hidden]) .cm-properties') && document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('jalon: brouillon')"));
+    await keys(END, " v2");
+    await until("saved", () => read("Props1.md").startsWith("---\njalon: brouillon v2\n"), 6000);
+    await chord([CTRL], END);
+    await until("grid back", () => exec("return [...document.querySelectorAll('.note-view:not([hidden]) .cm-properties .cm-prop-value')].some((x) => x.textContent === 'brouillon v2')"));
+    await command("Rename a property in every note");
+    await until("property picker", () => exec("return document.activeElement?.classList.contains('modal-input')"));
+    await keys("jalon");
+    await until("property listed", () => exec("return document.querySelector('[role=option][aria-selected=true]')?.textContent.startsWith('jalon (2)')"));
+    await keys(ENTER);
+    await until("new name asked", () => exec("return document.activeElement?.classList.contains('modal-input') && document.activeElement.value === 'jalon'"));
+    await keys("^a", "état", ENTER);
+    await until("renamed in both", () => read("Props1.md").startsWith("---\nétat: brouillon v2\n") && read("Props2.md").startsWith("---\nétat: fini\n"), 6000).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify([read("Props1.md"), read("Props2.md")])}`);
+    });
+    await until("notice", () => exec("return [...document.querySelectorAll('.notices .notice')].some((n) => n.textContent.includes('Property renamed in 2 notes'))"));
+  });
+
+  await test("a selection moves to a new note, and a note is merged into another", async () => {
+    write("Composeur.md", "# Composeur\n\nGarder ceci.\n\nDéplacer ceci.\n");
+    write("Cible.md", "# Cible\n\nDébut.\n");
+    await until("listed", () => exec("return !!document.querySelector(\".tree [data-path='Cible.md']\")"));
+    await click(".tree [data-path='Composeur.md']");
+    await until("Composeur active", async () => (await activeTitle()) === "Composeur");
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-content').focus(); return true;");
+    await chord([CTRL], END);
+    await keys(UP);
+    await chord([SHIFT], END);
+    await command("Move the selection to a new note");
+    await until("name asked", () => exec("return document.activeElement?.classList.contains('modal-input')"));
+    await keys("^a", "Extrait", ENTER);
+    await until("extracted", () => existsSync(join(vault, "Extrait.md")) && read("Extrait.md") === "Déplacer ceci.\n" && read("Composeur.md") === "# Composeur\n\nGarder ceci.\n\n[[Extrait]]\n", 6000).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify([existsSync(join(vault, "Extrait.md")) && read("Extrait.md"), read("Composeur.md")])}`);
+    });
+    await until("extract notice", () => exec("return [...document.querySelectorAll('.notices .notice')].some((n) => n.textContent.includes('Moved to Extrait'))"));
+    await click(".tree [data-path='Extrait.md']");
+    await until("Extrait active", async () => (await activeTitle()) === "Extrait");
+    await command("Merge this note into another…");
+    await until("target asked", () => exec("return document.activeElement?.classList.contains('modal-input')"));
+    await keys("Cible");
+    await until("target listed", () => exec("return document.querySelector('[role=option][aria-selected=true]')?.textContent.startsWith('Cible')"));
+    await keys(ENTER);
+    await until("confirm", () => exec("return !!document.querySelector('.modal-buttons button.primary')"));
+    await click(".modal-buttons button.primary");
+    await until("merged", () => !existsSync(join(vault, "Extrait.md")) && read("Cible.md").includes("Début.") && read("Cible.md").includes("Déplacer ceci.") && read("Composeur.md").includes("[[Cible"), 6000).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify([read("Cible.md"), read("Composeur.md")])}`);
+    });
+    await until("Cible open", async () => (await activeTitle()) === "Cible");
+  });
+
+  await test("tables, footnotes, highlights and comments are drawn, and hidden markup stays in the file", async () => {
+    const text = "# Formats\n\nUn mot ==surligné== et une note[^1]. %%caché%%\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nFin.\n\n[^1]: La note.\n";
+    write("Formats.md", text);
+    await until("listed", () => exec("return !!document.querySelector(\".tree [data-path='Formats.md']\")"));
+    await click(".tree [data-path='Formats.md']");
+    await until("Formats active", async () => (await activeTitle()) === "Formats");
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-content').focus(); return true;");
+    await chord([CTRL], END);
+    const V = ".note-view:not([hidden])";
+    await until("live preview", () =>
+      exec(
+        "const c = document.querySelector(arguments[0] + ' .cm-content'); const t = c.textContent; return !!c.querySelector('.cm-block-table table') && t.includes('surligné') && !t.includes('==surligné') && !t.includes('caché')",
+        V,
+      ),
+    );
+    await keys("^e");
+    await until("reading", () =>
+      exec(
+        "const r = document.querySelector(arguments[0] + ' .reading'); return r && !r.hidden && r.querySelector('mark')?.textContent === 'surligné' && !!r.querySelector('table') && !!r.querySelector('sup.footnote-ref a') && !!r.querySelector('.footnote-definition') && !r.textContent.includes('caché')",
+        V,
+      ),
+    );
+    await keys("^e");
+    if (read("Formats.md") !== text) throw new Error("the file changed");
+  });
+
+  await test("a bookmark is added with a visible notice and listed", async () => {
+    await click(".tree [data-path='Formats.md']");
+    await until("Formats active", async () => (await activeTitle()) === "Formats");
+    await command("Bookmark this note (or remove its bookmark)");
+    await until("notice", () => exec("return [...document.querySelectorAll('.notices .notice')].some((n) => n.textContent === 'Bookmarked')"));
+    await command("Show bookmarks");
+    await until("listed", () => exec("return [...document.querySelectorAll('.bookmark-list .bookmark-label')].some((x) => x.textContent.includes('Formats'))"));
+  });
   await test("renaming a heading or a block id updates the links to it", async () => {
     await keys("^o");
     await until("switcher", () => exec("return document.querySelector('.modal-input') !== null"));
@@ -507,7 +732,7 @@ try {
     await until("heading renamed", () => read("Projets/Plan.md").includes("## Première étape"));
     await until("heading link", () => read("Renvois.md").includes("[[Plan#Première étape]]"));
     // Block id: the cursor goes to the last line, then the command.
-    await clickOnce(".cm-content");
+    await clickOnce(".note-view:not([hidden]) .cm-content");
     await keys("^\uE010", "\uE013");
     await keys("^p", "rename block");
     await until("palette", () => exec("return document.querySelector('[role=option]')?.textContent.includes('block id')"));
@@ -516,7 +741,7 @@ try {
     await keys("^a", "point-cle", ENTER);
     await until("block renamed", () => read("Projets/Plan.md").includes("Point clé ^point-cle"));
     await until("block link", () => read("Renvois.md").includes("[[Plan#^point-cle]]"));
-    await until("editor shows it", () => exec("return document.querySelector('.cm-content').textContent.includes('^point-cle')"));
+    await until("editor shows it", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('^point-cle')"));
   });
 
   await test("git: create a repository, commit, and synchronise with another clone", async () => {
@@ -550,7 +775,7 @@ try {
     await exec("[...document.querySelectorAll('.git-actions button')][1].click(); return true;");
     await until("pulled", () => read("Bienvenue.md").includes("Ajout depuis l'autre ordinateur"), 15000);
     // The open note shows what arrived.
-    await until("editor updated", () => exec("return document.querySelector('.cm-content').textContent.includes('Ajout depuis')"));
+    await until("editor updated", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('Ajout depuis')"));
     // The push follows the merge; the other clone gets the local change.
     await until("pushed", () => {
       git(other, "pull", "--quiet");
@@ -613,7 +838,7 @@ try {
       await until("sync now", () => exec("return [...document.querySelectorAll('.sync-panel button')].some(b => b.textContent === 'Sync now' && !b.disabled)"));
       await exec("[...document.querySelectorAll('.sync-panel button')].find(b => b.textContent === 'Sync now').click(); return true;");
       await until("arrived", () => read("Idées vives.md").includes("Depuis le second appareil"), 30000);
-      await until("editor updated", () => exec("return document.querySelector('.cm-content').textContent.includes('Depuis le second appareil')"));
+      await until("editor updated", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('Depuis le second appareil')"));
       // A change made here is sent shortly after, without pressing anything.
       write("Projets/Plan.md", read("Projets/Plan.md") + "\nAjout pour la synchro\n");
       await until(
@@ -784,27 +1009,36 @@ try {
     // An earlier test renamed "Idées": the link here was updated with it.
     const before = read("Encadrés.md");
     await click(".tree [data-path='Encadrés.md']");
-    await until("callout drawn", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-callout .callout.is-collapsed')"));
-    await until("diagram drawn", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-mermaid svg')"));
-    // The folded callout opens from its title, without touching the file.
-    await click(".note-view:not([hidden]) .cm-block-callout .callout-title");
-    await until("open", () => exec("return !document.querySelector('.note-view:not([hidden]) .cm-block-callout .callout').classList.contains('is-collapsed')"));
+    const V = ".note-view:not([hidden])";
+    await until("callout drawn", () => exec("return document.querySelectorAll(arguments[0] + ' .cm-line.cm-callout').length === 3 && !!document.querySelector(arguments[0] + ' .cm-callout-title')", V));
+    await until("diagram drawn", () => exec("return !!document.querySelector(arguments[0] + ' .cm-block-mermaid svg')", V));
+    // Away from the cursor its "[!warning]-" and ">" are hidden; the card is on the text column.
+    const card = await exec(
+      "const v = arguments[0]; const l = document.querySelector(v + ' .cm-line.cm-callout-first'); const p = [...document.querySelectorAll(v + ' .cm-line')].find((x) => x.textContent === 'Entre les deux.'); const r = document.createRange(); r.selectNodeContents(p); return { text: l.textContent, marker: !!document.querySelector(v + ' .cm-callout-marker'), card: l.getBoundingClientRect().left, column: r.getClientRects()[0].left, top: l.getBoundingClientRect().top, after: p.getBoundingClientRect().top };",
+      V,
+    );
+    if (card.text !== "Avant de partir" || card.marker) throw new Error(`callout head: ${JSON.stringify(card)}`);
+    if (Math.abs(card.card - card.column) > 1) throw new Error(`callout off the text column: ${JSON.stringify(card)}`);
     await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
     await shot("live-callouts");
-    // Its task box ticks the line in the note.
-    await click(".note-view:not([hidden]) .cm-block-callout input.task-box");
+    // Putting the cursor in it shows its marks, and nothing moves up or down.
+    await click(`${V} .cm-callout-title`);
+    await until("marker shown", () => exec("return document.querySelector(arguments[0] + ' .cm-callout-marker')?.textContent === '[!warning]- '", V));
+    const moved = await exec(
+      "const v = arguments[0]; const l = document.querySelector(v + ' .cm-line.cm-callout-first'); const p = [...document.querySelectorAll(v + ' .cm-line')].find((x) => x.textContent === 'Entre les deux.'); return { top: l.getBoundingClientRect().top, after: p.getBoundingClientRect().top };",
+      V,
+    );
+    if (Math.abs(moved.top - card.top) > 0.5 || Math.abs(moved.after - card.after) > 0.5) throw new Error(`text jumped: ${JSON.stringify({ card, moved })}`);
+    // Its task box ticks the line in the note, and nothing else changes.
+    await click(`${V} .cm-callout input.cm-task`);
     await until("ticked", () => read("Encadrés.md").includes("> - [x] fermer le gaz"), 6000);
     const after = read("Encadrés.md");
     if (after.replace("[x]", "[ ]") !== before) throw new Error(`other bytes changed: ${JSON.stringify(after)}`);
-    // Its edit button shows the source as text under the cursor.
-    await until("redrawn", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-callout')"));
-    await click(".note-view:not([hidden]) .cm-block-callout .cm-query-edit");
-    await until("source", () => exec("return !document.querySelector('.note-view:not([hidden]) .cm-block-callout') && document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('[!warning]-')"));
-    // Leaving the block draws it again, and its link is followed.
-    await click(".note-view:not([hidden]) .cm-block-mermaid .cm-query-edit");
-    await until("callout back", () => exec("return !!document.querySelector('.note-view:not([hidden]) .cm-block-callout a')"));
-    await click(".note-view:not([hidden]) .cm-block-callout .callout-title");
-    await click(".note-view:not([hidden]) .cm-block-callout a");
+    // The diagram's edit button shows its source under the cursor.
+    await click(`${V} .cm-block-mermaid .cm-query-edit`);
+    await until("source", () => exec("return !document.querySelector(arguments[0] + ' .cm-block-mermaid') && document.querySelector(arguments[0] + ' .cm-content').textContent.includes('graph LR')", V));
+    // The callout's link is followed.
+    await click(`${V} .cm-callout .cm-wikilink`);
     await until("followed", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Idées vives'"));
   });
 
@@ -1219,7 +1453,7 @@ try {
     await openNote("Courses");
     await click(".note-view:not([hidden]) .cm-content");
     await keys("^");
-    const encoders = await exec("return typeof MediaRecorder !== 'undefined' && ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4'].some((t) => MediaRecorder.isTypeSupported(t))");
+    const encoders = await exec("return (typeof MediaRecorder !== 'undefined' && ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4'].some((t) => MediaRecorder.isTypeSupported(t))) || (typeof AudioContext !== 'undefined' && typeof AudioContext.prototype.createScriptProcessor === 'function')");
     await exec("window.__seen = []; new MutationObserver(() => document.querySelectorAll('.notice').forEach((n) => window.__seen.push(n.textContent))).observe(document.body, { subtree: true, childList: true }); return true;");
     await palette("Record audio into this note");
     if (!encoders) {
@@ -1231,7 +1465,7 @@ try {
     await sleep(2500);
     await shot("recorder");
     await clickOnce(".recorder .primary");
-    const name = await until("linked", () => /Recording [0-9-]+ [0-9]+\.(webm|ogg|m4a)/.exec(read("Courses.md"))?.[0], 15000);
+    const name = await until("linked", () => /Recording [0-9-]+ [0-9]+\.(webm|ogg|m4a|wav)/.exec(read("Courses.md"))?.[0], 15000);
     const found = execFileSync("find", [vault, "-name", name], { encoding: "utf8" }).trim();
     if (!found) throw new Error(`${name} not in the vault`);
     const size = readFileSync(found).length;
@@ -1243,8 +1477,10 @@ try {
     await exec(readFileSync(join(repo, "ui/node_modules/axe-core/axe.min.js"), "utf8") + "; return true;");
     const report = {};
     const check = async (name) => {
+      // What a person sees: after the opening animations (150 to 220 ms).
+      await sleep(400);
       const res = await wd("POST", s("/execute/async"), {
-        script: "const done = arguments[arguments.length - 1]; axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] }).then((r) => done(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 5) }))), (e) => done({ error: String(e) }));",
+        script: "const done = arguments[arguments.length - 1]; axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] }).then((r) => done(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => { const d = n.any && n.any[0] && n.any[0].data; return n.target.join(' ') + (d && d.contrastRatio ? ' [' + d.fgColor + ' on ' + d.bgColor + ' = ' + d.contrastRatio + ']' : ''); }).slice(0, 5) }))), (e) => done({ error: String(e) }));",
         args: [],
       });
       if (!Array.isArray(res)) throw new Error(`${name}: ${JSON.stringify(res)}`);
