@@ -416,7 +416,7 @@ export class CanvasView {
     body.replaceChildren();
     if (n.type === "text") {
       const text = n.text ?? "";
-      body.classList.add("reading");
+      body.classList.add("reading", "markdown");
       body.dataset.key = text;
       const done = this.rendered.get(text);
       const fill = async (html: string) => {
@@ -440,7 +440,7 @@ export class CanvasView {
         body.parentElement?.classList.add("missing");
         body.append(h("p", { class: "muted" }, t("canvas.fileMissing")));
       } else if (kind === "note") {
-        const inner = h("div", { class: "reading canvas-note" });
+        const inner = h("div", { class: "reading markdown canvas-note" });
         body.append(inner);
         void this.host
           .read(file)

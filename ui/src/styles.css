@@ -497,6 +497,27 @@ textarea:hover {
   border-color: var(--field-line);
 }
 
+/* The search field's clear button: the app's own cross, in the secondary text colour. */
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--chevron);
+  height: var(--chevron);
+  margin-left: var(--space-1);
+  background: var(--text-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.5l7 7M8.5 1.5l-7 7' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  cursor: pointer;
+}
+
+input[type="search"]::-webkit-search-cancel-button:hover {
+  background: var(--text);
+}
+
 /* No toolkit control shows through (DESIGN.md §7): a list keeps the field's
    look with a small chevron drawn in the text's colour, a number its keys
    (↑ ↓) without the toolkit's arrows, a disclosure the app's own chevron. */
@@ -997,6 +1018,19 @@ mark {
 
 .outline li {
   padding-left: calc(var(--level, 0) * var(--space-3-5));
+}
+
+/* Search: help, the explain switch, the count and the results share one left edge. */
+.search-help,
+.search-explain-toggle,
+.search-explain {
+  display: block;
+  padding: 0 var(--space-1);
+}
+
+.search-panel .panel-summary {
+  padding-left: var(--space-1);
+  padding-right: var(--space-1);
 }
 
 .search-help summary {
@@ -3871,6 +3905,8 @@ a.remote-image::before {
 .canvas-text .canvas-body, .canvas-file .canvas-body { background: color-mix(in srgb, var(--card-color, transparent) 10%, transparent); }
 .canvas-body img { max-width: 100%; max-height: calc(100% - 2em); object-fit: contain; display: block; }
 .canvas-note { font-size: 0.9em; }
+/* A card is not a page: the note inside keeps the reading rhythm, not the page's margins. */
+.canvas-note.reading { width: auto; padding: 0; }
 .canvas-file-name, .canvas-url { all: unset; cursor: pointer; font-weight: var(--weight-strong); color: var(--link); word-break: break-all; }
 .canvas-file-name:focus-visible, .canvas-url:focus-visible { outline: var(--focus); }
 .canvas-url[disabled] { color: var(--text-muted); cursor: default; }
