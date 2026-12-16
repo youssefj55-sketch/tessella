@@ -858,3 +858,31 @@ Reste de la mission, dans l'ordre :
    répété 10 fois, fps du graphe, BENCHMARK_REPORT.md.
 5. Paquets amd64 et arm64, dépôt apt signé avec la clé de test, conteneurs 24.04 et
    26.04, lintian, Wayland, HiDPI, Fichiers, notifications ; nouvel audit complet.
+
+## Passe de finition de l'interface (DESIGN.md) : en pause (2026-12-16 12 h 35, à la demande de l'utilisateur)
+
+Fait, en commits séparés : panneau droit sans syntaxe brute, rythme de l'éditeur (aperçu et
+lecture identiques au pixel), mode sombre à trois niveaux, barre du haut (groupes 4/16 px,
+modes discrets), barre latérale (compteur de tous les fichiers, badges sans extension,
+infobulle des titres longs, icônes jamais coupées), détails (cases à 3:1, chiffres
+tabulaires, rayons, 120/200 ms), contrôles du système remplacés (listes, nombres, sections,
+croix de recherche), extraits de recherche lisibles, cartes Canvas en Markdown de l'app.
+Captures « avant » : docs/design/before ; notes des passes 1 et 2 : docs/design/POLISH.md.
+Suite au moment de la pause : vitest 232/232, tsc, eslint au vert ; dernier e2e complet
+57/57 avant les derniers commits (à relancer à la reprise).
+
+Reprise, dans l'ordre :
+1. Recompiler, relancer l'e2e complet et cargo (fmt, clippy, test).
+2. Passe 3 : captures 1× et 2×, deux thèmes, deux tailles (le script ouvre maintenant
+   l'historique depuis l'arborescence : vérifier la capture « history »), notes dans POLISH.md.
+3. Passe 4, puis WCAG AA, clavier, Orca, FR/EN, vitesse de frappe et de défilement.
+4. Committer docs/screenshots et bench-results régénérés, livrer les captures avant/après.
+5. Reprendre la mission principale (liste ci-dessus).
+
+Défauts connus restants : étiquettes du graphe qui chevauchent un nœud voisin quand ils sont
+serrés ; graphe sans ses nœuds si la composition WebKit est coupée
+(WEBKIT_DISABLE_COMPOSITING_MODE=1) ; ligne d'une liste plus haute quand elle contient une
+image en ligne.
+
+Écrans à traiter plus tard, quand leur fonction sera réelle : ceux marqués PARTIELLE ou
+NON VÉRIFIÉE dans REALITY_CHECK.md (enregistreur audio, export PDF à vérifier).

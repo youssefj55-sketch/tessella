@@ -74,7 +74,10 @@ try {
         await a.keys(KEY.ENTER);
       };
       const open = async (path) => {
+        // A tree row left focused by the clicks above keeps the keys: start from the page.
+        await a.exec("document.activeElement?.blur(); return true;");
         await a.keys("^o");
+        await until("switcher", () => a.exec("return document.querySelector('.modal input') !== null"));
         await a.keys(path.replace(/\.[a-z]+$/, "").split("/").pop().slice(0, 40));
         await until("option", () => a.exec("return document.querySelector('.modal [role=option][aria-selected=true]') !== null"));
         await sleep(150);
@@ -102,8 +105,13 @@ try {
         await shot("long");
         for (let i = 0; i < 6; i++) await a.exec("document.querySelectorAll('.tree [aria-expanded=false]').forEach((x) => x.click()); return true;");
         await shot("tree");
-        await open("Accueil.md");
-        await command("historique");
+        // Opened from the tree, as a user would after unfolding it, then its history tab.
+        await a.exec("document.querySelector(\".tree [data-path='Accueil.md']\").click(); return true;");
+        await until("accueil", () => a.exec("return document.querySelector('.tab[aria-selected=true]')?.textContent.includes('Accueil') ?? false"));
+        await rightPanel(true);
+        await a.exec("document.getElementById('tab-history')?.click(); return true;");
+        await until("history", () => a.exec("return document.querySelector('#panel-history') !== null && !document.querySelector('#panel-history').hidden"));
+        await sleep(400);
         await shot("history");
         await command("calendrier");
         await shot("calendar");
