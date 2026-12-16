@@ -106,6 +106,7 @@
   --page-margin: var(--space-2);
 
   /* Radii, nested: an inner radius is the outer one less the padding between them. */
+  --chevron: 10px;
   --radius-xxs: 2px;
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -494,6 +495,56 @@ input[type="url"]:hover,
 select:hover,
 textarea:hover {
   border-color: var(--field-line);
+}
+
+/* No toolkit control shows through (DESIGN.md §7): a list keeps the field's
+   look with a small chevron drawn in the text's colour, a number its keys
+   (↑ ↓) without the toolkit's arrows, a disclosure the app's own chevron. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: calc(var(--space-2) * 2 + var(--chevron));
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - var(--space-2) - var(--chevron)) 55%,
+    calc(100% - var(--space-2) - var(--chevron) / 2) 55%;
+  background-size: calc(var(--chevron) / 2) calc(var(--chevron) / 2);
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+summary {
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  display: inline-block;
+  width: calc(var(--chevron) / 2);
+  height: calc(var(--chevron) / 2);
+  margin: 0 var(--space-2) 0 var(--space-0-5);
+  border-right: var(--hairline-strong) solid currentColor;
+  border-bottom: var(--hairline-strong) solid currentColor;
+  transform: translateY(-0.15em) rotate(-45deg);
+  transition: transform var(--ease);
+  opacity: 0.7;
+}
+details[open] > summary::before {
+  transform: translateY(-0.3em) rotate(45deg);
 }
 
 input::placeholder,
