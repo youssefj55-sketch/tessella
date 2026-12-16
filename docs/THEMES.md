@@ -141,6 +141,7 @@ Tout est réglé sur une grille de 4 px.
 | `--control` | hauteur d'un bouton ou d'un onglet (28 px) |
 | `--column` | largeur de la colonne de texte (680 px) |
 | `--page-top`, `--page-side` | espace au-dessus du texte (48 px) et sur ses côtés |
+| `--rhythm-para`, `--rhythm-after-heading`, `--rhythm-image`, `--rhythm-h3`, `--rhythm-h2`, `--rhythm-extra` | rythme vertical des notes (DESIGN.md §2) : 16 px entre paragraphes, 12 px après un titre, 24 px autour d'une image et avant un titre 4 à 6, 32 px avant un titre 3, 40 px avant un titre 1 ou 2, 8 px par ligne vide en plus |
 | `--page-margin` | marge entre la page et le cadre (8 px) |
 | `--radius` | arrondi par défaut |
 | `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-menu`, `--radius-lg` | rayons imbriqués : 4, 6, 8, 10 et 12 px (la page et les fenêtres prennent le plus grand) |

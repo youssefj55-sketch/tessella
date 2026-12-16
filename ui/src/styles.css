@@ -95,6 +95,13 @@
   --slide-text-max: 34px;
   --column: 680px;
   --page-top: 48px;
+  /* Vertical rhythm of notes (DESIGN.md §2), live preview and reading alike. */
+  --rhythm-para: 16px;
+  --rhythm-after-heading: 12px;
+  --rhythm-image: 24px;
+  --rhythm-h3: 32px;
+  --rhythm-h2: 40px;
+  --rhythm-extra: 8px;
   --page-side: 32px;
   --page-margin: var(--space-2);
 
@@ -1529,28 +1536,23 @@ button.empty-find kbd {
 
 .cm-h1 {
   font-size: 1.75em;
-  padding-top: 0.5em !important;
 }
 
 .cm-h2 {
   font-size: 1.4em;
-  padding-top: 0.55em !important;
 }
 
 .cm-h3 {
   font-size: 1.2em;
-  padding-top: 0.45em !important;
 }
 
 .cm-h4 {
   font-size: 1.05em;
-  padding-top: 0.35em !important;
 }
 
 .cm-h5,
 .cm-h6 {
   font-size: 1em;
-  padding-top: 0.3em !important;
 }
 
 .cm-h6 {
@@ -1560,6 +1562,25 @@ button.empty-find kbd {
 .cm-content > .cm-h:first-child {
   padding-top: 0 !important;
 }
+
+/* Rhythm (rhythm.ts): the blank line between two blocks takes the space the
+   pair asks for; blocks that touch take it as padding. The file is unchanged. */
+.cm-line.cm-gap { line-height: var(--rhythm-para); }
+.cm-line.cm-gap-12 { line-height: var(--rhythm-after-heading); }
+.cm-line.cm-gap-24 { line-height: var(--rhythm-image); }
+.cm-line.cm-gap-32 { line-height: var(--rhythm-h3); }
+.cm-line.cm-gap-40 { line-height: var(--rhythm-h2); }
+.cm-line.cm-gap-extra { line-height: var(--rhythm-extra); }
+.cm-line.cm-touch-12 { padding-top: var(--rhythm-after-heading) !important; }
+.cm-line.cm-touch-16 { padding-top: var(--rhythm-para) !important; }
+.cm-line.cm-touch-24 { padding-top: var(--rhythm-image) !important; }
+.cm-line.cm-touch-32 { padding-top: var(--rhythm-h3) !important; }
+.cm-line.cm-touch-40 { padding-top: var(--rhythm-h2) !important; }
+.cm-line.cm-touch-after-12 { padding-bottom: var(--rhythm-after-heading) !important; }
+.cm-line.cm-touch-after-16 { padding-bottom: var(--rhythm-para) !important; }
+.cm-line.cm-touch-after-24 { padding-bottom: var(--rhythm-image) !important; }
+.cm-line.cm-touch-after-32 { padding-bottom: var(--rhythm-h3) !important; }
+.cm-line.cm-touch-after-40 { padding-bottom: var(--rhythm-h2) !important; }
 
 /* A code block: one rounded panel, in a smaller monospace. */
 /* Its panel spans the text column exactly, as do callouts and properties. */
@@ -1838,8 +1859,12 @@ input[type="radio"]:disabled {
 
 .cm-image {
   max-width: 100%;
-  display: block;
-  margin: var(--space-2) 0;
+  /* On the text's line, aligned to its top: the line is then exactly as tall
+     as the picture, with no empty line box above or below it. */
+  display: inline-block;
+  vertical-align: top;
+  /* The space around it is the rhythm's (rhythm.ts). */
+  margin: 0;
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 var(--hairline-thin) var(--sep);
 }
@@ -1879,7 +1904,11 @@ input[type="radio"]:disabled {
 /* ---------- Reading view ---------- */
 
 .reading {
-  padding: var(--page-top) var(--page-side) 30vh;
+  /* The text column of live preview, to the pixel: CodeMirror's line padding
+     included, and the full width even in a centred parent. */
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--page-top) calc(var(--page-side) + var(--line-pad-right)) 30vh calc(var(--page-side) + var(--line-pad-left));
   font-family: var(--font-text);
   font-size: var(--font-size);
   line-height: var(--leading);
@@ -1895,7 +1924,7 @@ input[type="radio"]:disabled {
   font-weight: var(--heading-weight);
   letter-spacing: var(--heading-tracking);
   line-height: 1.3;
-  margin: 1.4em 0 0.5em;
+  /* Vertical space between blocks is the rhythm's (« Reading rhythm »). */
 }
 
 .markdown > :first-child,
@@ -1928,19 +1957,9 @@ input[type="radio"]:disabled {
   color: var(--text-muted);
 }
 
-.markdown p,
-.markdown ul,
-.markdown ol {
-  margin: 0 0 0.85em;
-}
-
 .markdown ul,
 .markdown ol {
   padding-left: 1.4em;
-}
-
-.markdown li {
-  margin: 0.15em 0;
 }
 
 .markdown li::marker {
@@ -1951,7 +1970,6 @@ input[type="radio"]:disabled {
 .markdown hr {
   border: none;
   border-top: var(--hairline) solid var(--sep-strong);
-  margin: 2em 0;
 }
 
 .markdown a {
@@ -1987,7 +2005,6 @@ input[type="radio"]:disabled {
   border-radius: var(--radius-md);
   line-height: 1.6;
   overflow: auto;
-  margin: 0 0 1em;
 }
 
 .markdown pre code {
@@ -1997,7 +2014,6 @@ input[type="radio"]:disabled {
 
 .markdown blockquote {
   border-left: var(--rule) solid var(--sep-strong);
-  margin: 0 0 0.85em;
   padding-left: var(--space-4);
   color: color-mix(in srgb, var(--text) 82%, var(--bg));
 }
@@ -2010,7 +2026,6 @@ input[type="radio"]:disabled {
 /* Tables: rules between rows only, a quiet header, figures that line up. */
 .markdown .table-wrap {
   overflow-x: auto;
-  margin: 0 0 1em;
 }
 
 .markdown table {
@@ -2049,7 +2064,6 @@ input[type="radio"]:disabled {
   background: var(--field);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
-  margin: 0 0 1em;
 }
 
 .markdown .callout-content > :last-child,
@@ -2111,7 +2125,6 @@ input[type="radio"]:disabled {
 .markdown .embed {
   border-left: var(--rule) solid var(--sep-strong);
   padding-left: var(--space-3);
-  margin: var(--space-2) 0;
 }
 
 .markdown .embed-title {
@@ -2140,6 +2153,51 @@ input[type="radio"]:disabled {
 
 .markdown .block-anchor {
   display: none;
+}
+
+/* Reading rhythm (DESIGN.md §2): the same spaces as live preview (rhythm.ts),
+   so that switching between the two moves nothing. Every rule here has the
+   specificity of one class (:where adds none), so the order below decides,
+   as gapBetween does: the larger space wins, a heading keeps its text close. */
+.markdown :where(p, ul, ol, pre, blockquote, .table-wrap, .callout, .embed, .math-display, .tql-block, hr, .footnote-definition, h1, h2, h3, h4, h5, h6) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.markdown > :where(* + *),
+.markdown :where(blockquote, .callout-content, .embed, li) > :where(* + *),
+.markdown :where(li + li:has(> p)) {
+  margin-top: var(--rhythm-para);
+}
+.markdown > :where(p.image-only, p.image-only + *, h4, h5, h6) {
+  margin-top: var(--rhythm-image);
+}
+.markdown > :where(h3) {
+  margin-top: var(--rhythm-h3);
+}
+.markdown > :where(h1, h2) {
+  margin-top: var(--rhythm-h2);
+}
+.markdown > :where(:is(h1, h2, h3, h4, h5, h6) + :not(h1, h2, h3, h4, h5, h6)) {
+  margin-top: var(--rhythm-after-heading);
+}
+.markdown > :where(.reading-properties + *) {
+  /* Only the properties' own bottom space, as in live preview. */
+  margin-top: 0;
+}
+.markdown > :where(:first-child) {
+  margin-top: 0;
+}
+.reading-properties.cm-properties {
+  margin-left: 0;
+  margin-right: 0;
+  cursor: auto;
+}
+.markdown > :where(p.image-only) > img {
+  display: block;
+}
+/* A short link (a date, a name) moves to the next line whole. */
+.keep-whole {
+  white-space: nowrap;
 }
 
 .markdown .tok-keyword {

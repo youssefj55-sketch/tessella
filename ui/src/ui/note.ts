@@ -7,7 +7,7 @@ import { fileDrops } from "../editor/attach";
 import { blockHost } from "../editor/blockpreview";
 import { createEditor, remoteChange, type Editor, type Mode } from "../editor/editor";
 import type { CompletionSource } from "../editor/complete";
-import type { PreviewHost } from "../editor/livepreview";
+import { frontmatterRange, propertiesDOM, shownProps, type PreviewHost } from "../editor/livepreview";
 import { t } from "../i18n";
 import { basename, h } from "./dom";
 import { notice } from "./modal";
@@ -151,9 +151,18 @@ export class NoteView {
 
   async renderReading(): Promise<void> {
     const seq = ++this.renderSeq;
-    const html = await api.render(this.path, this.text());
+    const text = this.text();
+    const html = await api.render(this.path, text);
     if (seq !== this.renderSeq) return;
     this.reading.innerHTML = html;
+    // The properties stand where live preview draws them, so that switching
+    // modes moves nothing (DESIGN.md §2); here they are only shown.
+    const fm = frontmatterRange(text.slice(0, 20000));
+    if (fm) {
+      const props = propertiesDOM(shownProps(text.slice(0, fm.to).split(/\r?\n/).slice(1, -1)).slice(0, 20));
+      props.classList.add("reading-properties");
+      this.reading.prepend(props);
+    }
     await enhanceReading(this.reading, this.queries);
   }
 

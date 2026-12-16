@@ -23,6 +23,8 @@ export const previewHost = Facet.define<PreviewHost, PreviewHost | null>({ combi
 
 /** Width of a task's box in the text (see .cm-task in styles.css). */
 const TASK_BOX = 16;
+/** Links up to this length stay whole on one line (as in reading.ts). */
+const KEEP_WHOLE = 32;
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 
@@ -36,6 +38,8 @@ class LinkWidget extends WidgetType {
   toDOM(): HTMLElement {
     const a = document.createElement("span");
     a.className = this.embed ? "cm-wikilink cm-embed-link" : "cm-wikilink";
+    // A short link (a date, a name) is never cut in the middle (DESIGN.md §2).
+    if (this.text.length <= KEEP_WHOLE) a.classList.add("keep-whole");
     a.textContent = this.text;
     a.dataset.wikilink = this.target;
     if (this.sub) a.dataset.sub = this.sub;
@@ -294,7 +298,7 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
               return false;
             }
             out.push(hide.range(node.from, textFrom));
-            out.push(Decoration.mark({ class: "cm-rendered-link", attributes: { "data-url": href } }).range(textFrom, textTo));
+            out.push(Decoration.mark({ class: textTo - textFrom <= KEEP_WHOLE ? "cm-rendered-link keep-whole" : "cm-rendered-link", attributes: { "data-url": href } }).range(textFrom, textTo));
             out.push(hide.range(textTo, node.to));
             return false;
           }
@@ -464,6 +468,46 @@ export function shownProps(body: string[]): ShownProp[] {
   return out;
 }
 
+/** The properties drawn as a compact grid: in live preview and, read-only, in reading. */
+export function propertiesDOM(props: ShownProp[]): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "cm-properties";
+  // A group named by its own text: the hint to click is a tooltip, so that
+  // what a screen reader says matches what is on screen.
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", t("props.title"));
+  for (const p of props) {
+    const k = document.createElement("span");
+    k.className = "cm-prop-key";
+    k.textContent = p.key;
+    const v = document.createElement("span");
+    v.className = "cm-prop-value";
+    if (Array.isArray(p.value)) {
+      for (const item of p.value) {
+        const pill = document.createElement("span");
+        pill.className = "cm-prop-pill";
+        pill.textContent = /^tags?$/i.test(p.key) ? `#${item.replace(/^#/, "")}` : item.replace(/^\[\[(?:[^\]|]*\|)?([^\]]*)\]\]$/, "$1");
+        v.append(pill);
+      }
+      if (!p.value.length) v.classList.add("cm-prop-empty");
+    } else if (p.value === "") v.classList.add("cm-prop-empty");
+    else if (/^(true|false)$/i.test(p.value)) {
+      const check = document.createElement("span");
+      check.className = `cm-prop-check${/^true$/i.test(p.value) ? " on" : ""}`;
+      check.setAttribute("aria-label", p.value.toLowerCase());
+      v.append(check);
+    } else v.textContent = p.value.replace(/^\[\[(?:[^\]|]*\|)?([^\]]*)\]\]$/, "$1");
+    box.append(k, v);
+  }
+  if (!props.length) {
+    const empty = document.createElement("span");
+    empty.className = "cm-prop-key";
+    empty.textContent = "—";
+    box.append(empty);
+  }
+  return box;
+}
+
 class PropertiesWidget extends WidgetType {
   constructor(readonly props: ShownProp[]) {
     super();
@@ -472,43 +516,9 @@ class PropertiesWidget extends WidgetType {
     return JSON.stringify(o.props) === JSON.stringify(this.props);
   }
   toDOM(view: EditorView): HTMLElement {
-    const box = document.createElement("div");
-    box.className = "cm-properties";
-    // A group named by its own text: the hint to click is a tooltip, so that
-    // what a screen reader says matches what is on screen.
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-label", t("props.title"));
+    const box = propertiesDOM(this.props);
     box.title = t("props.edit");
     box.tabIndex = -1;
-    for (const p of this.props) {
-      const k = document.createElement("span");
-      k.className = "cm-prop-key";
-      k.textContent = p.key;
-      const v = document.createElement("span");
-      v.className = "cm-prop-value";
-      if (Array.isArray(p.value)) {
-        for (const item of p.value) {
-          const pill = document.createElement("span");
-          pill.className = "cm-prop-pill";
-          pill.textContent = /^tags?$/i.test(p.key) ? `#${item.replace(/^#/, "")}` : item.replace(/^\[\[(?:[^\]|]*\|)?([^\]]*)\]\]$/, "$1");
-          v.append(pill);
-        }
-        if (!p.value.length) v.classList.add("cm-prop-empty");
-      } else if (p.value === "") v.classList.add("cm-prop-empty");
-      else if (/^(true|false)$/i.test(p.value)) {
-        const check = document.createElement("span");
-        check.className = `cm-prop-check${/^true$/i.test(p.value) ? " on" : ""}`;
-        check.setAttribute("aria-label", p.value.toLowerCase());
-        v.append(check);
-      } else v.textContent = p.value.replace(/^\[\[(?:[^\]|]*\|)?([^\]]*)\]\]$/, "$1");
-      box.append(k, v);
-    }
-    if (!this.props.length) {
-      const empty = document.createElement("span");
-      empty.className = "cm-prop-key";
-      empty.textContent = "—";
-      box.append(empty);
-    }
     box.addEventListener("mousedown", (e) => {
       e.preventDefault();
       view.dispatch({ selection: { anchor: 4 } });

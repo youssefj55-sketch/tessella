@@ -33,7 +33,23 @@ export function runQueries(root: HTMLElement, host: QueryHost): Promise<void>[] 
   return jobs;
 }
 
+/** Links up to this length stay whole on one line (DESIGN.md §2). */
+export const KEEP_WHOLE = 32;
+
+/**
+ * Marks what CSS cannot see: paragraphs that hold only an image (they take
+ * the image's space), and short links, which never break in the middle.
+ */
+export function markRhythm(root: HTMLElement): void {
+  for (const p of root.querySelectorAll<HTMLElement>("p")) {
+    const media = p.querySelectorAll("img");
+    if (media.length === 1 && p.childElementCount === 1 && (p.textContent ?? "").trim() === "") p.classList.add("image-only");
+  }
+  for (const a of root.querySelectorAll<HTMLElement>("a.internal-link, a.external-link")) if ((a.textContent ?? "").length <= KEEP_WHOLE) a.classList.add("keep-whole");
+}
+
 export async function enhanceReading(root: HTMLElement, queries?: QueryHost): Promise<void> {
+  markRhythm(root);
   foldableCallouts(root);
   // A task's box is named by its text, for screen readers.
   for (const box of root.querySelectorAll<HTMLInputElement>("input.task-box:not([aria-label])")) {

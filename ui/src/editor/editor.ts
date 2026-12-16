@@ -14,6 +14,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, type Extension, 
 import { drawSelection, dropCursor, EditorView, keymap, lineNumbers, rectangularSelection, crosshairCursor, highlightSpecialChars } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { linkCompletion, tagCompletion, type CompletionSource } from "./complete";
+import { rhythm } from "./rhythm";
 import { frontmatterPreview, frontmatterRange, linkClicks, livePreview, previewHost, type PreviewHost } from "./livepreview";
 import { blockPreview } from "./blockpreview";
 import { queryPreview } from "./querypreview";
@@ -140,8 +141,11 @@ export const insertLink: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
+// The properties block is at the very top: its start is enough to find it.
+const liveRhythm = rhythm((state) => frontmatterRange(state.doc.sliceString(0, Math.min(state.doc.length, 1 << 16))));
+
 function modeExtensions(mode: Mode): Extension {
-  return mode === "live" ? [livePreview(true), hiddenComments, frontmatterPreview, queryPreview, blockPreview] : livePreview(false);
+  return mode === "live" ? [livePreview(true), hiddenComments, frontmatterPreview, queryPreview, blockPreview, liveRhythm] : livePreview(false);
 }
 
 /** Proportional text in the editor (CodeMirror defaults to monospace). */
