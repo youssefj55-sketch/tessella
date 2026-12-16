@@ -828,3 +828,33 @@ Vitest 209/209, tsc et eslint propres, tests Rust de tessella-app passés, visit
    arm64 et tests en conteneur ; commit.
 5. Signaler : Ctrl+K pris par « insérer un lien », déplacé sur Ctrl+Alt+K ; barre de titre
    fusionnée possible, mais sans ombre système autour de la fenêtre.
+
+## Mission « battre Obsidian » (2026-12-16) : en cours, arrêt à l'étape 2
+
+Fait :
+- Audit de vérité sur le .deb ceffccc : REALITY_CHECK.md, captures, mesures de départ
+  (docs/audit/baseline).
+- Bugs trouvés pendant l'audit et corrigés : Restaurer dans l'historique reprenait la
+  version actuelle (ordre inversé) ; le mode Vim avalait les raccourcis de l'app
+  (Ctrl+P…) ; la complétion des liens laissait le curseur avant des « ]] » déjà là et
+  attendait les alias en IPC ; la barre de zoom des diagrammes cachait le bouton
+  « </> » ; la carte de survol pouvait s'afficher en haut à gauche après un clic sur un
+  lien ; le pied des listes de choix annonçait un mauvais raccourci.
+- Export PDF, coffre deviné au premier lancement, perte de frappe bornée
+  (MAX_UNSAVED_MS), enregistrement WAV de secours.
+- Suite complète au vert : e2e 57/57, vitest 215/215, cargo test, clippy, fmt, eslint,
+  tsc, third_party, bench_check.
+
+Point d'arrêt (2026-12-16 11 h) : passe de finition de l'interface demandée par
+l'utilisateur, en commits séparés (voir DESIGN.md et la section suivante).
+
+Reste de la mission, dans l'ordre :
+1. Parcours automatisés (ui/e2e/journeys.mjs, 7 parcours) sur le binaire installé.
+2. Vérifier export PDF, enregistreur WAV, coffre deviné, contraste des touches (D3) ;
+   statuts et preuves dans REALITY_CHECK.md.
+3. Fonctions régulières puis rares ; retirer de l'interface et du README ce qui reste
+   partiel, avec une section « Retiré de l'interface » dans ROADMAP.md.
+4. Performance : frappe p95 < 16 ms, RAM (modèle de cache WebKit à mesurer), index
+   répété 10 fois, fps du graphe, BENCHMARK_REPORT.md.
+5. Paquets amd64 et arm64, dépôt apt signé avec la clé de test, conteneurs 24.04 et
+   26.04, lintian, Wayland, HiDPI, Fichiers, notifications ; nouvel audit complet.
