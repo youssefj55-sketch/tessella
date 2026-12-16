@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setInvoker, type SaveOutcome } from "../src/api";
 import { NoteView, type NoteHost } from "../src/ui/note";
 import { Explorer, buildTree } from "../src/ui/explorer";
@@ -77,6 +77,24 @@ describe("note view", () => {
     await v.save();
     expect(calls.filter((c) => c.cmd === "save")[1]!.args.base).toBe("hello world");
     v.destroy();
+  });
+
+  it("saves at least once a second while typing goes on", async () => {
+    vi.useFakeTimers();
+    try {
+      // A long pause setting: typing without a break would otherwise never be saved.
+      const v = new NoteView("a.md", "hello", true, "source", host());
+      for (let i = 0; i < 25; i++) {
+        type(v, "x");
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      const saves = calls.filter((c) => c.cmd === "save").length;
+      expect(saves).toBeGreaterThanOrEqual(2);
+      expect(disk.get("a.md")!.length).toBeGreaterThan("hello".length + 15);
+      v.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("takes the merged text from the Rust side", async () => {

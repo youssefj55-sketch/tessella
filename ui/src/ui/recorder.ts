@@ -10,6 +10,8 @@ const TYPES: [string, string][] = [
   ["audio/webm", "webm"],
   ["audio/ogg", "ogg"],
   ["audio/mp4", "m4a"],
+  // Without any encoder in the webview, uncompressed sound recorded through Web Audio.
+  ["audio/wav", "wav"],
 ];
 
 /** The first format the webview can record, with its file extension. */
@@ -27,11 +29,88 @@ export function clock(ms: number): string {
   return hh ? `${hh}:${String(mm).padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
 }
 
+/** Encodes mono samples (-1 to 1) as a 16-bit PCM WAV file. */
+export function encodeWav(chunks: Float32Array[], rate: number): Uint8Array<ArrayBuffer> {
+  const count = chunks.reduce((n, c) => n + c.length, 0);
+  const out = new Uint8Array(44 + count * 2);
+  const v = new DataView(out.buffer);
+  const text = (at: number, s: string) => {
+    for (let i = 0; i < s.length; i++) out[at + i] = s.charCodeAt(i);
+  };
+  text(0, "RIFF");
+  v.setUint32(4, 36 + count * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  v.setUint32(16, 16, true); // size of the format block
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // one channel
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); // bytes per second
+  v.setUint16(32, 2, true); // bytes per sample frame
+  v.setUint16(34, 16, true); // bits per sample
+  text(36, "data");
+  v.setUint32(40, count * 2, true);
+  let at = 44;
+  for (const c of chunks) {
+    for (const x of c) {
+      const s = Math.max(-1, Math.min(1, x));
+      v.setInt16(at, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      at += 2;
+    }
+  }
+  return out;
+}
+
+/** The part of MediaRecorder the recorder uses. */
+export interface RecorderLike extends EventTarget {
+  readonly state: string;
+  start(timeslice?: number): void;
+  stop(): void;
+}
+
+/** Records the microphone through Web Audio into a WAV file, for a webview
+ * without any audio encoder: same events as MediaRecorder, one chunk at the end. */
+class PcmRecorder extends EventTarget implements RecorderLike {
+  state: "inactive" | "recording" = "inactive";
+  private ctx: AudioContext | null = null;
+  private chunks: Float32Array[] = [];
+  private nodes: AudioNode[] = [];
+  constructor(private stream: MediaStream) {
+    super();
+  }
+  start(): void {
+    const ctx = new AudioContext();
+    const source = ctx.createMediaStreamSource(this.stream);
+    const tap = ctx.createScriptProcessor(4096, 1, 1);
+    tap.onaudioprocess = (e) => {
+      if (this.state === "recording") this.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    };
+    // The tap only runs while connected to the output; it writes silence there.
+    source.connect(tap);
+    tap.connect(ctx.destination);
+    this.ctx = ctx;
+    this.nodes = [source, tap];
+    this.state = "recording";
+  }
+  stop(): void {
+    if (this.state === "inactive") return;
+    this.state = "inactive";
+    for (const n of this.nodes) n.disconnect();
+    const rate = this.ctx?.sampleRate ?? 48000;
+    void this.ctx?.close();
+    const e = new Event("dataavailable") as Event & { data: Blob };
+    e.data = new Blob([encodeWav(this.chunks, rate)], { type: "audio/wav" });
+    this.chunks = [];
+    this.dispatchEvent(e);
+    this.dispatchEvent(new Event("stop"));
+  }
+}
+
 export interface RecorderDeps {
   /** Lets the next microphone request through (the app refuses all others). */
   arm(on: boolean): Promise<void>;
   getUserMedia(c: MediaStreamConstraints): Promise<MediaStream>;
-  makeRecorder(stream: MediaStream, type: string): MediaRecorder;
+  makeRecorder(stream: MediaStream, type: string): RecorderLike;
   supported(type: string): boolean;
   now(): number;
 }
@@ -47,8 +126,9 @@ export function browserDeps(arm: (on: boolean) => Promise<void>): RecorderDeps {
   return {
     arm,
     getUserMedia: (c) => navigator.mediaDevices.getUserMedia(c),
-    makeRecorder: (stream, type) => new MediaRecorder(stream, { mimeType: type }),
-    supported: (type) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type),
+    makeRecorder: (stream, type) => (type === "audio/wav" ? new PcmRecorder(stream) : new MediaRecorder(stream, { mimeType: type })),
+    supported: (type) =>
+      type === "audio/wav" ? typeof AudioContext !== "undefined" && typeof AudioContext.prototype.createScriptProcessor === "function" : typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type),
     now: () => Date.now(),
   };
 }
@@ -69,7 +149,7 @@ export class Recording {
   private time: HTMLElement;
 
   private constructor(
-    private rec: MediaRecorder,
+    private rec: RecorderLike,
     private stream: MediaStream,
     private ext: string,
     private deps: RecorderDeps,
@@ -80,7 +160,8 @@ export class Recording {
     const cancel = h("button", { type: "button", onclick: () => this.cancel() }, t("common.cancel"));
     this.el = h("div", { class: "recorder", role: "region", "aria-label": t("recorder.label") }, h("span", { class: "recorder-dot", "aria-hidden": "true" }), h("span", { role: "status" }, t("recorder.on")), this.time, stop, cancel);
     rec.addEventListener("dataavailable", (e) => {
-      if (e.data.size) this.chunks.push(e.data);
+      const data = (e as BlobEvent).data;
+      if (data.size) this.chunks.push(data);
     });
     rec.addEventListener("stop", () => void this.finish());
   }

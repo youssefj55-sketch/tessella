@@ -20,6 +20,9 @@ import { vimActions } from "../editor/vim";
 import { findSubLine } from "./hover";
 import { slashCommands, type SlashCommand } from "../editor/slash";
 
+/** Longest time typed text may stay only in memory while typing goes on. */
+const MAX_UNSAVED_MS = 1000;
+
 export type ViewMode = Mode | "reading";
 
 export interface NoteHost extends PreviewHost, CompletionSource {
@@ -52,6 +55,8 @@ export class NoteView {
   private editorHost: HTMLElement;
   private base: string;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** When the oldest edit not yet on disk was made. */
+  private dirtySince: number | null = null;
   private saving: Promise<void> | null = null;
   private renderSeq = 0;
   dirty = false;
@@ -169,9 +174,14 @@ export class NoteView {
     if (i >= 0) this.scrollToLine(i);
   }
 
+  /** Saves after a pause in typing, and at least once a second while typing
+   * goes on, so that a crash or a power cut loses one second at most. */
   private schedule(): void {
+    const now = Date.now();
+    if (this.dirtySince === null) this.dirtySince = now;
+    const wait = Math.max(0, Math.min(this.host.editorSettings().autosaveMs, this.dirtySince + MAX_UNSAVED_MS - now));
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.save(), this.host.editorSettings().autosaveMs);
+    this.timer = setTimeout(() => void this.save(), wait);
   }
 
   /** Saves now if there are unsaved edits; resolves when written. */
@@ -184,6 +194,7 @@ export class NoteView {
     if (!this.dirty || !this.utf8) return;
     const text = this.text();
     this.dirty = false;
+    this.dirtySince = null;
     this.saving = (async () => {
       try {
         const out = await api.save(this.path, text, this.base);

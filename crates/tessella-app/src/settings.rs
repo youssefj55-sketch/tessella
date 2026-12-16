@@ -13,8 +13,6 @@ pub struct Settings {
     pub language: String,
     /// "system", "light" or "dark".
     pub theme: String,
-    /// Accent colour as #rrggbb; `system` = the desktop's accent; empty = the theme's own.
-    pub accent: String,
     pub font_size: u8,
     pub readable_width: bool,
     pub spellcheck: bool,
@@ -62,7 +60,6 @@ impl Default for Settings {
         Settings {
             language: "auto".into(),
             theme: "system".into(),
-            accent: String::new(),
             font_size: 17,
             readable_width: true,
             spellcheck: true,
@@ -110,12 +107,6 @@ impl Settings {
         }
         if !["system", "light", "dark"].contains(&self.theme.as_str()) {
             self.theme = "system".into();
-        }
-        let hex = self.accent.len() == 7
-            && self.accent.starts_with('#')
-            && self.accent[1..].chars().all(|c| c.is_ascii_hexdigit());
-        if !hex && self.accent != "system" {
-            self.accent.clear();
         }
         // The text grew from 16 to 17 px: a size left at the old default follows it.
         if self.design < DESIGN {
@@ -271,7 +262,6 @@ mod tests {
         assert_eq!(Settings::load(&f), Settings::default());
         let mut s = Settings {
             language: "fr".into(),
-            accent: "#12abef".into(),
             ..Default::default()
         };
         s.remember_vault("/a", 1);
@@ -293,13 +283,8 @@ mod tests {
         .unwrap();
         let l = Settings::load(&f).sanitized();
         assert_eq!(
-            (
-                l.theme.as_str(),
-                l.font_size,
-                l.accent.as_str(),
-                l.language.as_str()
-            ),
-            ("system", 32, "", "auto")
+            (l.theme.as_str(), l.font_size, l.language.as_str()),
+            ("system", 32, "auto")
         );
         // A file from the first design moves its default text size to 17 px.
         std::fs::write(&f, r#"{"fontSize":16}"#).unwrap();
@@ -307,8 +292,10 @@ mod tests {
         assert_eq!((old.font_size, old.design), (17, DESIGN));
         std::fs::write(&f, r#"{"fontSize":15}"#).unwrap();
         assert_eq!(Settings::load(&f).sanitized().font_size, 15);
-        let mut kept = Settings::default();
-        kept.font_size = 16;
+        let kept = Settings {
+            font_size: 16,
+            ..Default::default()
+        };
         assert_eq!(kept.sanitized().font_size, 16);
         std::fs::write(&f, "not json").unwrap();
         assert_eq!(Settings::load(&f), Settings::default());
