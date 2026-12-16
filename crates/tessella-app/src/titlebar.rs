@@ -10,7 +10,7 @@ use tauri::{Theme, WebviewWindow};
 /// The panels' background and text of each mode, as in the UI's theme.
 pub fn colours(dark: bool) -> (&'static str, &'static str) {
     if dark {
-        ("#17181a", "#e6e6e8")
+        ("#131416", "#e1e2e4")
     } else {
         ("#f3f1ec", "#2b2a28")
     }
@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn title_bar_uses_the_panels_colours() {
-        assert!(css(true).contains("background: #17181a"));
+        assert!(css(true).contains("background: #131416"));
         assert!(css(false).contains("background: #f3f1ec"));
         assert!(css(false).contains("color: #2b2a28"));
     }

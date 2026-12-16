@@ -188,13 +188,13 @@
 
 :root[data-theme="dark"] {
   --bg: #1e1f22;
-  --bg-side: #17181a;
-  --bg-raised: #26272b;
-  --text: #dcdddf;
+  --bg-side: #131416;
+  --bg-raised: #2a2b30;
+  --text: #e1e2e4;
   --text-muted: #a8aaaf;
   --accent: #e08a5b;
   --bg-select: rgba(255, 255, 255, 0.08);
-  --text-select: rgba(220, 221, 223, 0.2);
+  --text-select: rgba(225, 226, 228, 0.2);
   --bg-hover: rgba(255, 255, 255, 0.04);
   --sep: rgba(255, 255, 255, 0.05);
   --sep-strong: rgba(255, 255, 255, 0.12);
@@ -205,9 +205,9 @@
   --field-line: rgba(255, 255, 255, 0.1);
   --bg-code: rgba(255, 255, 255, 0.05);
   --overlay: rgba(0, 0, 0, 0.36);
-  --shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.32);
-  --shadow-dialog: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 4px 8px rgba(0, 0, 0, 0.24), 0 24px 56px rgba(0, 0, 0, 0.44);
-  --btn-strong-bg: #dcdddf;
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.24), 0 12px 32px rgba(0, 0, 0, 0.36);
+  --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 10px rgba(0, 0, 0, 0.28), 0 24px 56px rgba(0, 0, 0, 0.48);
+  --btn-strong-bg: #e1e2e4;
   --btn-strong-text: #1e1f22;
   --mark: #5c4d1a;
   --danger: #ff8a80;
@@ -224,9 +224,9 @@
   --graph-attachment: #e0b15a;
   --graph-unresolved: #5d6068;
   --graph-tag: #5fcf98;
-  --graph-line: rgba(220, 221, 223, 0.2);
+  --graph-line: rgba(225, 226, 228, 0.2);
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --shadow-page: 0 0 0 0.5px rgba(255, 255, 255, 0.045), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-page: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.32);
   --wc: rgba(255, 255, 255, 0.16);
   color-scheme: dark;
 }
@@ -235,13 +235,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --bg: #1e1f22;
-    --bg-side: #17181a;
-    --bg-raised: #26272b;
-    --text: #dcdddf;
+    --bg-side: #131416;
+    --bg-raised: #2a2b30;
+    --text: #e1e2e4;
     --text-muted: #a8aaaf;
     --accent: #e08a5b;
     --bg-select: rgba(255, 255, 255, 0.08);
-    --text-select: rgba(220, 221, 223, 0.2);
+    --text-select: rgba(225, 226, 228, 0.2);
     --bg-hover: rgba(255, 255, 255, 0.04);
     --sep: rgba(255, 255, 255, 0.05);
     --sep-strong: rgba(255, 255, 255, 0.12);
@@ -252,9 +252,9 @@
     --field-line: rgba(255, 255, 255, 0.1);
     --bg-code: rgba(255, 255, 255, 0.05);
     --overlay: rgba(0, 0, 0, 0.36);
-    --shadow-pop: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.32);
-    --shadow-dialog: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 4px 8px rgba(0, 0, 0, 0.24), 0 24px 56px rgba(0, 0, 0, 0.44);
-    --btn-strong-bg: #dcdddf;
+    --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.24), 0 12px 32px rgba(0, 0, 0, 0.36);
+    --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 10px rgba(0, 0, 0, 0.28), 0 24px 56px rgba(0, 0, 0, 0.48);
+    --btn-strong-bg: #e1e2e4;
     --btn-strong-text: #1e1f22;
     --mark: #5c4d1a;
     --danger: #ff8a80;
@@ -271,9 +271,9 @@
     --graph-attachment: #e0b15a;
     --graph-unresolved: #5d6068;
     --graph-tag: #5fcf98;
-    --graph-line: rgba(220, 221, 223, 0.2);
+    --graph-line: rgba(225, 226, 228, 0.2);
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
-    --shadow-page: 0 0 0 0.5px rgba(255, 255, 255, 0.045), 0 1px 3px rgba(0, 0, 0, 0.28);
+    --shadow-page: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.32);
     --wc: rgba(255, 255, 255, 0.16);
     color-scheme: dark;
   }
