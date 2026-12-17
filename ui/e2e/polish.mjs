@@ -59,8 +59,9 @@ try {
         await sleep(painted ? 700 : 2500);
         painted = true;
         await a.exec("document.activeElement?.blur?.(); document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
-        // Let the page repaint after the blur: the X screen is read as it stands.
-        await sleep(250);
+        // Let the page repaint after the blur: the X screen is read as it stands,
+        // and a window at 200 % takes longer to draw.
+        await sleep(scale === 1 ? 250 : 900);
         const file = join(out, `${theme}-${w}x${h}@${scale}x-${name}.png`);
         if (scale === 1) await a.shot(file);
         else execFileSync("import", ["-window", "root", "-crop", `${w * scale}x${h * scale}+0+0`, "+repage", file]);
@@ -111,7 +112,7 @@ try {
         await shot("rich-links");
         await open("Quarante liens.md");
         await shot("forty-links");
-        await command("plan");
+        await command("afficher le plan");
         await shot("forty-outline");
         await open("Sans titre.md");
         await shot("empty");
