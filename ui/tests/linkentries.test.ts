@@ -20,8 +20,8 @@ describe("outgoing entries", () => {
     ]);
     expect(e.map((x) => [x.title, x.folder, x.kind, x.exists])).toEqual([
       ["Plan Atlas", "Projets/Atlas", "note", true],
-      ["carte.png", "Images", "image", true],
-      ["Guide.pdf", "Documents", "pdf", true],
+      ["carte", "Images", "image", true],
+      ["Guide", "Documents", "pdf", true],
       ["Idée à écrire", "", "note", false],
       ["Livres", "Lectures", "note", true],
     ]);

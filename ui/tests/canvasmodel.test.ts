@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bounds, cssColor, drawable, edgePath, edgeSides, groupMembers, newId, parseCanvas, readingOrder, removeNodes, serializeCanvas, sideToward, validEdge } from "../src/canvas/model";
+import { arrowHead, bounds, cssColor, drawable, edgePath, firstHeading, edgeSides, groupMembers, newId, parseCanvas, readingOrder, removeNodes, serializeCanvas, sideToward, validEdge } from "../src/canvas/model";
 
 const sample = `{
 \t"nodes":[
@@ -73,5 +73,20 @@ describe("JSON Canvas model", () => {
     expect(gone.edges.map((e) => e.id)).toEqual(["e", "e2"]);
     expect(doc.edges).toEqual([]);
     expect(readingOrder(doc.nodes.filter(drawable)).map((n) => n.id)).toEqual(["g", "b"]);
+  });
+});
+
+describe("canvas: arrowheads and card names", () => {
+  it("draws the arrowhead as a triangle whose point is the edge's end", () => {
+    const d = arrowHead({ x: 100, y: 50 }, { x: 1, y: 0 }, 10);
+    expect(d.startsWith("M100,50 ")).toBe(true);
+    expect(d).toContain("L90,54.5");
+    expect(d).toContain("L90,45.5");
+  });
+
+  it("finds a note's first heading after its properties and outside code", () => {
+    expect(firstHeading("---\ntitle: x\n---\n\n# Plan Atlas\n")).toBe("Plan Atlas");
+    expect(firstHeading("```\n# not this\n```\n## Second ##\n")).toBe("Second");
+    expect(firstHeading("no heading")).toBeNull();
   });
 });

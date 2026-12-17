@@ -2,7 +2,7 @@
 
 import type { FileInfo, Listing } from "../api";
 import { t } from "../i18n";
-import { basename, clear, h } from "./dom";
+import { basename, clear, h, shownName, typeBadge } from "./dom";
 import { icon } from "./icons";
 
 export interface ExplorerHost {
@@ -131,7 +131,7 @@ export class Explorer {
         const isOpen = c.folder && this.expanded.has(c.path);
         // A badge names the type, so the name drops its extension: « Suivi » + BASE.
         const badged = !c.folder && !!c.file && c.file.kind !== "note";
-        const label = c.folder ? c.name : badged ? c.name.replace(/\.[^.]+$/, "") || c.name : basename(c.name);
+        const label = c.folder ? c.name : badged ? shownName(c.name) : basename(c.name);
         const count = c.folder ? countNotes(c) : 0;
         const labelEl = h("span", { class: "tree-label" }, label);
         // A name cut short shows in full when pointed at.
@@ -145,7 +145,7 @@ export class Explorer {
           // A folder's arrow before its name; a file keeps the same room, so that names line up.
           c.folder ? h("span", { class: `chevron${isOpen ? " open" : ""}`, "aria-hidden": "true" }, icon("chevron")) : h("span", { class: "chevron-room", "aria-hidden": "true" }),
           labelEl,
-          badged ? h("span", { class: "tree-ext" }, c.name.slice(c.name.lastIndexOf(".") + 1)) : null,
+          badged ? typeBadge(c.name) : null,
           count ? h("span", { class: "tree-count", "aria-hidden": "true" }, String(count)) : null,
         );
         const li = h("li", {

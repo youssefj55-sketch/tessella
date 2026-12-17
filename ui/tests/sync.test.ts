@@ -116,7 +116,7 @@ describe("sync panel", () => {
     expect(p.el.textContent).toContain("Server: https://notes.example.org");
     expect(p.el.textContent).toContain("2 device(s) found on the local network");
     expect(p.el.textContent).toContain("1 note(s) merged line by line");
-    button(p.el, "↳ Plan (conflict laptop a1b2c3)").click();
+    button(p.el, "Plan (conflict laptop a1b2c3)").click();
     expect(opened).toEqual(["Plan (conflict laptop a1b2c3).md"]);
     button(p.el, "Sync now").click();
     await tick();

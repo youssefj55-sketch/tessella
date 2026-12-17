@@ -55,6 +55,28 @@ describe("canvas view", () => {
     expect(out.nodes[0].mine).toBe(1);
     expect(saves.at(-1)!.startsWith('{\n\t"nodes"')).toBe(true);
     expect(document.querySelectorAll(".canvas-edge").length).toBe(1);
+    // The arrowhead is a path of its own, drawn in the edge's colour; no marker.
+    expect(document.querySelectorAll(".canvas-edge .canvas-edge-head").length).toBe(1);
+    expect(document.querySelector("[marker-end], marker")).toBeNull();
+  });
+
+  it("uses the app's icons with tooltips in a toolbar, no text glyphs", () => {
+    setup();
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>(".canvas-bar button")];
+    expect(buttons.length).toBeGreaterThan(5);
+    for (const b of buttons) {
+      expect(b.querySelector("svg.icon-svg")).not.toBeNull();
+      expect(b.dataset.tip).toBeTruthy();
+      expect(b.textContent).toBe("");
+    }
+  });
+
+  it("shows a note card's name only when its first heading differs", async () => {
+    setup();
+    await flush();
+    await flush();
+    // "# N" is the first heading of n.md: the name would say it twice.
+    expect(card("b").querySelector<HTMLElement>(".canvas-file-name")!.hidden).toBe(true);
   });
 
   it("moves, removes and undoes", async () => {

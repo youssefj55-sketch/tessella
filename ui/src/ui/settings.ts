@@ -132,7 +132,7 @@ const fold = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
  */
 function layout(sections: Section[]): { body: HTMLElement; search: HTMLInputElement } {
   const uid = Math.random().toString(36).slice(2);
-  const search = h("input", { type: "search", class: "settings-search", placeholder: t("settings.search"), "aria-label": t("settings.search"), spellcheck: "false" });
+  const search = h("input", { type: "search", class: "settings-search", placeholder: t("settings.searchShort"), "aria-label": t("settings.search"), spellcheck: "false" });
   const nav = h("div", { class: "settings-nav", role: "tablist", "aria-orientation": "vertical", "aria-label": t("settings.categories") });
   const empty = h("p", { class: "settings-empty muted", hidden: true, role: "status" });
   const pane = h("div", { class: "settings-pane" });

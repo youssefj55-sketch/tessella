@@ -3,7 +3,7 @@
 // (no "[[ ]]", "!", "#^" or ".md"), the cited name marked.
 
 import type { OutLink } from "../api";
-import { basename, dirname, extension } from "./dom";
+import { basename, dirname, extension, shownName } from "./dom";
 
 export type EntryKind = "note" | "image" | "pdf" | "file";
 
@@ -49,7 +49,8 @@ export function outgoingEntries(links: OutLink[]): OutEntry[] {
         path: l.resolved ?? (kind === "note" && !raw.toLowerCase().endsWith(".md") ? `${raw}.md` : raw),
         exists: l.resolved !== null,
         kind,
-        title: kind === "note" ? basename(name) : name,
+        // The entry's icon gives the type, so the name drops its extension.
+        title: kind === "note" ? basename(name) : shownName(name),
         folder: dirname(raw),
         subs: [],
       };

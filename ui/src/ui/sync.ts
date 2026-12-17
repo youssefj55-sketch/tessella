@@ -6,6 +6,7 @@ import { api, isSyncFailure, type SyncConfig, type SyncIntro, type SyncLastRun, 
 import { formatTime, t } from "../i18n";
 import { basename, clear, h } from "./dom";
 import { announce, confirm, notice } from "./modal";
+import { icon } from "./icons";
 import type { Panel, PanelHost } from "./panels";
 
 type Mode = "status" | "create" | "join";
@@ -229,7 +230,7 @@ export class SyncPanel implements Panel {
       for (const [note, copy] of last.conflicts) {
         const a = h("button", { type: "button", class: "result-line" }, note);
         a.addEventListener("click", () => void this.host.open(note));
-        const b = h("button", { type: "button", class: "result-line muted" }, `↳ ${basename(copy)}`);
+        const b = h("button", { type: "button", class: "result-line muted sync-copy" }, icon("note", 14), basename(copy));
         b.addEventListener("click", () => void this.host.open(copy));
         ul.append(h("li", {}, a), h("li", {}, b));
       }

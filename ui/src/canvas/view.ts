@@ -7,12 +7,15 @@
 // Delete removes. A live region says what each action did.
 
 import { t } from "../i18n";
-import { basename, extension, h } from "../ui/dom";
+import { basename, extension, h, shownName, typeBadge } from "../ui/dom";
+import { iconButton, type IconName } from "../ui/icons";
 import {
   bounds,
   cssColor,
   drawable,
+  arrowHead,
   edgePath,
+  firstHeading,
   edgeSides,
   groupMembers,
   ids,
@@ -101,36 +104,30 @@ export class CanvasView {
     private host: CanvasHost,
   ) {
     this.base = text;
-    const btn = (label: string, icon: string, run: () => void) => {
-      const b = h("button", { type: "button", class: "icon", title: label, "aria-label": label }, icon);
-      b.addEventListener("click", run);
-      return b;
-    };
+    const btn = (label: string, name: IconName, run: () => void) => iconButton(name, label, run);
     this.zoomOut = h("output", { class: "canvas-zoom", "aria-live": "off" }, "100 %");
     this.colorSel = h("select", { "aria-label": t("canvas.color"), title: t("canvas.color") }, ...COLORS.map((c) => h("option", { value: c }, c ? t(`canvas.color${c}`) : t("canvas.colorNone"))));
     this.colorSel.addEventListener("change", () => this.setColor(this.colorSel.value));
     const bar = h(
       "div",
       { class: "canvas-bar", role: "toolbar", "aria-label": t("canvas.toolbar") },
-      btn(t("canvas.addText"), "＋", () => this.addText()),
-      btn(t("canvas.addFile"), "▤", () => void this.addFile()),
-      btn(t("canvas.addLink"), "🔗", () => void this.addLink()),
-      btn(t("canvas.addGroup"), "▢", () => this.addGroup()),
+      btn(t("canvas.addText"), "textCard", () => this.addText()),
+      btn(t("canvas.addFile"), "note", () => void this.addFile()),
+      btn(t("canvas.addLink"), "links", () => void this.addLink()),
+      btn(t("canvas.addGroup"), "group", () => this.addGroup()),
       this.colorSel,
       h("span", { class: "canvas-sep" }),
-      btn(t("canvas.zoomOut"), "−", () => this.zoomBy(1 / 1.25)),
+      btn(t("canvas.zoomOut"), "zoomOut", () => this.zoomBy(1 / 1.25)),
       this.zoomOut,
-      btn(t("canvas.zoomIn"), "+", () => this.zoomBy(1.25)),
-      btn(t("canvas.fit"), "⤢", () => this.fit()),
+      btn(t("canvas.zoomIn"), "zoomIn", () => this.zoomBy(1.25)),
+      btn(t("canvas.fit"), "fit", () => this.fit()),
       h("span", { class: "canvas-sep" }),
-      btn(t("canvas.undo"), "↶", () => this.undo()),
-      btn(t("canvas.redo"), "↷", () => this.redo()),
+      btn(t("canvas.undo"), "undo", () => this.undo()),
+      btn(t("canvas.redo"), "redo", () => this.redo()),
     );
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     this.svg.setAttribute("class", "canvas-edges");
     this.svg.setAttribute("aria-hidden", "true");
-    this.svg.innerHTML =
-      '<defs><marker id="canvas-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>';
     this.world = h("div", { class: "canvas-world" });
     this.world.append(this.svg);
     // The dotted backdrop: an SVG pattern that follows the pan and the zoom.
@@ -433,7 +430,9 @@ export class CanvasView {
     } else if (n.type === "file") {
       const file = n.file ?? "";
       const kind = this.host.kindOf(file);
-      const head = h("button", { type: "button", class: "canvas-file-name", title: t("canvas.openFile") }, basename(file) + (n.subpath ?? ""));
+      // The name without its extension, the type in a badge; a note's name is
+      // left out when its first heading already says it.
+      const head = h("button", { type: "button", class: "canvas-file-name", title: t("canvas.openFile") }, (kind === "note" ? basename(file) : shownName(file)) + (n.subpath ?? ""), kind === "note" ? null : typeBadge(file));
       head.addEventListener("click", (e) => this.host.open(file, n.subpath?.replace(/^#/, ""), e.ctrlKey || e.metaKey));
       body.append(head);
       if (kind === null) {
@@ -444,7 +443,11 @@ export class CanvasView {
         body.append(inner);
         void this.host
           .read(file)
-          .then((text) => this.host.render(file, text))
+          .then((text) => {
+            const title = firstHeading(text);
+            if (!n.subpath && title !== null && title.normalize("NFC").toLowerCase() === basename(file).normalize("NFC").toLowerCase()) head.hidden = true;
+            return this.host.render(file, text);
+          })
           .then(async (html) => {
             inner.innerHTML = html;
             await this.host.enhance(inner);
@@ -490,9 +493,15 @@ export class CanvasView {
       const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
       line.setAttribute("d", p.d);
       line.setAttribute("class", "canvas-edge-line");
-      if ((e.toEnd ?? "arrow") === "arrow") line.setAttribute("marker-end", "url(#canvas-arrow)");
-      if (e.fromEnd === "arrow") line.setAttribute("marker-start", "url(#canvas-arrow)");
       g.append(hit, line);
+      const head = (tip: { x: number; y: number }, dir: { x: number; y: number }) => {
+        const a = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        a.setAttribute("d", arrowHead(tip, dir));
+        a.setAttribute("class", "canvas-edge-head");
+        g.append(a);
+      };
+      if ((e.toEnd ?? "arrow") === "arrow") head(p.end, p.endDir);
+      if (e.fromEnd === "arrow") head(p.start, p.startDir);
       if (e.label) {
         const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
         txt.setAttribute("x", String(p.mid.x));
@@ -829,7 +838,6 @@ export class CanvasView {
     if (handle && n) {
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("class", "canvas-edge-line canvas-edge-temp");
-      path.setAttribute("marker-end", "url(#canvas-arrow)");
       this.svg.append(path);
       this.drag = { kind: "connect", from: n, side: handle.dataset.side as Side, path };
       return;

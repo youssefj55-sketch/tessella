@@ -8,7 +8,7 @@ import * as commands from "./commands";
 import { rank, setExactMatch } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
 import * as theme from "./theme";
-import { basename, clear, dirname, extension, h, highlighted } from "./ui/dom";
+import { basename, clear, dirname, extension, h, highlighted, shownName, typeBadge } from "./ui/dom";
 import { Explorer } from "./ui/explorer";
 import { openMenu, type MenuItem } from "./ui/menu";
 import { splitter } from "./ui/splitter";
@@ -100,7 +100,7 @@ type View = NoteView | FileView | ViewFile | GraphView | CanvasView;
 
 /** The name shown for a view in its tab and the window title. */
 function viewTitle(v: View): string {
-  return v instanceof GraphView ? t("graph.title") : basename(v.path);
+  return v instanceof GraphView ? t("graph.title") : shownName(v.path);
 }
 
 interface Tab {
@@ -1353,7 +1353,7 @@ export class App implements NoteHost, PanelHost {
         e.stopPropagation();
         void this.closeTab(tab);
       });
-      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), "aria-keyshortcuts": "Delete", tabindex: selected ? "0" : "-1", title: tab.view instanceof GraphView ? viewTitle(tab.view) : tab.view.path }, h("span", { class: "tab-title" }, viewTitle(tab.view)), close);
+      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), "aria-keyshortcuts": "Delete", tabindex: selected ? "0" : "-1", title: tab.view instanceof GraphView ? viewTitle(tab.view) : tab.view.path }, h("span", { class: "tab-title" }, viewTitle(tab.view)), tab.view instanceof GraphView ? null : typeBadge(tab.view.path), close);
       btn.addEventListener("click", () => this.activate(tab));
       btn.addEventListener("auxclick", (e) => {
         if (e.button === 1) void this.closeTab(tab);
@@ -1549,7 +1549,7 @@ export class App implements NoteHost, PanelHost {
       : await this.makeView(path);
     if (!view) return;
     const below = this.sideDir() === "below";
-    const title = h("span", { class: "pane-title" }, view instanceof GraphView ? t("graph.title") : basename(path));
+    const title = h("span", { class: "pane-title" }, view instanceof GraphView ? t("graph.title") : shownName(path), view instanceof GraphView ? null : typeBadge(path));
     const close = h("button", { type: "button", class: "icon", "aria-label": t("pane.close"), title: t("pane.close") }, icon("close"));
     close.addEventListener("click", () => void this.closeSide());
     const swap = h("button", { type: "button", class: "icon", "aria-label": t("pane.toMain"), title: t("pane.toMain") }, icon("toMain"));
@@ -2322,7 +2322,18 @@ export class App implements NoteHost, PanelHost {
         if (item.kind === "command") return h("span", { class: "bar-item" }, icon("command"), h("span", { class: "bar-label" }, item.c.name()));
         if (item.kind === "create") return h("span", { class: "bar-item" }, icon("plus"), h("span", { class: "bar-label" }, t("palette.create", { name: item.name })));
         const folder = item.alias ? null : dirname(item.path);
-        return h("span", { class: "bar-item" }, icon("note"), h("span", { class: "bar-label" }, highlighted(item.alias ? item.label : basename(item.label), item.alias ? item.positions : item.positions.map((p) => p - (item.label.length - basename(item.label).length)).filter((p) => p >= 0))), folder ? h("span", { class: "bar-path" }, folder) : item.alias ? h("span", { class: "bar-path" }, `→ ${item.path.replace(/\.md$/, "")}`) : null);
+        // A file that is not a note: its name without the extension, its type in a badge.
+        const note = /\.md$/i.test(item.path);
+        const name = item.alias ? item.label : note ? basename(item.label) : shownName(item.label);
+        const skip = item.alias ? 0 : item.label.length - basename(item.label).length;
+        return h(
+          "span",
+          { class: "bar-item" },
+          icon(note ? "note" : /^(png|jpe?g|gif|webp|svg|bmp|avif)$/.test(extension(item.path)) ? "image" : "document"),
+          h("span", { class: "bar-label" }, highlighted(name, item.positions.map((p) => p - skip).filter((p) => p >= 0 && p < name.length))),
+          note ? null : typeBadge(item.path),
+          folder ? h("span", { class: "bar-path" }, folder) : item.alias ? h("span", { class: "bar-path" }, `→ ${item.path.replace(/\.md$/, "")}`) : null,
+        );
       },
       hint: (item) => (item.kind === "command" && commands.keysOf(item.c)[0] ? commands.keyLabel(commands.keysOf(item.c)[0]!) : null),
       empty: () => t("palette.nothing"),

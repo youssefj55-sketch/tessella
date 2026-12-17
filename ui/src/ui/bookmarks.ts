@@ -2,7 +2,7 @@
 // order. They are kept with the vault's settings, outside the vault.
 
 import type { Bookmark } from "../api";
-import { icon } from "./icons";
+import { icon, type IconName } from "./icons";
 import { t } from "../i18n";
 import { basename, clear, h } from "./dom";
 import type { Panel } from "./panels";
@@ -60,7 +60,7 @@ export function bookmarkLabel(b: Bookmark): string {
   }
 }
 
-const ICONS: Record<Bookmark["kind"], string> = { note: "▤", heading: "§", search: "⌕", folder: "▸" };
+const ICONS: Record<Bookmark["kind"], IconName> = { note: "note", heading: "outline", search: "search", folder: "files" };
 
 export class BookmarksPanel implements Panel {
   readonly id = "bookmarks";
@@ -83,7 +83,7 @@ export class BookmarksPanel implements Panel {
       const open = h(
         "button",
         { type: "button", class: `bookmark-open${missing ? " missing" : ""}`, title: missing ? t("bookmarks.missing") : b.kind === "search" ? b.query : b.path, "aria-label": `${kind} : ${bookmarkLabel(b)}${missing ? ` (${t("bookmarks.missing")})` : ""}` },
-        h("span", { class: "bookmark-icon", "aria-hidden": "true" }, ICONS[b.kind]),
+        h("span", { class: "bookmark-icon", "aria-hidden": "true" }, icon(ICONS[b.kind], 14)),
         h("span", { class: "bookmark-label" }, bookmarkLabel(b)),
       );
       open.addEventListener("click", (e) => this.go(b, e.ctrlKey || e.metaKey || e.button === 1));

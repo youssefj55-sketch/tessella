@@ -158,7 +158,7 @@ export function edgeSides(e: CEdge, from: Rect, to: Rect): [Side, Side] {
 }
 
 /** SVG path of an edge, with its middle point for the label. */
-export function edgePath(from: Rect, fs: Side, to: Rect, ts: Side): { d: string; mid: Point; end: Point; endDir: Point } {
+export function edgePath(from: Rect, fs: Side, to: Rect, ts: Side): { d: string; mid: Point; start: Point; startDir: Point; end: Point; endDir: Point } {
   const a = anchor(from, fs);
   const b = anchor(to, ts);
   const dist = Math.hypot(b.x - a.x, b.y - a.y);
@@ -166,7 +166,21 @@ export function edgePath(from: Rect, fs: Side, to: Rect, ts: Side): { d: string;
   const c1 = { x: a.x + NORMAL[fs].x * k, y: a.y + NORMAL[fs].y * k };
   const c2 = { x: b.x + NORMAL[ts].x * k, y: b.y + NORMAL[ts].y * k };
   const mid = { x: (a.x + 3 * c1.x + 3 * c2.x + b.x) / 8, y: (a.y + 3 * c1.y + 3 * c2.y + b.y) / 8 };
-  return { d: `M${r(a.x)},${r(a.y)} C${r(c1.x)},${r(c1.y)} ${r(c2.x)},${r(c2.y)} ${r(b.x)},${r(b.y)}`, mid, end: b, endDir: { x: -NORMAL[ts].x, y: -NORMAL[ts].y } };
+  return { d: `M${r(a.x)},${r(a.y)} C${r(c1.x)},${r(c1.y)} ${r(c2.x)},${r(c2.y)} ${r(b.x)},${r(b.y)}`, mid, start: a, startDir: { x: -NORMAL[fs].x, y: -NORMAL[fs].y }, end: b, endDir: { x: -NORMAL[ts].x, y: -NORMAL[ts].y } };
+}
+
+/**
+ * An arrowhead as its own filled path, its point at `tip`, pointing along
+ * `dir`. Drawn with the edge's colour (an SVG marker can't take it).
+ */
+export function arrowHead(tip: Point, dir: Point, size = 11): string {
+  const len = Math.hypot(dir.x, dir.y) || 1;
+  const ux = dir.x / len;
+  const uy = dir.y / len;
+  const bx = tip.x - ux * size;
+  const by = tip.y - uy * size;
+  const w = size * 0.45;
+  return `M${r(tip.x)},${r(tip.y)} L${r(bx - uy * w)},${r(by + ux * w)} L${r(bx + uy * w)},${r(by - ux * w)} Z`;
 }
 
 const r = (n: number) => Math.round(n * 10) / 10;
@@ -218,4 +232,19 @@ export function readingOrder(nodes: CNode[]): CNode[] {
 /** Snaps a value to the grid. */
 export function snap(v: number, grid = 20): number {
   return Math.round(v / grid) * grid;
+}
+
+/** The text of a note's first heading (after its properties), or null. */
+export function firstHeading(text: string): string | null {
+  let body = text;
+  const fm = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/.exec(body);
+  if (fm) body = body.slice(fm[0].length);
+  let fence = false;
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s{0,3}(```|~~~)/.test(line)) fence = !fence;
+    if (fence) continue;
+    const m = /^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
+    if (m) return m[1]!.trim();
+  }
+  return null;
 }

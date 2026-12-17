@@ -157,6 +157,9 @@ try {
         await shot("canvas");
         await open("Suivi.base");
         await shot("base");
+        // An image in a tab and in the right panel: its name, its type in a badge.
+        await open("Images/carte.png");
+        await shot("image");
       } catch (e) {
         console.error(`${theme} ${w}x${h}: ${e}`);
         await a.shot(join(out, `${theme}-${w}x${h}@${scale}x-FAILED.png`)).catch(() => undefined);

@@ -4,7 +4,7 @@
 import { api, propText, type DiffHunk, type MentionHit, type PropKind, type PropValue, type PropertyInfo, type Sort } from "../api";
 import { icon } from "./icons";
 import { t, formatTime, currentLanguage } from "../i18n";
-import { basename, clear, dirname, h, highlightedReadable } from "./dom";
+import { basename, clear, dirname, h, highlightedReadable, shownName, typeBadge } from "./dom";
 import { excerpt, outgoingEntries, readable, type OutEntry, type Piece } from "./linkentries";
 import { confirm, notice, prompt } from "./modal";
 import { openMenu } from "./menu";
@@ -274,7 +274,7 @@ export class SearchPanel implements Panel {
         });
         lines.append(more);
       }
-      const title = h("button", { type: "button", class: "result-file" }, basename(hit.path), h("span", { class: "result-path" }, hit.path.includes("/") ? ` ${hit.path.slice(0, hit.path.lastIndexOf("/"))}` : ""));
+      const title = h("button", { type: "button", class: "result-file" }, shownName(hit.path), typeBadge(hit.path), h("span", { class: "result-path" }, hit.path.includes("/") ? ` ${hit.path.slice(0, hit.path.lastIndexOf("/"))}` : ""));
       title.addEventListener("click", (e) => void this.host.open(hit.path, { newTab: e.ctrlKey }));
       this.results.append(h("div", { class: "result" }, title, hit.matches.length ? lines : null));
     }

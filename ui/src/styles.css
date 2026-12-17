@@ -113,6 +113,10 @@
 
   /* Radii, nested: an inner radius is the outer one less the padding between them. */
   --chevron: 10px;
+  /* Icons drawn by CSS (masks), from the app's icon set (ui/icons.ts). */
+  --glyph-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.75 6 8 10.25 12.25 6' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.25 2.75h9.5a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1v-8.5a1 1 0 0 1 1-1M2.25 11l3.25-3.25 2.75 2.75 1.75-1.75 3.75 3.75' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --glyph-embed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7.25 2.75h5.5a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1v-5.5M2.25 2.25l4.5 4.5M7 3.5v3.25H3.75' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --radius-xxs: 2px;
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -238,7 +242,7 @@
   --graph-attachment: #e0b15a;
   --graph-unresolved: #5d6068;
   --graph-tag: #5fcf98;
-  --graph-line: rgba(225, 226, 228, 0.45);
+  --graph-line: rgba(225, 226, 228, 0.6);
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-page: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.32);
   --wc: rgba(255, 255, 255, 0.16);
@@ -287,7 +291,7 @@
     --graph-attachment: #e0b15a;
     --graph-unresolved: #5d6068;
     --graph-tag: #5fcf98;
-    --graph-line: rgba(225, 226, 228, 0.45);
+    --graph-line: rgba(225, 226, 228, 0.6);
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-page: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.32);
     --wc: rgba(255, 255, 255, 0.16);
@@ -982,6 +986,14 @@ body.resizing canvas {
   border-radius: var(--radius-xs);
 }
 
+/* A conflict copy under its note: the note icon, then the copy's name. */
+.result-line.sync-copy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: var(--space-5);
+}
+
 .result-line:hover,
 .result-file:hover {
   background: var(--bg-hover);
@@ -1166,6 +1178,15 @@ pre.search-help {
   font-size: var(--ui-tiny);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+/* The type badge after a name shown without its extension, wherever it sits. */
+.tab-title + .tree-ext,
+.pane-title > .tree-ext,
+.result-file > .tree-ext,
+.canvas-file-name > .tree-ext {
+  margin-left: var(--space-1-5);
+  vertical-align: middle;
 }
 
 .tree-ext {
@@ -1861,9 +1882,17 @@ button.empty-find kbd {
   text-decoration-style: dashed;
 }
 
+/* An embed shown as a link: the app's embed icon before its name. */
 .cm-embed-link::before {
-  content: "↳ ";
-  color: var(--text-muted);
+  content: "";
+  display: inline-block;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  vertical-align: -0.15em;
+  margin-right: var(--space-1);
+  background: var(--text-muted);
+  -webkit-mask: var(--glyph-embed) center / contain no-repeat;
+  mask: var(--glyph-embed) center / contain no-repeat;
 }
 
 .tk-url {
@@ -2262,9 +2291,16 @@ input[type="radio"]:disabled {
   cursor: pointer;
 }
 
+/* The fold chevron: the app's own icon, drawn in the text colour. */
 .markdown .callout-title[role="button"]::before {
-  content: "▾";
+  content: "";
   display: inline-block;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  vertical-align: -0.15em;
+  background: currentColor;
+  -webkit-mask: var(--glyph-chevron-down) center / contain no-repeat;
+  mask: var(--glyph-chevron-down) center / contain no-repeat;
   margin-right: var(--space-1-5);
   transition: transform var(--dur-hover) var(--curve);
 }
@@ -3899,7 +3935,15 @@ button.calendar-week.has-note {
   white-space: nowrap;
 }
 a.remote-image::before {
-  content: "🖼 ";
+  content: "";
+  display: inline-block;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  vertical-align: -0.15em;
+  margin-right: var(--space-1);
+  background: currentColor;
+  -webkit-mask: var(--glyph-image) center / contain no-repeat;
+  mask: var(--glyph-image) center / contain no-repeat;
 }
 
 /* Bookmarks */
@@ -3909,7 +3953,7 @@ a.remote-image::before {
 .bookmark-open:hover, .bookmark-open:focus-visible { background: var(--bg-hover); }
 .bookmark-open.missing .bookmark-label { text-decoration: line-through; opacity: 0.6; }
 .bookmark-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bookmark-icon { width: 1.2em; text-align: center; opacity: 0.7; }
+.bookmark-icon { display: inline-flex; color: var(--text-muted); }
 .bookmark-actions { display: flex; opacity: 0; }
 .bookmark:hover .bookmark-actions, .bookmark:focus-within .bookmark-actions { opacity: 1; }
 .bookmark-actions .icon { padding: 0 var(--space-1); }
@@ -3981,8 +4025,15 @@ a.remote-image::before {
 .snippet-list .snippet.missing span:first-child { flex: 1; text-decoration: line-through; }
 
 /* Canvas (JSON Canvas 1.0) */
-.canvas-view { display: flex; flex-direction: column; height: 100%; min-height: 0; outline: none; }
-.canvas-bar { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); background: var(--bg-side); flex-wrap: wrap; }
+.canvas-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; outline: none; }
+/* The toolbar floats over the board, so the page keeps its rounded shape. */
+.canvas-bar {
+  position: absolute; z-index: 5; top: var(--space-3); left: var(--space-3); right: var(--space-3);
+  width: fit-content; margin-inline: auto;
+  display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; justify-content: center;
+  padding: var(--space-1);
+  background: var(--bg-raised); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
+}
 .canvas-sep { width: var(--hairline); height: var(--icon-lg); background: var(--border); margin: 0 var(--space-1); }
 .canvas-zoom { min-width: 4.5em; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .canvas-viewport {
@@ -3999,6 +4050,8 @@ a.remote-image::before {
 .canvas-edge-hit { stroke: transparent; stroke-width: 14; fill: none; }
 .canvas-edge-line { stroke: var(--edge-color, var(--text-muted)); stroke-width: 2; fill: none; }
 .canvas-edge.selected .canvas-edge-line { stroke-width: 3.5; stroke: var(--text); }
+.canvas-edge-head { fill: var(--edge-color, var(--text-muted)); stroke: none; }
+.canvas-edge.selected .canvas-edge-head { fill: var(--text); }
 .canvas-edge-temp { stroke-dasharray: 6 4; stroke: var(--text-muted); }
 .canvas-edge-label { fill: var(--text); font-size: var(--ui-size); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--bg); stroke-width: var(--space-1); }
 .canvas-node {

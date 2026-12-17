@@ -464,8 +464,9 @@ export class GraphCanvas {
     if (this.follow) {
       const { w, h: hh } = this.box();
       const target = fit(this.pos, w, hh, this.opts.local ? 24 : 48, undefined, FIT_LABEL_SPACE);
-      // Ease towards the fitted view so the camera does not jump.
-      this.cam = { x: this.cam.x + (target.x - this.cam.x) * 0.25, y: this.cam.y + (target.y - this.cam.y) * 0.25, zoom: this.cam.zoom * Math.pow(target.zoom / this.cam.zoom, 0.25) };
+      // Ease towards the fitted view so the camera does not jump; once the
+      // layout has settled, land exactly on it (easing alone stops short).
+      this.cam = f.alpha < ALPHA_MIN ? target : { x: this.cam.x + (target.x - this.cam.x) * 0.25, y: this.cam.y + (target.y - this.cam.y) * 0.25, zoom: this.cam.zoom * Math.pow(target.zoom / this.cam.zoom, 0.25) };
     }
     this.requestDraw();
   }

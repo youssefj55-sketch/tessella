@@ -114,6 +114,22 @@ export function basename(path: string): string {
   return name.endsWith(".md") ? name.slice(0, -3) : name;
 }
 
+/**
+ * A file's name as shown next to its type: without its extension, which
+ * `typeBadge` shows instead (notes have no badge and no ".md").
+ */
+export function shownName(path: string): string {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const i = name.lastIndexOf(".");
+  return i > 0 ? name.slice(0, i) : name;
+}
+
+/** The small type badge ("PNG", "CANVAS") for any file that is not a note. */
+export function typeBadge(path: string): HTMLElement | null {
+  const ext = extension(path);
+  return ext && ext !== "md" ? h("span", { class: "tree-ext" }, ext) : null;
+}
+
 export function dirname(path: string): string {
   const i = path.lastIndexOf("/");
   return i < 0 ? "" : path.slice(0, i);
