@@ -48,50 +48,183 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
   autosave.value = String(s.autosaveMs);
   autosave.addEventListener("change", () => void update({ autosaveMs: Math.max(100, Math.min(10000, Number(autosave.value) || 600)) }));
 
-  const body = h(
-    "div",
-    { class: "settings" },
-    h("h3", {}, t("settings.appearance")),
-    row(t("settings.language"), select(s.language, [["auto", t("settings.languageAuto")], ["fr", "Français"], ["en", "English"]], (v) => void update({ language: v as Settings["language"] }))),
-    row(t("settings.theme"), select(s.theme, [["system", t("settings.themeSystem")], ["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]], (v) => void update({ theme: v as Settings["theme"] }))),
-    row(t("settings.fontSize"), font),
-    row(t("settings.readableWidth"), toggle(s.readableWidth, (v) => void update({ readableWidth: v }))),
-    row(t("settings.focusMode"), toggle(s.focusMode, (v) => void update({ focusMode: v }))),
-    h("h3", {}, t("settings.editor")),
-    row(t("settings.lineNumbers"), toggle(s.lineNumbers, (v) => void update({ lineNumbers: v }))),
-    row(t("settings.spellcheck"), toggle(s.spellcheck, (v) => void update({ spellcheck: v }))),
-    row(t("settings.vim"), toggle(s.vim, (v) => void update({ vim: v })), t("settings.vimHelp")),
-    row(t("settings.autosave"), autosave, t("settings.autosaveHelp")),
-    row(t("settings.exactMatch"), toggle(s.exactMatch === true, (v) => void update({ exactMatch: v })), t("settings.exactMatchHelp")),
-    ...(editKeys ? [row(t("keys.title"), h("button", { type: "button", onclick: () => editKeys() }, t("keys.customize")))] : []),
-    h("h3", {}, t("settings.git")),
-    row(
-      t("settings.gitAuto"),
-      select(
-        String(s.gitAutoCommitMinutes),
-        [["0", t("settings.gitAutoOff")], ...[...new Set([5, 15, 30, 60, s.gitAutoCommitMinutes])].filter((n) => n > 0).sort((a, b) => a - b).map((n): [string, string] => [String(n), t("settings.gitAutoEvery", { n })])],
-        (v) => void update({ gitAutoCommitMinutes: Number(v) }),
-      ),
-      t("settings.gitAutoHelp"),
-    ),
-    row(t("settings.gitAutoSync"), toggle(s.gitAutoSync, (v) => void update({ gitAutoSync: v }))),
-    row(t("settings.systemNotifications"), toggle(s.systemNotifications !== false, (v) => void update({ systemNotifications: v })), t("settings.systemNotificationsHelp")),
-    h("h3", {}, t("settings.privacy")),
-    row(t("settings.remoteMedia"), toggle(s.remoteMedia, (v) => void update({ remoteMedia: v })), t("settings.remoteMediaHelp")),
-    h("p", { class: "muted small" }, t("settings.noTelemetry")),
-  );
-  if (vault) body.append(vaultSection(vault, row, select, toggle));
-  if (snippets) body.append(snippetsSection(snippets));
-  if (plugins) body.append(pluginsSection(plugins));
-  show(t("settings.title"), body);
+  const sections: Section[] = [
+    {
+      id: "appearance",
+      title: t("settings.appearance"),
+      nodes: [
+        row(t("settings.language"), select(s.language, [["auto", t("settings.languageAuto")], ["fr", "Français"], ["en", "English"]], (v) => void update({ language: v as Settings["language"] }))),
+        row(t("settings.theme"), select(s.theme, [["system", t("settings.themeSystem")], ["light", t("settings.themeLight")], ["dark", t("settings.themeDark")]], (v) => void update({ theme: v as Settings["theme"] }))),
+        row(t("settings.fontSize"), font),
+        row(t("settings.readableWidth"), toggle(s.readableWidth, (v) => void update({ readableWidth: v }))),
+        row(t("settings.focusMode"), toggle(s.focusMode, (v) => void update({ focusMode: v }))),
+      ],
+    },
+    {
+      id: "editor",
+      title: t("settings.editor"),
+      nodes: [
+        row(t("settings.lineNumbers"), toggle(s.lineNumbers, (v) => void update({ lineNumbers: v }))),
+        row(t("settings.spellcheck"), toggle(s.spellcheck, (v) => void update({ spellcheck: v }))),
+        row(t("settings.vim"), toggle(s.vim, (v) => void update({ vim: v })), t("settings.vimHelp")),
+        row(t("settings.autosave"), autosave, t("settings.autosaveHelp")),
+        row(t("settings.exactMatch"), toggle(s.exactMatch === true, (v) => void update({ exactMatch: v })), t("settings.exactMatchHelp")),
+        ...(editKeys ? [row(t("keys.title"), h("button", { type: "button", onclick: () => editKeys() }, t("keys.customize")))] : []),
+      ],
+    },
+    {
+      id: "git",
+      title: t("settings.git"),
+      nodes: [
+        row(
+          t("settings.gitAuto"),
+          select(
+            String(s.gitAutoCommitMinutes),
+            [["0", t("settings.gitAutoOff")], ...[...new Set([5, 15, 30, 60, s.gitAutoCommitMinutes])].filter((n) => n > 0).sort((a, b) => a - b).map((n): [string, string] => [String(n), t("settings.gitAutoEvery", { n })])],
+            (v) => void update({ gitAutoCommitMinutes: Number(v) }),
+          ),
+          t("settings.gitAutoHelp"),
+        ),
+        row(t("settings.gitAutoSync"), toggle(s.gitAutoSync, (v) => void update({ gitAutoSync: v }))),
+        row(t("settings.systemNotifications"), toggle(s.systemNotifications !== false, (v) => void update({ systemNotifications: v })), t("settings.systemNotificationsHelp")),
+      ],
+    },
+    {
+      id: "privacy",
+      title: t("settings.privacy"),
+      nodes: [row(t("settings.remoteMedia"), toggle(s.remoteMedia, (v) => void update({ remoteMedia: v })), t("settings.remoteMediaHelp")), h("p", { class: "muted small" }, t("settings.noTelemetry"))],
+    },
+  ];
+  if (vault) sections.push(...vaultSections(vault, row, select, toggle));
+  if (snippets) sections.push({ id: "snippets", title: t("snippets.title"), nodes: [untitled(snippetsSection(snippets))] });
+  if (plugins) sections.push({ id: "plugins", title: t("plugins.title"), nodes: [untitled(pluginsSection(plugins))] });
+  const { body, search } = layout(sections);
+  show(t("settings.title"), body, true);
+  search.focus();
+}
+
+/** One category of the dialog: its name in the list, the page it shows. */
+interface Section {
+  id: string;
+  title: string;
+  /** Shorter name for the list, when the page's title is long. */
+  nav?: string;
+  nodes: Node[];
+  /** Class of the page, kept for the parts that style or test it. */
+  cls?: string;
+}
+
+/** The category's own page gives the title: drop the part's heading. */
+function untitled(el: HTMLElement): HTMLElement {
+  el.querySelector(":scope > h3")?.remove();
+  return el;
+}
+
+let lastSection = "appearance";
+
+/** Lower case, accents dropped, so "theme" finds "Thème". */
+const fold = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * The categories on the left, one page on the right, and a search field over
+ * the list that shows the matching settings of every page at once. The list
+ * is a vertical tab list: arrows, Home and End move between categories.
+ */
+function layout(sections: Section[]): { body: HTMLElement; search: HTMLInputElement } {
+  const uid = Math.random().toString(36).slice(2);
+  const search = h("input", { type: "search", class: "settings-search", placeholder: t("settings.search"), "aria-label": t("settings.search"), spellcheck: "false" });
+  const nav = h("div", { class: "settings-nav", role: "tablist", "aria-orientation": "vertical", "aria-label": t("settings.categories") });
+  const empty = h("p", { class: "settings-empty muted", hidden: true, role: "status" });
+  const pane = h("div", { class: "settings-pane" });
+  const tabs: HTMLButtonElement[] = [];
+  const pages: HTMLElement[] = [];
+  for (const sec of sections) {
+    const tab = h("button", { type: "button", role: "tab", class: "settings-tab", id: `set-tab-${sec.id}-${uid}`, "aria-controls": `set-page-${sec.id}-${uid}` }, sec.nav ?? sec.title);
+    const page = h("section", { class: `settings-page${sec.cls ? ` ${sec.cls}` : ""}`, role: "tabpanel", id: `set-page-${sec.id}-${uid}`, "aria-labelledby": `set-tab-${sec.id}-${uid}`, "data-section": sec.id }, h("h3", { class: "settings-page-title" }, sec.title), ...sec.nodes);
+    tab.addEventListener("click", () => {
+      if (search.value) {
+        search.value = "";
+        filter();
+      }
+      select(sec.id);
+    });
+    tabs.push(tab);
+    pages.push(page);
+    nav.append(tab);
+    pane.append(page);
+  }
+  pane.append(empty);
+  const select = (id: string, focus = false) => {
+    if (!sections.some((x) => x.id === id)) id = sections[0]!.id;
+    lastSection = id;
+    sections.forEach((sec, i) => {
+      const on = sec.id === id;
+      tabs[i]!.setAttribute("aria-selected", String(on));
+      tabs[i]!.tabIndex = on ? 0 : -1;
+      pages[i]!.hidden = !on;
+      if (on && focus) tabs[i]!.focus();
+    });
+    pane.scrollTop = 0;
+  };
+  nav.addEventListener("keydown", (e) => {
+    const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    const to = e.key === "ArrowDown" ? (i + 1) % tabs.length : e.key === "ArrowUp" ? (i - 1 + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    tabs[to]!.click();
+    tabs[to]!.focus();
+  });
+  // A search shows every page, each with only its matching settings; a page
+  // whose name matches is shown whole.
+  const filter = () => {
+    const q = fold(search.value.trim());
+    let found = 0;
+    sections.forEach((sec, i) => {
+      const page = pages[i]!;
+      const all = !q || fold(`${sec.title} ${sec.nav ?? ""}`).includes(q);
+      let any = all;
+      for (const el of page.children) {
+        if (!(el instanceof HTMLElement) || el.classList.contains("settings-page-title")) continue;
+        const show = all || fold(el.textContent ?? "").includes(q);
+        el.hidden = !show;
+        // Inside a group, keep only the matching settings unless its name matches.
+        if (el.matches("fieldset") && show && !all && !fold(el.querySelector("legend")?.textContent ?? "").includes(q)) {
+          for (const r of el.querySelectorAll<HTMLElement>(":scope > .setting")) r.hidden = !fold(r.textContent ?? "").includes(q);
+        } else if (el.matches("fieldset")) {
+          for (const r of el.querySelectorAll<HTMLElement>(":scope > .setting")) r.hidden = false;
+        }
+        if (show) any = true;
+      }
+      tabs[i]!.classList.toggle("no-match", Boolean(q) && !any);
+      if (q) page.hidden = !any;
+      if (any) found++;
+    });
+    empty.hidden = !q || found > 0;
+    empty.textContent = q && !found ? t("settings.noMatch", { q: search.value.trim() }) : "";
+    if (!q) select(lastSection);
+    else for (const tab of tabs) tab.setAttribute("aria-selected", "false");
+  };
+  search.addEventListener("input", filter);
+  search.addEventListener("keydown", (e) => {
+    // Enter or Down: to the first setting found (or the list with no search).
+    if (e.key !== "Enter" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    if (!search.value.trim()) return void tabs.find((x) => x.tabIndex === 0)?.focus();
+    const first = [...pane.querySelectorAll<HTMLElement>("input, select, textarea, button")].find((x) => !x.closest("[hidden]"));
+    first?.focus();
+  });
+  select(lastSection);
+  const body = h("div", { class: "settings" }, h("div", { class: "settings-side" }, search, nav), pane);
+  return { body, search };
 }
 
 type Row = (label: string, control: HTMLElement, help?: string) => HTMLElement;
 type Select = (value: string, options: [string, string][], on: (v: string) => void) => HTMLSelectElement;
 type Toggle = (value: boolean, on: (v: boolean) => void) => HTMLInputElement;
 
-/** Settings stored for the open vault (outside it): periodic notes and templates. */
-function vaultSection(part: VaultSettingsPart, row: Row, select: Select, toggle: Toggle): HTMLElement {
+/** Settings stored for the open vault (outside it): periodic notes, templates, attachments. */
+function vaultSections(part: VaultSettingsPart, row: Row, select: Select, toggle: Toggle): Section[] {
   const v: VaultSettings = structuredClone(part.settings);
   const save = async () => {
     await part.apply(v);
@@ -116,8 +249,8 @@ function vaultSection(part: VaultSettingsPart, row: Row, select: Select, toggle:
     void update();
     return { out, update };
   };
-  const box = h("div", { class: "settings-vault" }, datalist, h("h3", {}, t("settings.periodic")));
-  box.append(
+  const periodic: Node[] = [datalist];
+  periodic.push(
     row(
       t("settings.weekStart"),
       select(v.periodic.weekStart, [["monday", t("settings.monday")], ["sunday", t("settings.sunday")]], (x) => {
@@ -176,10 +309,10 @@ function vaultSection(part: VaultSettingsPart, row: Row, select: Select, toggle:
         }, t("settings.noTemplate"), listId),
       ),
     );
-    box.append(fieldset);
+    periodic.push(fieldset);
   }
-  box.append(
-    h("h3", {}, t("settings.templates")),
+  const stored = () => h("p", { class: "muted small" }, t("settings.vaultStored"));
+  const templates: Node[] = [
     row(
       t("settings.templateFolder"),
       text(v.templates.folder, (x) => {
@@ -202,7 +335,9 @@ function vaultSection(part: VaultSettingsPart, row: Row, select: Select, toggle:
         void save();
       }, "HH:mm"),
     ),
-    h("h3", {}, t("settings.attachments")),
+    stored(),
+  ];
+  const attachments: Node[] = [
     row(
       t("settings.attachFolder"),
       text(v.attachments.folder, (x) => {
@@ -218,7 +353,12 @@ function vaultSection(part: VaultSettingsPart, row: Row, select: Select, toggle:
         void save();
       }),
     ),
-    h("p", { class: "muted small" }, t("settings.vaultStored")),
-  );
-  return box;
+    stored(),
+  ];
+  periodic.push(stored());
+  return [
+    { id: "periodic", title: t("settings.periodic"), nav: t("settings.navPeriodic"), nodes: periodic, cls: "settings-vault" },
+    { id: "templates", title: t("settings.templates"), nav: t("settings.navTemplates"), nodes: templates, cls: "settings-vault" },
+    { id: "attachments", title: t("settings.attachments"), nav: t("settings.navAttachments"), nodes: attachments, cls: "settings-vault" },
+  ];
 }

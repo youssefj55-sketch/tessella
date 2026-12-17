@@ -22,7 +22,7 @@ export const blockHost = Facet.define<BlockHost, BlockHost | null>({ combine: (v
 export interface PreviewBlock {
   from: number;
   to: number;
-  kind: "callout" | "mermaid" | "table";
+  kind: "callout" | "mermaid" | "table" | "embed";
   src: string;
 }
 
@@ -32,9 +32,18 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w-]+)?/;
 /** A GFM table: a row with a pipe, then a delimiter row such as `|---|:--:|`. */
 const TABLE_ROW = /^ {0,3}\S.*\|/;
 const TABLE_RULE = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+/** A note (or a part of one) embedded alone on its line: `![[Note#Titre]]`.
+ * Images stay inline pictures (live preview draws them itself). */
+const EMBED_LINE = /^ {0,3}!\[\[([^\]\n|#]*)(?:#[^\]\n|]*)?(?:\|[^\]\n]*)?\]\]\s*$/;
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
+/** True for a line drawn whole as an embedded note (see findPreviewBlocks). */
+export function isEmbedLine(text: string): boolean {
+  const m = EMBED_LINE.exec(text);
+  return m !== null && !IMAGE_FILE.test(m[1]!.trim());
+}
 const cells = (text: string) => text.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").length;
 
-/** Callouts and Mermaid blocks of a document, outside other code blocks. */
+/** Callouts, tables, Mermaid blocks and note embeds of a document, outside other code blocks. */
 export function findPreviewBlocks(doc: Text): PreviewBlock[] {
   const out: PreviewBlock[] = [];
   let n = 1;
@@ -60,6 +69,11 @@ export function findPreviewBlocks(doc: Text): PreviewBlock[] {
       const last = doc.line(end);
       out.push({ from: line.from, to: last.to, kind: "table", src: doc.sliceString(line.from, last.to) });
       n = end + 1;
+      continue;
+    }
+    if (isEmbedLine(line.text)) {
+      out.push({ from: line.from, to: line.to, kind: "embed", src: line.text });
+      n++;
       continue;
     }
     if (CALLOUT.test(line.text)) {
@@ -205,7 +219,7 @@ class BlockWidget extends WidgetType {
     return true;
   }
   override get estimatedHeight(): number {
-    return this.kind === "mermaid" ? 200 : this.kind === "table" ? 32 * (this.src.split("\n").length - 1) : 60;
+    return this.kind === "mermaid" ? 200 : this.kind === "table" ? 32 * (this.src.split("\n").length - 1) : this.kind === "embed" ? 120 : 60;
   }
 }
 

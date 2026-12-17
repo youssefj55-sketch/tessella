@@ -3,6 +3,7 @@
 
 import { countText } from "./ui/count";
 import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Bookmark, type Settings, type SwitchItem, type SyncStatus, type UriOutcome, type VaultSettings } from "./api";
+import { LinkNames } from "./editor/linknames";
 import * as commands from "./commands";
 import { rank, setExactMatch } from "./fuzzy";
 import { currentLanguage, setLanguage, t } from "./i18n";
@@ -550,6 +551,15 @@ export class App implements NoteHost, PanelHost {
     const same = this.listing.files.filter((f) => f.path.slice(f.path.lastIndexOf("/") + 1).replace(/\.md$/, "") === (path.endsWith(".md") ? base : file.replace(/\.md$/, "")));
     if (same.length <= 1) return path.endsWith(".md") ? base : file;
     return name;
+  }
+
+  private names: { files: FileInfo[]; names: LinkNames } | null = null;
+
+  linkInfo(target: string): { label: string; path: string | null } {
+    const files = this.listing.files;
+    if (this.names?.files !== files) this.names = { files, names: new LinkNames(files.map((f) => f.path)) };
+    const names = this.names.names;
+    return { label: names.label(target), path: names.resolve(target, this.current()?.path ?? "") };
   }
 
   async resolveFile(target: string): Promise<string | null> {

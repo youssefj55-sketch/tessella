@@ -5,6 +5,7 @@
 
 import { t } from "../i18n";
 import { basename, clear, h } from "./dom";
+import { placeTip } from "./tooltip";
 
 export interface HoverHost {
   /** Vault path of a link target, or null when it is not a note. */
@@ -173,7 +174,12 @@ export class HoverPreview {
     this.el.append(title, body);
     this.anchor = anchor;
     this.el.hidden = false;
-    this.place(at);
+    const below = this.place(at);
+    // The link's tooltip (its full path) goes on the other side of the card.
+    if (anchor) {
+      anchor.dataset.tipSide = below ? "above" : "below";
+      placeTip();
+    }
     if (sub) {
       const line = findSubLine(text.split("\n"), sub);
       const el = line >= 0 ? body.querySelector<HTMLElement>(`[data-line="${line}"]`) : null;
@@ -186,7 +192,8 @@ export class HoverPreview {
     return true;
   }
 
-  private place(at: DOMRect): void {
+  /** Puts the card under `at` or over it; true when under. */
+  private place(at: DOMRect): boolean {
     const w = Math.min(420, window.innerWidth - 16);
     const below = window.innerHeight - at.bottom;
     const left = Math.max(8, Math.min(at.left, window.innerWidth - w - 8));
@@ -196,11 +203,12 @@ export class HoverPreview {
       this.el.style.top = `${at.bottom + 6}px`;
       this.el.style.bottom = "";
       this.el.style.maxHeight = `${Math.min(340, Math.max(160, below - 16))}px`;
-    } else {
-      this.el.style.top = "";
-      this.el.style.bottom = `${window.innerHeight - at.top + 6}px`;
-      this.el.style.maxHeight = `${Math.min(340, Math.max(160, at.top - 16))}px`;
+      return true;
     }
+    this.el.style.top = "";
+    this.el.style.bottom = `${window.innerHeight - at.top + 6}px`;
+    this.el.style.maxHeight = `${Math.min(340, Math.max(160, at.top - 16))}px`;
+    return false;
   }
 }
 

@@ -14,7 +14,7 @@ export default tseslint.config(
   {
     // The end-to-end runner is a Node script that reports to the terminal.
     files: ["e2e/**/*.mjs", "scripts/**/*.mjs"],
-    languageOptions: { globals: { process: "readonly", console: "readonly", fetch: "readonly", Buffer: "readonly", setTimeout: "readonly" } },
+    languageOptions: { globals: { process: "readonly", console: "readonly", fetch: "readonly", AbortSignal: "readonly", Buffer: "readonly", setTimeout: "readonly" } },
     rules: { "no-console": "off" },
   },
 );

@@ -7,6 +7,7 @@ import { t, formatTime, currentLanguage } from "../i18n";
 import { basename, clear, dirname, h, highlightedReadable } from "./dom";
 import { excerpt, outgoingEntries, readable, type OutEntry, type Piece } from "./linkentries";
 import { confirm, notice, prompt } from "./modal";
+import { openMenu } from "./menu";
 import type { NoteView } from "./note";
 import { footnotes } from "./footnotes";
 
@@ -137,6 +138,9 @@ export function byteToIndex(text: string, byte: number): number {
   return i;
 }
 
+/** Excerpts shown at first under each note found. */
+export const SEARCH_EXCERPTS = 3;
+
 export class SearchPanel implements Panel {
   readonly id = "search";
   readonly el: HTMLElement;
@@ -144,7 +148,8 @@ export class SearchPanel implements Panel {
   private results: HTMLElement;
   private summary: HTMLElement;
   private sort: HTMLSelectElement;
-  private explain: HTMLInputElement;
+  private explaining = false;
+  private help: HTMLElement;
   private explained: HTMLElement;
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -166,15 +171,37 @@ export class SearchPanel implements Panel {
     });
     const repl = host.replaceInVault ? h("button", { type: "button", class: "icon", "aria-label": t("cmd.vault-replace"), title: t("cmd.vault-replace") }, icon("replace")) : null;
     repl?.addEventListener("click", () => host.replaceInVault?.(this.input.value.trim()));
-    this.explain = h("input", { type: "checkbox" });
-    this.explain.addEventListener("change", () => void this.refresh());
+    // Syntax help and the query's explanation are options of the search, in one menu.
+    this.help = h("pre", { class: "search-help", hidden: true }, t("search.help"));
     this.explained = h("p", { class: "search-explain muted small", hidden: true });
+    const options = h("button", { type: "button", class: "icon", "aria-label": t("search.options"), title: t("search.options"), "aria-haspopup": "menu", "aria-expanded": "false" }, icon("more"));
+    options.addEventListener("click", () => {
+      const r = options.getBoundingClientRect();
+      options.setAttribute("aria-expanded", "true");
+      openMenu(
+        [
+          { id: "search-help", label: t("search.helpTitle"), checked: !this.help.hidden, run: () => (this.help.hidden = !this.help.hidden) },
+          {
+            id: "search-explain",
+            label: t("search.explain"),
+            checked: this.explaining,
+            run: () => {
+              this.explaining = !this.explaining;
+              void this.refresh();
+            },
+          },
+        ],
+        r.right - 220,
+        r.bottom + 4,
+        t("search.options"),
+        () => options.setAttribute("aria-expanded", "false"),
+      );
+    });
     this.el = h(
       "div",
       { class: "panel search-panel" },
-      h("div", { class: "panel-toolbar" }, this.input, this.sort, mark, repl),
-      h("details", { class: "search-help" }, h("summary", {}, t("search.helpTitle")), h("pre", {}, t("search.help"))),
-      h("label", { class: "search-explain-toggle small" }, this.explain, ` ${t("search.explain")}`),
+      h("div", { class: "panel-toolbar" }, this.input, this.sort, mark, repl, options),
+      this.help,
       this.explained,
       this.summary,
       this.results,
@@ -210,7 +237,7 @@ export class SearchPanel implements Panel {
       this.summary.textContent = "";
       return;
     }
-    if (this.explain.checked) {
+    if (this.explaining) {
       api.explainQuery(q, currentLanguage() === "fr").then(
         (text) => {
           if (mine !== this.seq) return;
@@ -220,7 +247,6 @@ export class SearchPanel implements Panel {
         () => undefined,
       );
     }
-    const start = performance.now();
     let res;
     try {
       res = await api.search(q, this.sort.value as Sort, 300);
@@ -231,13 +257,22 @@ export class SearchPanel implements Panel {
       return;
     }
     if (mine !== this.seq) return;
-    const ms = performance.now() - start;
-    this.summary.textContent = t("search.count", { n: res.total, ms: ms.toFixed(0) });
+    this.summary.textContent = t("search.count", { n: res.total });
     clear(this.results);
     for (const hit of res.hits) {
       const lines = h("div", { class: "result-lines" });
-      for (const m of hit.matches.slice(0, 8)) {
-        lines.append(lineButton("", (e) => void this.host.open(hit.path, { line: m.line, newTab: e.ctrlKey }), highlightedReadable(m.text, m.spans, readable)));
+      const line = (m: (typeof hit.matches)[number]) => lineButton("", (e) => void this.host.open(hit.path, { line: m.line, newTab: e.ctrlKey }), highlightedReadable(m.text, m.spans, readable));
+      // Three excerpts per note; the rest on demand.
+      for (const m of hit.matches.slice(0, SEARCH_EXCERPTS)) lines.append(line(m));
+      const rest = hit.matches.slice(SEARCH_EXCERPTS);
+      if (rest.length) {
+        const more = h("button", { type: "button", class: "link-more" }, t("search.moreLines", { n: rest.length }));
+        more.addEventListener("click", () => {
+          const added = rest.map(line);
+          more.replaceWith(...added);
+          added[0]?.focus();
+        });
+        lines.append(more);
       }
       const title = h("button", { type: "button", class: "result-file" }, basename(hit.path), h("span", { class: "result-path" }, hit.path.includes("/") ? ` ${hit.path.slice(0, hit.path.lastIndexOf("/"))}` : ""));
       title.addEventListener("click", (e) => void this.host.open(hit.path, { newTab: e.ctrlKey }));

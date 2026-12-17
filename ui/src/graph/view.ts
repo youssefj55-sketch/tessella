@@ -10,7 +10,7 @@
 import type { GraphData, GraphPrefs } from "../api";
 import { t } from "../i18n";
 import { h } from "../ui/dom";
-import { type Camera, fit, toWorld, zoomAt } from "./camera";
+import { type Camera, fit, FIT_LABEL_SPACE, toWorld, zoomAt } from "./camera";
 import type { LayoutFrame } from "./engine";
 import { ALPHA_MIN, type Forces, seedPosition } from "./layout";
 import { placeLabels } from "./labels";
@@ -345,7 +345,7 @@ export class GraphCanvas {
 
   fitNow(): void {
     const { w, h: hh } = this.box();
-    this.cam = fit(this.pos, w, hh, this.opts.local ? 24 : 48);
+    this.cam = fit(this.pos, w, hh, this.opts.local ? 24 : 48, undefined, FIT_LABEL_SPACE);
     this.requestDraw();
   }
 
@@ -463,7 +463,7 @@ export class GraphCanvas {
     this.renderer.setPositions(this.pos);
     if (this.follow) {
       const { w, h: hh } = this.box();
-      const target = fit(this.pos, w, hh, this.opts.local ? 24 : 48);
+      const target = fit(this.pos, w, hh, this.opts.local ? 24 : 48, undefined, FIT_LABEL_SPACE);
       // Ease towards the fitted view so the camera does not jump.
       this.cam = { x: this.cam.x + (target.x - this.cam.x) * 0.25, y: this.cam.y + (target.y - this.cam.y) * 0.25, zoom: this.cam.zoom * Math.pow(target.zoom / this.cam.zoom, 0.25) };
     }

@@ -58,6 +58,7 @@ les espacements sont les mêmes dans les deux, seules les couleurs changent.
 | `--field` | fond des champs, des boutons et des cartes |
 | `--field-line` | contour d'un champ survolé, d'une étiquette |
 | `--seg-bg` | fond du contrôle segmenté (Aperçu en direct, Source, Lecture) |
+| `--pill-bg` | fond des valeurs de propriétés affichées en pastilles |
 | `--seg-active` | segment choisi |
 | `--seg-shadow` | ombre du segment choisi (mode clair) |
 | `--btn-strong-bg` | fond du bouton principal d'une fenêtre |
@@ -135,7 +136,7 @@ Tout est réglé sur une grille de 4 px.
 | `--icon-xs`, `--icon-sm`, `--icon`, `--icon-lg`, `--icon-glyph`, `--hero-icon` | icônes de 12, 14, 16 et 20 px, glyphe de 16 px, grande icône d'un écran vide (96 px) |
 | `--sidebar-width`, `--sidebar-min`, `--sidebar-min-narrow`, `--sidebar-max-narrow` | largeur des panneaux latéraux et ses bornes, en fenêtre large et étroite |
 | `--tab-min`, `--tab-max` | largeurs minimale et maximale d'un onglet |
-| `--welcome-width`, `--modal-width`, `--modal-wide`, `--palette-width`, `--menu-min`, `--notice-max`, `--tip-max`, `--panel-min` | largeurs de l'accueil, des fenêtres, de la palette, des menus, des notifications, des infobulles et d'un panneau |
+| `--welcome-width`, `--modal-width`, `--modal-wide`, `--palette-width`, `--menu-min`, `--notice-max`, `--tip-max`, `--panel-min`, `--settings-nav` | largeurs de l'accueil, des fenêtres, de la palette, des menus, des notifications, des infobulles, d'un panneau et de la liste des réglages |
 | `--prop-key-min`, `--prop-key-col`, `--prop-key-max` | colonne des noms de propriétés |
 | `--card-min`, `--kanban-column`, `--calendar-cell`, `--floating-panel`, `--view-min` | cartes, colonnes de kanban, cases de calendrier, panneaux flottants et largeur minimale des vues |
 | `--canvas-min`, `--canvas-notice` | largeur minimale d'une carte du Canvas et de son message |

@@ -34,6 +34,13 @@ describe("block preview", () => {
     ]);
     // A table: header, delimiter and rows, up to the first line without a pipe.
     expect(findPreviewBlocks(Text.of(["Texte", "| a | b |", "|---|--:|", "| 1 | 2 |", "", "x | y", "---"])).map((b) => [b.kind, b.src])).toEqual([["table", "| a | b |\n|---|--:|\n| 1 | 2 |"]]);
+    // A note or a part of one embedded alone on its line; not a picture, not an embed inside a sentence.
+    expect(
+      findPreviewBlocks(Text.of(["![[Plan Atlas#Jalons]]", "![[Livres]]  ", "![[carte.png|240]]", "Voir ![[Livres]] ici", "- ![[Livres]]", "```", "![[Code]]", "```"])).map((b) => [b.kind, b.src]),
+    ).toEqual([
+      ["embed", "![[Plan Atlas#Jalons]]"],
+      ["embed", "![[Livres]]  "],
+    ]);
     // An unclosed fence hides everything after it.
     expect(findPreviewBlocks(Text.of(["```", "> [!note] x"]))).toEqual([]);
   });

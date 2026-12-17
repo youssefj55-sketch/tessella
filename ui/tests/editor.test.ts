@@ -10,12 +10,15 @@ import { bodyStart, setHeading, toggleTask, toggleWrap, insertLink } from "../sr
 import { getStyleTags } from "@lezer/highlight";
 import { hashtag } from "../src/editor/syntax";
 import { linkCompletion, tagCompletion, type CompletionSource } from "../src/editor/complete";
+import { LinkNames } from "../src/editor/linknames";
+
+const NAMES = new LinkNames(["Projets/Atlas/Plan Atlas.md", "Note.md", "A/Twin.md", "B/Twin.md", "Accueil.md", "carte.png"]);
 
 function state(doc: string, cursor = 0) {
   const s = EditorState.create({
     doc,
     selection: EditorSelection.cursor(cursor),
-    extensions: [markdown({ base: markdownLanguage, extensions: [tessellaMarkdown] }), previewHost.of({ openLink: () => undefined, openUrl: () => undefined, resolveFile: async () => null, remoteMedia: () => false })],
+    extensions: [markdown({ base: markdownLanguage, extensions: [tessellaMarkdown] }), previewHost.of({ openLink: () => undefined, openUrl: () => undefined, resolveFile: async () => null, remoteMedia: () => false, linkInfo: (t) => ({ label: NAMES.label(t), path: NAMES.resolve(t) }) })],
   });
   ensureSyntaxTree(s, s.doc.length, 5000);
   return s;
@@ -130,6 +133,20 @@ describe("properties block", () => {
   });
 });
 
+describe("link names", () => {
+  it("resolves like the vault index and names links by their note", () => {
+    expect(NAMES.resolve("Plan Atlas")).toBe("Projets/Atlas/Plan Atlas.md");
+    expect(NAMES.resolve("atlas/plan atlas")).toBe("Projets/Atlas/Plan Atlas.md");
+    expect(NAMES.resolve("Twin", "B/x.md")).toBe("B/Twin.md");
+    expect(NAMES.resolve("Twin")).toBe("A/Twin.md");
+    expect(NAMES.resolve("carte.png")).toBe("carte.png");
+    expect(NAMES.resolve("Missing")).toBeNull();
+    expect(NAMES.label("Projets/Atlas/Plan Atlas")).toBe("Plan Atlas");
+    expect(NAMES.label("B/Twin")).toBe("B/Twin");
+    expect(NAMES.label("Note.md")).toBe("Note");
+  });
+});
+
 describe("live preview", () => {
   it("hides markup away from the cursor and shows it on the cursor's line", () => {
     const doc = "# Title\n\nSome **bold** and [[Note|alias]] and [web](https://x.org) or <https://y.org>.\n\n- [x] done\n- item\n1. first\n\n$a+b$";
@@ -149,6 +166,10 @@ describe("live preview", () => {
     // Any other mark than a space is a done task too, as Obsidian counts it.
     const marks = "- [/] doing\n- [-] dropped\n- [ ] open\n- [[Note]] link\n\nend";
     expect(decoText(marks, marks.length)).toBe("<x> doing\n<x> dropped\n<_> open\n<w> <Note> link\n\nend");
+    // A link shows the note's name, not the path written in the file; the
+    // path stays when two notes share the name.
+    const paths = "[[Projets/Atlas/Plan Atlas#Jalons]] [[Projets/Atlas/Plan Atlas]] [[A/Twin]] [[Accueil|Home]] [[Nowhere/Gone]]\n\nend";
+    expect(decoText(paths, paths.length)).toBe("<Plan Atlas › Jalons> <Plan Atlas> <A/Twin> <Home> <Gone>\n\nend");
     // Source mode never hides anything.
     expect(decoText(doc, doc.length, false)).toBe(doc);
   });

@@ -29,8 +29,14 @@ export function zoomAt(c: Camera, w: number, h: number, sx: number, sy: number, 
   return { zoom, x: wx - (sx - w / 2) / zoom, y: wy - (sy - h / 2) / zoom };
 }
 
-/** A camera showing every position (interleaved x, y), with a margin in pixels. */
-export function fit(pos: Float32Array, w: number, h: number, margin = 40, only?: ArrayLike<number>): Camera {
+/** The fitted view never zooms in further than this: a few notes stay a readable size. */
+export const FIT_MAX_ZOOM = 3;
+/** Room kept under the lowest node for its name (pixels). */
+export const FIT_LABEL_SPACE = 20;
+
+/** A camera showing every position (interleaved x, y), with a margin in pixels
+ * and room for the names under the lowest nodes. */
+export function fit(pos: Float32Array, w: number, h: number, margin = 40, only?: ArrayLike<number>, labelSpace = 0): Camera {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -49,6 +55,6 @@ export function fit(pos: Float32Array, w: number, h: number, margin = 40, only?:
   if (x0 === Infinity) return { x: 0, y: 0, zoom: 1 };
   const bw = Math.max(x1 - x0, 1);
   const bh = Math.max(y1 - y0, 1);
-  const zoom = clampZoom(Math.min(Math.max(w - 2 * margin, 10) / bw, Math.max(h - 2 * margin, 10) / bh, 2));
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom };
+  const zoom = clampZoom(Math.min(Math.max(w - 2 * margin, 10) / bw, Math.max(h - 2 * margin - labelSpace, 10) / bh, FIT_MAX_ZOOM));
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + labelSpace / 2 / zoom, zoom };
 }

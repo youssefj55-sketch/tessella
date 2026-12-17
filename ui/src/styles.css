@@ -85,6 +85,7 @@
   --notice-max: 420px;
   --tip-max: 320px;
   --panel-min: 320px;
+  --settings-nav: 200px;
   --prop-key-min: 70px;
   --prop-key-col: 96px;
   --prop-key-max: 200px;
@@ -148,6 +149,8 @@
   --sep: rgba(0, 0, 0, 0.06);
   --sep-strong: rgba(0, 0, 0, 0.12);
   --seg-bg: rgba(0, 0, 0, 0.025);
+  /* Property values shown as pills: a fill that reads on the page. */
+  --pill-bg: rgba(0, 0, 0, 0.075);
   --seg-active: #ffffff;
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
   --field: rgba(0, 0, 0, 0.04);
@@ -183,7 +186,7 @@
   --graph-attachment: #b07d2b;
   --graph-unresolved: #b9b4a8;
   --graph-tag: #2e9a6a;
-  --graph-line: rgba(43, 42, 40, 0.3);
+  --graph-line: rgba(43, 42, 40, 0.55);
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.1);
   /* JSON Canvas preset colours 1 to 6. */
   --canvas-color-1: #e5484d;
@@ -209,6 +212,7 @@
   --sep: rgba(255, 255, 255, 0.05);
   --sep-strong: rgba(255, 255, 255, 0.12);
   --seg-bg: rgba(255, 255, 255, 0.025);
+  --pill-bg: rgba(255, 255, 255, 0.11);
   --seg-active: rgba(255, 255, 255, 0.12);
   --seg-shadow: none;
   --field: rgba(255, 255, 255, 0.05);
@@ -234,7 +238,7 @@
   --graph-attachment: #e0b15a;
   --graph-unresolved: #5d6068;
   --graph-tag: #5fcf98;
-  --graph-line: rgba(225, 226, 228, 0.2);
+  --graph-line: rgba(225, 226, 228, 0.45);
   --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-page: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.32);
   --wc: rgba(255, 255, 255, 0.16);
@@ -257,6 +261,7 @@
     --sep: rgba(255, 255, 255, 0.05);
     --sep-strong: rgba(255, 255, 255, 0.12);
     --seg-bg: rgba(255, 255, 255, 0.025);
+    --pill-bg: rgba(255, 255, 255, 0.11);
     --seg-active: rgba(255, 255, 255, 0.12);
     --seg-shadow: none;
     --field: rgba(255, 255, 255, 0.05);
@@ -282,7 +287,7 @@
     --graph-attachment: #e0b15a;
     --graph-unresolved: #5d6068;
     --graph-tag: #5fcf98;
-    --graph-line: rgba(225, 226, 228, 0.2);
+    --graph-line: rgba(225, 226, 228, 0.45);
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-page: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.32);
     --wc: rgba(255, 255, 255, 0.16);
@@ -1026,31 +1031,34 @@ mark {
   padding-left: calc(var(--level, 0) * var(--space-3-5));
 }
 
-/* Search: help, the explain switch, the count and the results share one left edge. */
+/* Search: the field, the sort, the help, the count and the results share one left edge. */
 .search-help,
-.search-explain-toggle,
 .search-explain {
-  display: block;
+  margin: 0 0 var(--space-2);
   padding: 0 var(--space-1);
 }
 
 .search-panel .panel-summary {
-  padding-left: var(--space-1);
-  padding-right: var(--space-1);
+  padding: var(--space-1);
 }
 
-.search-help summary {
-  font-size: var(--ui-small);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.search-help pre {
+pre.search-help {
   font: var(--ui-small)/1.5 var(--font-mono);
   background: var(--bg-code);
   padding: var(--space-2);
   border-radius: var(--radius);
   white-space: pre-wrap;
+}
+
+/* One gap between excerpts, whatever their length. */
+.result-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.result-lines > .link-more {
+  margin-left: var(--space-3);
 }
 
 /* ---------- Explorer ---------- */
@@ -1848,6 +1856,11 @@ button.empty-find kbd {
   text-underline-offset: var(--rule);
 }
 
+/* A note still to create: same colour, dashed underline, as in reading. */
+.cm-wikilink-missing {
+  text-decoration-style: dashed;
+}
+
 .cm-embed-link::before {
   content: "↳ ";
   color: var(--text-muted);
@@ -2618,7 +2631,6 @@ input[type="radio"]:disabled {
   padding: var(--space-4);
 }
 
-.modal > .settings,
 .modal > .about,
 .modal > table {
   padding: 0 var(--space-4) var(--space-4);
@@ -2654,6 +2666,70 @@ input[type="radio"]:disabled {
   font-size: var(--ui-size);
   color: var(--text-muted);
   text-transform: uppercase;
+}
+
+/* Settings: the categories on the left, under the search; one page on the right. */
+/* The same height for every category, so the dialog doesn't jump. */
+.modal:has(> .settings) {
+  height: 72vh;
+}
+
+.modal > .settings {
+  display: grid;
+  grid-template-columns: var(--settings-nav) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+
+.settings-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-4) var(--space-4);
+  border-right: var(--hairline) solid var(--sep);
+  overflow: auto;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.settings-tab {
+  background: none;
+  text-align: start;
+  min-height: var(--control-lg);
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+
+.settings-tab:hover {
+  background: var(--bg-hover);
+}
+
+.settings-tab[aria-selected="true"] {
+  background: var(--bg-select);
+}
+
+/* While searching, the categories with nothing found step back. */
+.settings-tab.no-match {
+  color: var(--text-muted);
+}
+
+.settings-pane {
+  overflow: auto;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.settings-page:not([hidden]) ~ .settings-page:not([hidden]) {
+  border-top: var(--hairline) solid var(--sep);
+  margin-top: var(--space-4);
+}
+
+.settings-empty {
+  padding: var(--space-4) 0;
 }
 
 .shortcuts {
@@ -2835,7 +2911,7 @@ input[type="radio"]:disabled {
 .cm-prop-pill {
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--seg-bg);
+  background: var(--pill-bg);
   font-size: var(--ui-small);
   line-height: var(--icon-lg);
 }
@@ -3968,9 +4044,14 @@ a.remote-image::before {
 /* PDF export: only the note is printed */
 .print-root { display: none; }
 @media print {
+  /* The app's window does not scroll; the printed note must run over as many pages as it needs. */
+  html:has(body.printing), body.printing { height: auto; overflow: visible; }
   body.printing > *:not(.print-root) { display: none !important; }
   body.printing .print-root { display: block; color: var(--print-text); background: var(--paper); max-width: none; padding: 0; }
   body.printing .print-root a { color: var(--print-text); }
+  /* Plain glyphs only: the PDF keeps no text for Inter's alternates (a hyphen
+     between digits, tabular figures), so they could not be copied or searched. */
+  body.printing .print-root, body.printing .print-root * { font-feature-settings: "calt" 0; font-variant-numeric: normal; }
   body.printing .print-root pre, body.printing .print-root img, body.printing .print-root table, body.printing .print-root figure { break-inside: avoid; }
   body.printing .print-root h1, body.printing .print-root h2, body.printing .print-root h3 { break-after: avoid; }
   @page { margin: 18mm; }

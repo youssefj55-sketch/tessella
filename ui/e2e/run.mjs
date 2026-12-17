@@ -415,18 +415,24 @@ try {
     await until("removed from the tree", () => exec("return !document.querySelector(\".tree [data-path='Piste neuve.md']\")"));
   });
 
-  await test("search finds text and shows the time", async () => {
+  await test("search finds text and shows the count", async () => {
     await chord([CTRL, SHIFT], "f");
     await until("search panel", () => exec("return document.activeElement?.type === 'search'"));
     await keys("rapide");
     await until("hit", () => exec("return document.querySelector('.search-panel .result-file')?.textContent.startsWith('Idées')"));
     const summary = await exec("return document.querySelector('.panel-summary').textContent");
-    if (!/1 note/.test(summary)) throw new Error(summary);
+    if (summary !== "1 note") throw new Error(summary);
     await shot("search");
-    // The query in words (F80).
-    await exec("document.querySelector('.search-explain-toggle input').click(); return true;");
+    // The query in words (F80), from the options menu.
+    const explain = async () => {
+      await click(".search-panel .panel-toolbar button[aria-haspopup=menu]");
+      await until("options menu", () => exec("return document.querySelector('.menu [data-id=search-explain]') !== null"));
+      await click(".menu [data-id=search-explain]");
+    };
+    await explain();
     await until("explained", () => exec("const p = document.querySelector('.search-explain'); return !p.hidden && /rapide/.test(p.textContent)"));
-    await exec("document.querySelector('.search-explain-toggle input').click(); return true;");
+    await explain();
+    await until("explanation hidden", () => exec("return document.querySelector('.search-explain').hidden"));
   });
 
   await test("renaming a note (F2) updates links in other notes", async () => {
@@ -541,6 +547,31 @@ try {
     await until("saved", () => existsSync(join(vault, "Liens.md")) && read("Liens.md").trim() === "Voir [[Roadmap]] et [[Alias|Point fixe]].", 6000).catch((e) => {
       throw new Error(`${e.message}: ${JSON.stringify(existsSync(join(vault, "Liens.md")) ? read("Liens.md") : null)}`);
     });
+  });
+
+  await test("a link shows the note's name, its path in the tooltip, the file unchanged", async () => {
+    mkdirSync(join(vault, "Projets/Atlas"), { recursive: true });
+    write("Projets/Atlas/Plan Atlas.md", "# Plan Atlas\n\n## Jalons\n\nMars.\n");
+    const text = "# Chemins\n\nVoir [[Projets/Atlas/Plan Atlas#Jalons]] et [[Projets/Atlas/Plan Atlas]], puis [[Nulle part]].\n\n![[Projets/Atlas/Plan Atlas#Jalons]]\n\nFin.\n";
+    write("Chemins.md", text);
+    await until("Chemins listed", () => exec("return !!document.querySelector(\".tree [data-path='Chemins.md']\")"));
+    await click(".tree [data-path='Chemins.md']");
+    await until("Chemins", () => exec("return document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent === 'Chemins'"));
+    await click(".note-view:not([hidden]) .cm-content");
+    await keys("^\uE010");
+    const live = await until("links drawn", () => exec("const l = [...document.querySelectorAll('.note-view:not([hidden]) .cm-wikilink')]; return l.length === 3 && l.map((x) => [x.textContent, x.dataset.tip ?? '', x.classList.contains('cm-wikilink-missing')])"));
+    const want = [["Plan Atlas › Jalons", "Projets/Atlas/Plan Atlas › Jalons", false], ["Plan Atlas", "Projets/Atlas/Plan Atlas", false], ["Nulle part", "", true]];
+    if (JSON.stringify(live) !== JSON.stringify(want)) throw new Error(`live preview: ${JSON.stringify(live)}`);
+    // Dashed underline for the missing note, in live preview as in reading.
+    const style = await exec("return getComputedStyle(document.querySelector('.note-view:not([hidden]) .cm-wikilink-missing')).textDecorationStyle");
+    if (style !== "dashed") throw new Error(`underline ${style}`);
+    // A note embedded alone on its line is drawn whole, as in reading.
+    await until("embed drawn", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-block-embed')?.textContent.includes('Mars.')"));
+    await keys("^e");
+    const reading = await until("reading", () => exec("const r = document.querySelector('.note-view:not([hidden]) .reading'); const l = r && !r.hidden ? [...r.querySelectorAll('a.internal-link')].filter((x) => !x.closest('.embed')) : []; return l.length === 3 && l.map((x) => [x.textContent, x.getAttribute('title') ?? x.dataset.tip ?? '', getComputedStyle(x).textDecorationStyle])"));
+    if (reading[0][0] !== "Plan Atlas › Jalons" || reading[1][0] !== "Plan Atlas" || reading[1][1] !== "Projets/Atlas/Plan Atlas" || reading[2][2] !== "dashed") throw new Error(`reading: ${JSON.stringify(reading)}`);
+    await keys("^e");
+    if (read("Chemins.md") !== text) throw new Error("the file changed");
   });
 
   await test("moving a note to a folder keeps the links to it working", async () => {

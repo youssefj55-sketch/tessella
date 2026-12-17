@@ -7,6 +7,8 @@ import { Facet, StateField, type EditorState, type Range } from "@codemirror/sta
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { splitWiki } from "./syntax";
 import { t } from "../i18n";
+import { blockPreview, isEmbedLine } from "./blockpreview";
+import { refreshQueries } from "./querypreview";
 
 export interface PreviewHost {
   /** Open a note by link target; `newTab` for Ctrl+click or middle click. */
@@ -17,6 +19,9 @@ export interface PreviewHost {
   resolveFile(target: string): Promise<string | null>;
   /** Load images from the internet. */
   remoteMedia(): boolean;
+  /** What a wikilink without its own words shows (the note's name), and the
+   * path it leads to, or null when no file answers to it. */
+  linkInfo?(target: string): { label: string; path: string | null };
 }
 
 export const previewHost = Facet.define<PreviewHost, PreviewHost | null>({ combine: (v) => v[0] ?? null });
@@ -29,15 +34,19 @@ const KEEP_WHOLE = 32;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 
 class LinkWidget extends WidgetType {
-  constructor(readonly text: string, readonly target: string, readonly sub: string | null, readonly embed: boolean) {
+  constructor(readonly text: string, readonly target: string, readonly sub: string | null, readonly embed: boolean, readonly tip: string | null, readonly missing: boolean) {
     super();
   }
   override eq(o: LinkWidget): boolean {
-    return o.text === this.text && o.target === this.target && o.sub === this.sub && o.embed === this.embed;
+    return o.text === this.text && o.target === this.target && o.sub === this.sub && o.embed === this.embed && o.tip === this.tip && o.missing === this.missing;
   }
   toDOM(): HTMLElement {
     const a = document.createElement("span");
     a.className = this.embed ? "cm-wikilink cm-embed-link" : "cm-wikilink";
+    // A note still to create: same colour, dashed underline (as in reading).
+    if (this.missing) a.classList.add("cm-wikilink-missing");
+    // The full path, when the text shows only the note's name.
+    if (this.tip && this.tip !== this.text) a.dataset.tip = this.tip;
     // A short link (a date, a name) is never cut in the middle (DESIGN.md §2).
     if (this.text.length <= KEEP_WHOLE) a.classList.add("keep-whole");
     a.textContent = this.text;
@@ -295,12 +304,20 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
             if (!targetNode) return false;
             const inner = doc.sliceString(targetNode.from, node.node.getChild("WikiAlias")?.to ?? targetNode.to);
             const { target, sub, alias } = splitWiki(inner);
+            // A note embedded alone on its line is drawn whole by the block preview.
+            if (name === "Embed" && state.field(blockPreview, false) && isEmbedLine(doc.lineAt(node.from).text)) return false;
             if (name === "Embed" && IMAGE_EXT.test(target)) {
               const width = alias && /^\d+(x\d+)?$/.test(alias) ? parseInt(alias, 10) : null;
               out.push(Decoration.replace({ widget: new ImageWidget(target, alias ?? target, true, width) }).range(node.from, node.to));
             } else {
-              const text = alias ?? (sub ? (target ? `${target} › ${sub.replace(/^\^/, "")}` : sub.replace(/^\^/, "")) : target);
-              out.push(Decoration.replace({ widget: new LinkWidget(text, target, sub, name === "Embed") }).range(node.from, node.to));
+              const info = target ? host?.linkInfo?.(target) : undefined;
+              const shownTarget = info?.label ?? target;
+              const part = sub?.replace(/^\^/, "") ?? null;
+              const text = alias ?? (part ? (target ? `${shownTarget} › ${part}` : part) : shownTarget);
+              const path = info?.path?.replace(/\.md$/, "") ?? null;
+              // As in the reading view: the full path, for a note in a folder.
+              const tip = path?.includes("/") ? (part ? `${path} › ${part}` : path) : null;
+              out.push(Decoration.replace({ widget: new LinkWidget(text, target, sub, name === "Embed", tip, info !== undefined && info.path === null) }).range(node.from, node.to));
             }
             return false;
           }
@@ -418,7 +435,9 @@ export function livePreview(live: boolean) {
         });
       }
       update(u: ViewUpdate) {
-        if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
+        // The vault changed: a link may now lead to a note (or no longer).
+        const vault = u.transactions.some((tr) => tr.effects.some((e) => e.is(refreshQueries)));
+        if (vault || u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
           this.decorations = buildDecorations(u.state, u.view.visibleRanges, { live, focused: u.view.hasFocus });
         }
       }

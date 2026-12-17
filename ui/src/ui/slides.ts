@@ -151,10 +151,18 @@ export class Presentation {
  * restores the page once it has finished.
  */
 export async function printHtml(html: string, title: string, enhance: (el: HTMLElement) => Promise<void>, print: () => void | Promise<void> = () => window.print()): Promise<void> {
-  const root = h("article", { class: "print-root reading markdown" }, h("h1", { class: "print-title" }, title));
   const body = h("div", {});
   body.innerHTML = html;
-  root.append(body);
+  // A note that opens with its own title as a heading is not given it twice.
+  const first = body.firstElementChild;
+  const titled = first?.tagName === "H1" && first.textContent?.trim() === title.trim();
+  // Paper has no hover: a web link shows where it goes when its text does not say it.
+  for (const a of body.querySelectorAll<HTMLAnchorElement>("a.external-link[href^='http']")) {
+    const href = a.getAttribute("href")!;
+    const text = a.textContent?.trim() ?? "";
+    if (text && text !== href && `https://${text}` !== href && `http://${text}` !== href) a.after(` (${href})`);
+  }
+  const root = h("article", { class: "print-root reading markdown" }, titled ? null : h("h1", { class: "print-title" }, title), body);
   document.body.append(root);
   document.body.classList.add("printing");
   const oldTitle = document.title;

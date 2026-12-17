@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_GRAPH, setInvoker, type GraphData, type GraphOptions, type GraphPrefs } from "../src/api";
-import { fit, toScreen, toWorld, zoomAt } from "../src/graph/camera";
+import { fit, FIT_MAX_ZOOM, toScreen, toWorld, zoomAt } from "../src/graph/camera";
 import { LayoutEngine } from "../src/graph/engine";
 import { placeLabels } from "../src/graph/labels";
 import { Simulation, uniqueLinks } from "../src/graph/layout";
@@ -162,6 +162,13 @@ describe("camera and picking", () => {
       expect(py).toBeLessThanOrEqual(561);
     }
     expect(fit(new Float32Array(0), 100, 100)).toEqual({ x: 0, y: 0, zoom: 1 });
+    // Room for the names under the lowest nodes; a small graph is not blown up.
+    const g = fit(pos, 800, 600, 40, undefined, 20);
+    const ys = [0, 1, 2].map((i) => toScreen(g, 800, 600, pos[2 * i]!, pos[2 * i + 1]!)[1]);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(39);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(541);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(499);
+    expect(fit(Float32Array.from([0, 0, 10, 10]), 800, 600, 40).zoom).toBe(FIT_MAX_ZOOM);
   });
 
   it("finds the node under the pointer and the next one in a direction", () => {

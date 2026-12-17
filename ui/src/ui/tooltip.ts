@@ -67,11 +67,17 @@ function show(el: HTMLElement): void {
   const r = el.getBoundingClientRect();
   const w = tip.offsetWidth;
   const hgt = tip.offsetHeight;
-  let top = r.bottom + 6;
-  if (top + hgt > window.innerHeight - 4) top = r.top - hgt - 6;
+  // An element can ask for the other side (a link whose preview card is below it).
+  let top = el.dataset.tipSide === "above" && r.top - hgt - 6 >= 4 ? r.top - hgt - 6 : r.bottom + 6;
+  if (top + hgt > window.innerHeight - 4 || (el.dataset.tipSide === "below" && top < r.bottom)) top = el.dataset.tipSide === "below" ? r.bottom + 6 : r.top - hgt - 6;
   const left = Math.max(4, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 4));
   tip.style.left = `${Math.round(left)}px`;
   tip.style.top = `${Math.round(Math.max(4, top))}px`;
+}
+
+/** Places the shown tooltip again (its element asked for another side). */
+export function placeTip(): void {
+  if (owner && tip && !tip.hidden) show(owner);
 }
 
 let installed = false;

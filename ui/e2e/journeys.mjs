@@ -104,6 +104,10 @@ async function journey(n, name, fn) {
     record(n, name, true, details, t0);
   } catch (e) {
     record(n, name, false, { error: e instanceof Error ? e.message : String(e) }, t0);
+    // A journey that stops half-way leaves its window: close it, or the next
+    // one finds the driver's only session taken.
+    if (a) await a.close();
+    a = null;
   }
 }
 
@@ -114,7 +118,9 @@ const active = () => a.exec("return document.querySelector('.tab[aria-selected=t
 const editorText = () => a.exec("return document.querySelector('.note-view:not([hidden]) .cm-content')?.textContent ?? null");
 async function launch(file, size) {
   if (a) await a.close();
-  a = await openApp(app, [file], size);
+  a = null;
+  // A start that never finishes fails the journey; no second try hides it.
+  a = await openApp(app, [file], { ...size, startMs: 60000 });
   await until("app ready", () => active(), 60000);
   return a;
 }
@@ -125,7 +131,11 @@ async function switchTo(query, title) {
   await a.keys(query);
   await until(`option ${title}`, () => a.exec("return document.querySelector('.modal [role=option][aria-selected=true]')?.textContent.includes(arguments[0])", title));
   await a.keys(KEY.ENTER);
-  await until(`${title} open`, async () => (await active()) === title, 15000);
+  // A canvas or a base keeps its extension in the tab ("Tableau blanc.canvas").
+  await until(`${title} open`, async () => {
+    const t = await active();
+    return t === title || (t ?? "").startsWith(`${title}.`);
+  }, 15000);
 }
 /** Runs a palette command by its exact English name. */
 async function command(name) {
@@ -200,10 +210,15 @@ try {
     await a.keys("Décision prise dans ");
     await a.keys("[[Plan Atl");
     await until("link suggestion", () => a.exec("return document.querySelector('.cm-tooltip-autocomplete [aria-selected=true]')?.textContent.includes('Plan Atlas')"));
+    // The list takes a key only once it has been on screen a moment, as for a person.
+    await sleep(250);
     await a.keys(KEY.ENTER, " et lecture de ", "[[Livres");
     await until("second suggestion", () => a.exec("return document.querySelector('.cm-tooltip-autocomplete [aria-selected=true]')?.textContent.includes('Livres')"));
+    await sleep(250);
     await a.keys(KEY.ENTER, ".");
-    await until("saved", () => /\[\[Plan Atlas\]\].*\[\[Livres\]\]\./.test(readFileSync(join(v, "Carnet de bord.md"), "utf8")));
+    await until("saved", () => /\[\[Plan Atlas\]\].*\[\[Livres\]\]\./.test(readFileSync(join(v, "Carnet de bord.md"), "utf8"))).catch((e) => {
+      throw new Error(`${e.message}: ${JSON.stringify(readFileSync(join(v, "Carnet de bord.md"), "utf8"))}`);
+    });
     // Rename the linked note (F2).
     await switchTo("Plan Atlas", "Plan Atlas");
     await a.keys(KEY.F2);
@@ -256,6 +271,8 @@ try {
       while (n < kept.length && n < typed.length && kept[n] === typed[n]) n++;
       const lost = typed.length - n;
       const rate = typed.length / (killedAt - (stopAt - 2000 - trial * 700));
+      // The window is gone; its driver session still has to be ended.
+      await a.close();
       a = null;
       await launch(join(v, "Brouillon.md"));
       const shown = await editorText();
@@ -370,6 +387,8 @@ try {
     const target = all[Math.floor(all.length / 2)];
     const before = createHash("sha256").update(readFileSync(target)).digest("hex");
     const t0 = Date.now();
+    if (a) await a.close();
+    a = null;
     a = await openApp(app, [big], { width: 1280, height: 800 });
     await until("vault open", () => a.exec("return document.querySelector('.tree') !== null || document.querySelector('.empty-state') !== null"), 180000);
     const ready = Date.now() - t0;
@@ -407,7 +426,8 @@ try {
         return null;
       }
     }, 15000);
-    execFileSync("xdotool", ["windowactivate", "--sync", win]);
+    // Under Xvfb there is no window manager to activate a window: give it the keyboard.
+    execFileSync("xdotool", ["windowfocus", "--sync", win]);
     await sleep(500);
     execFileSync("xdotool", ["key", "--window", win, "ctrl+a"]);
     execFileSync("xdotool", ["type", "--window", win, "--delay", "20", pdf]);
@@ -416,13 +436,15 @@ try {
     await until("notice", () => a.exec("return [...document.querySelectorAll('.notices > *')].some((n) => n.textContent.startsWith('Exported to'))"), 10000);
     const text = execFileSync("pdftotext", ["-layout", pdf, "-"], { encoding: "utf8" });
     const images = execFileSync("pdfimages", ["-list", pdf], { encoding: "utf8" }).trim().split("\n").length - 2;
-    const raw = readFileSync(pdf).toString("latin1");
     const checks = {
       title: text.includes("Accueil"),
       linkText: text.includes("Plan Atlas"),
-      maths: /E\s*=\s*m\s*c/.test(text) || text.includes("∑") || text.includes("√"),
+      // The vault's maths: a² + b² = c² inline, an integral in a block.
+      maths: /a\s*\+\s*b\s*=\s*c/.test(text) && text.includes("∫"),
       images: images >= 1,
-      webLinks: raw.includes("/URI"),
+      // WebKit's printing makes no clickable links: a web link carries its address in the text.
+      webLinks: text.includes("https://example.org"),
+      hyphens: text.includes("2026-12-14"),
       noMarkdownLeft: !text.includes("[[") && !text.includes("$$"),
     };
     // Static site of the whole vault.
@@ -439,19 +461,22 @@ try {
     const dead = [];
     for (const p of pages) {
       const html = readFileSync(join(site, p), "utf8");
-      for (const m of html.matchAll(/(?:href|src)="([^"#?:]+)(?:[#?][^"]*)?"/g)) {
+      // Real link attributes only, not data-href.
+      for (const m of html.matchAll(/(?<![\w-])(?:href|src)="([^"#?:]+)(?:[#?][^"]*)?"/g)) {
         const target = decodeURIComponent(m[1]);
         if (!existsSync(join(site, dirname(p), target))) dead.push(`${p} → ${target}`);
       }
     }
     Object.assign(checks, {
       siteImage: /<img[^>]+src="[^"]*carte\.png"/.test(page),
-      siteMaths: page.includes("katex"),
+      // Maths are drawn in the browser: the page marks them and the site carries KaTeX and loads it.
+      siteMaths: page.includes('class="math math-inline"') && existsSync(join(site, "_site/katex.js")) && readFileSync(join(site, "_site/site.js"), "utf8").includes("katex.js"),
       siteDeadLinks: dead.length === 0,
     });
+    cpSync(pdf, join(shots, "7-Accueil.pdf"));
+    cpSync(site, join(shots, "7-site"), { recursive: true });
     const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
     if (failed.length) throw new Error(`failed: ${failed.join(", ")}${dead.length ? `; dead: ${dead.slice(0, 5).join("; ")}` : ""}`);
-    cpSync(pdf, join(shots, "7-Accueil.pdf"));
     return { checks, pdfBytes: statSync(pdf).size, pdfImages: images, sitePages: pages.length };
   });
 } finally {
