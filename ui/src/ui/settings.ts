@@ -26,7 +26,9 @@ export function settingsDialog(current: Settings, apply: (s: Settings) => Promis
     // wrapper with a button or a preview next to it.
     const field = control.matches("input, select, textarea") ? control : (control.querySelector("input, select, textarea") ?? control);
     field.id = id;
-    return h("div", { class: "setting" }, h("label", { for: id }, label, help ? h("span", { class: "setting-help" }, help) : null), control);
+    // The help is read as the field's description, not as part of its name.
+    if (help) field.setAttribute("aria-describedby", `${id}-help`);
+    return h("div", { class: "setting" }, h("label", { for: id }, label, help ? h("span", { class: "setting-help", id: `${id}-help`, "aria-hidden": "true" }, help) : null), control);
   };
   const select = (value: string, options: [string, string][], on: (v: string) => void) => {
     const el = h("select", {}, ...options.map(([v, label]) => h("option", { value: v, selected: v === value }, label)));
