@@ -23,8 +23,9 @@ export const KEY = {
 };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function wd(method, path, body) {
-  const r = await fetch(`${W}${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+export async function wd(method, path, body, timeoutMs) {
+  const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+  const r = await fetch(`${W}${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal });
   const j = await r.json();
   if (!r.ok) throw new Error(`${method} ${path}: ${JSON.stringify(j.value)}`);
   return j.value;
@@ -47,14 +48,18 @@ export async function until(what, fn, ms = 8000) {
 
 /** Starts tauri-driver with `env`; call stop() when done. */
 export async function startDriver(env) {
+  // Another script's driver on the port would silently serve this one, with
+  // that script's display and session bus: refuse to share it.
+  const taken = await fetch(`${W}/status`).then(() => true, () => false);
+  if (taken) throw new Error(`${W} is already in use by another WebDriver: run one script at a time`);
   const driver = spawn("tauri-driver", ["--native-driver", "/usr/bin/WebKitWebDriver"], { env, stdio: ["ignore", "inherit", "inherit"] });
   await until("tauri-driver", async () => (await fetch(`${W}/status`)).ok, 15000);
   return { stop: () => driver.kill() };
 }
 
 /** A WebDriver session on the application, with the helpers bound to it. */
-export async function openApp(app, args, { width = 1280, height = 800 } = {}) {
-  const session = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: app, args } } } });
+export async function openApp(app, args, { width = 1280, height = 800, startMs } = {}) {
+  const session = await wd("POST", "/session", { capabilities: { alwaysMatch: { "tauri:options": { application: app, args } } } }, startMs);
   const sid = session.sessionId;
   const s = (p) => `/session/${sid}${p}`;
   const exec = (script, ...a) => wd("POST", s("/execute/sync"), { script, args: a });

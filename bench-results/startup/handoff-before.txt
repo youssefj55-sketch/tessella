@@ -1,0 +1,7 @@
+# handoff.sh, binary built from 6837ccb (old .deb, /usr/bin/tessella)
+run 1: exited (handoff attempted: 1) panicked at crates/tessella-app/src/lib.rs:1630:10:
+run 2: exited (handoff attempted: 1) panicked at crates/tessella-app/src/lib.rs:1630:10:
+run 3: exited (handoff attempted: 1) panicked at crates/tessella-app/src/lib.rs:1630:10:
+run 4: exited (handoff attempted: 1) panicked at crates/tessella-app/src/lib.rs:1630:10:
+run 5: exited (handoff attempted: 1) panicked at crates/tessella-app/src/lib.rs:1630:10:
+0/5 opened

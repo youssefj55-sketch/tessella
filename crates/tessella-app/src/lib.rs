@@ -1502,7 +1502,7 @@ pub fn run() {
         pending_uri: Mutex::new(uri::find_link(&args).map(str::to_string)),
         ..Default::default()
     };
-    tauri::Builder::default()
+    let result = tauri::Builder::default()
         // Must come first: a second launch forwards its arguments and exits.
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             second_launch(app, args, cwd)
@@ -1618,6 +1618,13 @@ pub fn run() {
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
+                // The last window closes: give up the single-instance name now,
+                // before the slow work below. Otherwise a launch in the next
+                // seconds hands its file to this closing app and nothing opens
+                // (or the new process stops on the unanswered D-Bus call).
+                if window.app_handle().webview_windows().len() <= 1 {
+                    tauri_plugin_single_instance::destroy(window.app_handle());
+                }
                 let state = window.state::<AppState>();
                 if let Ok(g) = state.ws.lock() {
                     if let Some(w) = g.as_ref() {
@@ -1626,12 +1633,65 @@ pub fn run() {
                 };
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Tessella");
+        .run(tauri::generate_context!());
+    match result {
+        Ok(()) => {}
+        Err(tauri::Error::PluginInitialization(plugin, msg)) if plugin == "single-instance" => {
+            // Another Tessella held the name but quit before taking our files
+            // (it was closing, or was killed). Nobody will open them: wait for
+            // the name to be free and start again as the only instance.
+            if wait_single_instance_free(std::time::Duration::from_secs(10)) {
+                use std::os::unix::process::CommandExt;
+                let mut argv = std::env::args_os();
+                let exe = std::env::current_exe().ok();
+                let _ = argv.next();
+                if let Some(exe) = exe {
+                    let err = std::process::Command::new(exe).args(argv).exec();
+                    eprintln!("tessella: cannot restart: {err}");
+                }
+            } else {
+                eprintln!("tessella: another Tessella is running but does not answer: {msg}");
+            }
+            std::process::exit(1);
+        }
+        Err(e) => panic!("error while running Tessella: {e:?}"),
+    }
+}
+
+/// The D-Bus name the single-instance plugin owns (identifier + suffix).
+const SINGLE_INSTANCE_NAME: &str = "org.tessella.Tessella.SingleInstance";
+
+/// True once no process owns the single-instance name, within `limit`.
+fn wait_single_instance_free(limit: std::time::Duration) -> bool {
+    let Ok(conn) = zbus::blocking::Connection::session() else {
+        return true;
+    };
+    let Ok(bus) = zbus::blocking::fdo::DBusProxy::new(&conn) else {
+        return true;
+    };
+    let Ok(name) = zbus::names::BusName::try_from(SINGLE_INSTANCE_NAME) else {
+        return true;
+    };
+    let end = std::time::Instant::now() + limit;
+    loop {
+        match bus.name_has_owner(name.clone()) {
+            Ok(false) | Err(_) => return true,
+            Ok(true) if std::time::Instant::now() >= end => return false,
+            Ok(true) => std::thread::sleep(std::time::Duration::from_millis(50)),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn single_instance_name_follows_the_identifier() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let id = conf["identifier"].as_str().unwrap();
+        assert_eq!(super::SINGLE_INSTANCE_NAME, format!("{id}.SingleInstance"));
+    }
+
     #[test]
     fn microphone_is_granted_once_and_only_when_armed() {
         audio_arm(false);
