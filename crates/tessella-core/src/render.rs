@@ -313,6 +313,7 @@ impl Ctx<'_> {
         // For every open blockquote: is it a callout?
         let mut quotes: Vec<bool> = Vec::new();
         // Image alt text is collected instead of rendered.
+        let mut relabel: Option<(String, String)> = None; // (raw wikilink text, text shown)
         let mut in_image: Option<(String, String, bool, String)> = None; // (target, label, wiki, title)
         let mut link_stack: Vec<bool> = Vec::new(); // true = our own <a>
         let mut i = 0;
@@ -601,6 +602,20 @@ impl Ctx<'_> {
                 }) => {
                     flush!();
                     let wiki = matches!(link_type, LinkType::WikiLink { .. });
+                    // `[[Note#Heading]]` and `[[Note#^id]]` without an alias read
+                    // as "Note › Heading", as in the editor: no raw `#` or `^`.
+                    relabel = match (link_type, dest_url.split_once('#')) {
+                        (LinkType::WikiLink { has_pothole: false }, Some((file, sub))) => {
+                            let sub = sub.trim_start_matches('^');
+                            let shown = if file.is_empty() {
+                                sub.to_string()
+                            } else {
+                                format!("{file} \u{203a} {sub}")
+                            };
+                            Some((dest_url.to_string(), shown))
+                        }
+                        _ => None,
+                    };
                     let own = self.open_link(wiki, dest_url, title, path, &mut out);
                     link_stack.push(own);
                     link_depth += 1;
@@ -610,6 +625,11 @@ impl Ctx<'_> {
                     link_depth = link_depth.saturating_sub(1);
                     out.push_str("</a>");
                     link_stack.pop();
+                }
+                Event::Text(t) if relabel.as_ref().is_some_and(|(raw, _)| raw == t.as_ref()) => {
+                    flush!();
+                    let (_, shown) = relabel.take().unwrap();
+                    out.push_str(&escape(&shown));
                 }
                 Event::Text(t) => {
                     flush!();
@@ -1007,6 +1027,16 @@ mod tests {
                 ..Default::default()
             },
         )
+    }
+
+    #[test]
+    fn heading_and_block_links_read_like_the_editor() {
+        let h = r("[[Sec#B]] [[Sec#^blk]] [[#Top]] [[Sec#B|my words]]\n");
+        assert!(h.contains(">Sec \u{203a} B</a>"), "{h}");
+        assert!(h.contains(">Sec \u{203a} blk</a>"), "{h}");
+        assert!(h.contains(">Top</a>"), "{h}");
+        assert!(h.contains(">my words</a>"), "{h}");
+        assert!(!h.contains(">Sec#"), "{h}");
     }
 
     #[test]
