@@ -408,6 +408,9 @@ impl Site<'_> {
 }
 
 impl Resolver for PageResolver<'_, '_> {
+    fn name_is_shared(&self, target: &str) -> bool {
+        self.site.idx.name_is_shared(target)
+    }
     fn resolve(&self, target: &str, from: &str, markdown: bool) -> Option<String> {
         let kind = if markdown {
             LinkKind::Markdown

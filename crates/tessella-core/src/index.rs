@@ -657,6 +657,14 @@ impl Index {
     // ------------------------------------------------------------ resolution
 
     /// Resolve a link target written in `from` to a vault path.
+    /// True when more than one file answers to the last part of `target`
+    /// ("Plan" for both "A/Plan.md" and "B/Plan.md"): a link then shows its path.
+    pub fn name_is_shared(&self, target: &str) -> bool {
+        self.names
+            .get(&target_key(target))
+            .is_some_and(|v| v.len() > 1)
+    }
+
     pub fn resolve(&self, target: &str, from: &str, kind: LinkKind) -> Option<String> {
         self.resolve_id(target, from, kind)
             .and_then(|f| self.path_of(f))

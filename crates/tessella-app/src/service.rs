@@ -277,6 +277,9 @@ struct IndexResolver<'a> {
 }
 
 impl Resolver for IndexResolver<'_> {
+    fn name_is_shared(&self, target: &str) -> bool {
+        self.idx.name_is_shared(target)
+    }
     fn resolve(&self, target: &str, from: &str, markdown: bool) -> Option<String> {
         self.idx.resolve(
             target,

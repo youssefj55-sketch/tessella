@@ -25,6 +25,11 @@ pub trait Resolver {
     fn file_url(&self, path: &str) -> String;
     /// URL of an internal link to a note (with an optional `#heading`/`#^block`).
     fn note_url(&self, path: &str, subpath: Option<&str>) -> String;
+    /// True when several files share the name a link uses: the link then shows
+    /// the path written in it, not the bare name.
+    fn name_is_shared(&self, _target: &str) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -650,15 +655,21 @@ impl Ctx<'_> {
                     let wiki = matches!(link_type, LinkType::WikiLink { .. });
                     // `[[Note#Heading]]` and `[[Note#^id]]` without an alias read
                     // as "Note › Heading", as in the editor: no raw `#` or `^`.
-                    relabel = match (link_type, dest_url.split_once('#')) {
-                        (LinkType::WikiLink { has_pothole: false }, Some((file, sub))) => {
-                            let sub = sub.trim_start_matches('^');
-                            let shown = if file.is_empty() {
-                                sub.to_string()
-                            } else {
-                                format!("{file} \u{203a} {sub}")
+                    // A link reads as the note's name, not its path ("Plan", not
+                    // "Projets/Plan"), unless another file has that name.
+                    relabel = match link_type {
+                        LinkType::WikiLink { has_pothole: false } => {
+                            let (file, sub) = match dest_url.split_once('#') {
+                                Some((f, s)) => (f, Some(s.trim_start_matches('^'))),
+                                None => (dest_url.as_ref(), None),
                             };
-                            Some((dest_url.to_string(), shown))
+                            let name = self.link_name(file);
+                            let shown = match sub {
+                                Some(sub) if name.is_empty() => sub.to_string(),
+                                Some(sub) => format!("{name} \u{203a} {sub}"),
+                                None => name,
+                            };
+                            (shown != dest_url.as_ref()).then(|| (dest_url.to_string(), shown))
                         }
                         _ => None,
                     };
@@ -730,6 +741,17 @@ impl Ctx<'_> {
         out
     }
 
+    /// Name a wikilink shows for `file`: its last part without ".md", or the
+    /// path as written when several files share that name.
+    fn link_name(&self, file: &str) -> String {
+        let t = file.trim().trim_end_matches('/');
+        let last = t.rsplit('/').next().unwrap_or(t);
+        if last.len() == t.len() || self.res.name_is_shared(t) {
+            return t.strip_suffix(".md").unwrap_or(t).to_string();
+        }
+        last.strip_suffix(".md").unwrap_or(last).to_string()
+    }
+
     /// Writes the opening `<a>`; returns true (always our own tag).
     fn open_link(
         &mut self,
@@ -766,6 +788,22 @@ impl Ctx<'_> {
             Some(from.to_string())
         } else {
             self.res.resolve(&file, from, !wiki)
+        };
+        // The full path of a wikilink's note is its tooltip.
+        let title_attr = match (&resolved, wiki && title.is_empty()) {
+            (Some(p), true) if p.contains('/') => {
+                let shown = p.strip_suffix(".md").unwrap_or(p);
+                match &sub {
+                    Some(s) => format!(
+                        " title=\"{} \u{203a} {}\"",
+                        escape(shown),
+                        escape(s.trim_start_matches('^'))
+                    ),
+                    None => format!(" title=\"{}\"", escape(shown)),
+                }
+            }
+            (None, true) if file.contains('/') => format!(" title=\"{}\"", escape(&file)),
+            _ => title_attr,
         };
         match resolved {
             Some(p) => {
@@ -1037,6 +1075,7 @@ mod tests {
             let t = target.trim_end_matches(".md");
             match t {
                 "Note" | "Other" | "Loop" | "Sec" => Some(format!("{t}.md")),
+                "Projets/Atlas/Plan Atlas" | "A/Twin" | "B/Twin" => Some(format!("{t}.md")),
                 "pic.png" | "a b.png" | "doc.pdf" | "song.mp3" | "clip.mp4" | "data.csv" => {
                     Some(format!("files/{target}"))
                 }
@@ -1051,6 +1090,9 @@ mod tests {
                 _ => return None,
             })
         }
+        fn name_is_shared(&self, target: &str) -> bool {
+            target.ends_with("Twin")
+        }
         fn file_url(&self, path: &str) -> String {
             format!("asset://localhost/{path}")
         }
@@ -1061,6 +1103,29 @@ mod tests {
                 sub.map(|s| format!("#{s}")).unwrap_or_default()
             )
         }
+    }
+
+    #[test]
+    fn wikilinks_show_the_note_name() {
+        let h = r("[[Projets/Atlas/Plan Atlas#Jalons]] [[Projets/Atlas/Plan Atlas]] [[A/Twin]] [[Projets/Atlas/Plan Atlas|mine]] [[Gone/Away]]\n");
+        // The name, with the full path as tooltip; the file keeps the path.
+        assert!(
+            h.contains("data-href=\"Projets/Atlas/Plan Atlas#Jalons\""),
+            "{h}"
+        );
+        let tip = " rel=\"noopener noreferrer\">";
+        assert!(h.contains(&format!("title=\"Projets/Atlas/Plan Atlas \u{203a} Jalons\"{tip}Plan Atlas \u{203a} Jalons</a>")), "{h}");
+        assert!(
+            h.contains(&format!(
+                "title=\"Projets/Atlas/Plan Atlas\"{tip}Plan Atlas</a>"
+            )),
+            "{h}"
+        );
+        // Two notes named Twin: the path stays in the text.
+        assert!(h.contains(">A/Twin</a>"), "{h}");
+        assert!(h.contains(">mine</a>"), "{h}");
+        // A missing note also reads as its name.
+        assert!(h.contains("unresolved\" data-href=\"Gone/Away\" href=\"#\" title=\"Gone/Away\" rel=\"noopener noreferrer\">Away</a>"), "{h}");
     }
 
     fn r(text: &str) -> String {
