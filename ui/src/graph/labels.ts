@@ -1,10 +1,13 @@
 // Which names to draw: the important nodes first (most links), only those on
-// screen and large enough, never two labels on top of each other.
+// screen and large enough, never two labels on top of each other, and never a
+// label over another node's dot.
 
 import { type Camera, toScreen } from "./camera";
 
 /** On-screen radius (px) from which a node keeps its name at any zoom. */
 const BIG = 12;
+/** Dots kept clear of labels, at most: past that the view is zoomed out and few labels show. */
+const MAX_DOTS = 4000;
 
 export interface PlacedLabel {
   i: number;
@@ -56,6 +59,16 @@ export function placeLabels(o: LabelInput): PlacedLabel[] {
         else grid.set(k, [id]);
       }
   };
+  // The dots on screen are taken first, so an ordinary label never covers one.
+  const n = o.radius.length;
+  let dots = 0;
+  for (let i = 0; i < n && dots < MAX_DOTS; i++) {
+    const [sx, sy] = toScreen(o.cam, o.w, o.h, o.pos[2 * i]!, o.pos[2 * i + 1]!);
+    const r = o.radius[i]! * o.cam.zoom;
+    if (r < 1 || sx + r < 0 || sx - r > o.w || sy + r < 0 || sy - r > o.h) continue;
+    take(sx - r, sy - r, sx + r, sy + r);
+    dots++;
+  }
   const seen = new Set<number>();
   const tryPlace = (i: number, force: boolean): void => {
     if (seen.has(i) || out.length >= o.max) return;
@@ -64,8 +77,10 @@ export function placeLabels(o: LabelInput): PlacedLabel[] {
     if (sx < -200 || sx > o.w + 200 || sy < -50 || sy > o.h + 50) return;
     const tw = o.textWidth(i);
     const x0 = sx - tw / 2 - 2;
-    const y0 = sy + r + 2;
     const x1 = sx + tw / 2 + 2;
+    // Under the dot, or over it when something already sits under.
+    let y0 = sy + r + 2;
+    if (!force && !free(x0, y0, x1, y0 + o.lineHeight)) y0 = sy - r - 2 - o.lineHeight;
     const y1 = y0 + o.lineHeight;
     if (x1 < 0 || x0 > o.w || y0 > o.h || y1 < 0) return;
     if (!force && !free(x0, y0, x1, y1)) return;

@@ -201,6 +201,13 @@ describe("labels", () => {
     const placed = placeLabels({ ...base, cam: { x: 0, y: 0, zoom: 1 } });
     expect(placed.map((p) => p.i)).toEqual([0, 2]);
   });
+  it("never puts a name over another node's dot", () => {
+    // Node 1's name would fall on node 2, just under it: it goes above instead.
+    const placed = placeLabels({ ...base, cam: { x: 0, y: 0, zoom: 1 }, pos: Float32Array.from([0, 0, 300, 0, 300, 20]), radius: Float32Array.from([3, 3, 8]), order: Uint32Array.from([1, 2, 0]) });
+    expect(placed.map((p) => p.i).sort()).toEqual([0, 1, 2]);
+    // Node 1's name went above its dot.
+    expect(placed.find((p) => p.i === 1)!.y).toBeLessThan(300);
+  });
   it("keeps the names of the focused node and the big hubs when zoomed out", () => {
     const placed = placeLabels({ ...base, cam: { x: 0, y: 0, zoom: 0.5 }, always: [1] });
     expect(placed.map((p) => p.i).sort()).toEqual([1]);
