@@ -139,6 +139,10 @@ describe("live preview", () => {
     // Cursor on the paragraph: its markup comes back.
     const near = decoText(doc, doc.indexOf("Some"));
     expect(near).toContain("Some **bold** and [[Note|alias]]");
+    // A block id is a label: hidden away from the cursor, shown on its line.
+    const ids = "First ^one\n\n- item ^two\n\nlast";
+    expect(decoText(ids, ids.length)).toBe("First\n\n<w> item\n\nlast");
+    expect(decoText(ids, 2)).toContain("First ^one");
     // Source mode never hides anything.
     expect(decoText(doc, doc.length, false)).toBe(doc);
   });

@@ -256,6 +256,13 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
           }
           return;
         }
+        if (name === "Paragraph") {
+          // A block id (`text ^id`) at the end of a paragraph is a label for
+          // links, not text: it shows only on the cursor's line.
+          const last = doc.lineAt(node.to);
+          const id = /[ \t]+\^[A-Za-z0-9-]+[ \t]*$/.exec(last.text);
+          if (id && !isActive(last.from, last.to)) out.push(hide.range(last.from + id.index, last.to));
+        }
         if (name === "FencedCode" || name === "CodeBlock") {
           const a = doc.lineAt(node.from).number;
           const b = doc.lineAt(node.to).number;
