@@ -344,6 +344,26 @@ try {
   const firstFrame = (await exec("return window.__parts")).map((p) => p[1]);
   result.typingFirstFrameMs = { ...stats(firstFrame), keystrokes: firstFrame.length, method: "keydown event timeStamp to the first requestAnimationFrame after it, same keys" };
   console.log("typing, first frame:", result.typingFirstFrameMs);
+  // Scrolling the same long note: the page moves 40 px a frame for 300
+  // frames, and each frame's interval is kept. 16.7 ms is a frame at 60 Hz.
+  await exec(`
+    const sc = document.querySelector('.note-view:not([hidden]) .cm-scroller');
+    window.__scroll = null;
+    if (!sc) return false;
+    sc.scrollTop = 0;
+    const gaps = []; let last = 0, n = 0;
+    const step = (t) => {
+      if (last) gaps.push(t - last);
+      last = t;
+      sc.scrollTop += 40;
+      if (++n <= 300) requestAnimationFrame(step); else window.__scroll = gaps;
+    };
+    requestAnimationFrame(step);
+    return true;`);
+  await until("scroll done", () => exec("return Array.isArray(window.__scroll)"), 60000);
+  const gaps = await exec("return window.__scroll");
+  result.scrollFrameMs = { ...stats(gaps), frames: gaps.length, over33: gaps.filter((g) => g > 33.4).length, method: `interval between requestAnimationFrame callbacks while the ${longLines}-line note scrolls 40 px a frame` };
+  console.log("scroll:", result.scrollFrameMs);
   if (process.env.BENCH_DIAG) {
     const parts = await exec("return window.__parts");
     const probe = await exec("return window.__probe");
