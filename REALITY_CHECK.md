@@ -125,7 +125,7 @@ Preuves : « e2e : *nom* » renvoie au test de `ui/e2e/run.mjs` du même nom, «
 | Thème clair / sombre | RÉELLE | e2e : settings switch the language and the theme | — |
 | Couleur d'accent du système | NON VÉRIFIÉE | — | À retirer : l'accent est désormais fixe |
 | Français et anglais | RÉELLE | e2e : settings switch the language… | Complétude des traductions vérifiée par un test unitaire seulement |
-| Navigation au clavier, noms accessibles | PARTIELLE | e2e : every control can be reached… (ok), axe-core (échec) | Contraste (défaut 3) ; noms lus par Orca non vérifiés |
+| Navigation au clavier, noms accessibles | RÉELLE (2026-12-17) | e2e : every control can be reached… ; axe-core sans violation sur 68 captures (bench-results/a11y-screens.json) ; arbre AT-SPI lu comme Orca, fr et en (bench-results/orca-names*.json) | Au départ : contraste (défaut 3), noms Orca non vérifiés. Orca lui-même (synthèse vocale) non lancé : l'arbre AT-SPI est ce qu'il lit |
 | Ouvrir un `.md` depuis Fichiers | NON VÉRIFIÉE | type MIME déclaré dans le `.desktop` | Pas de test sur un bureau réel |
 | Wayland, HiDPI | NON VÉRIFIÉE | — | Seul X11 (Xvfb) est testé |
 | Notifications du bureau | NON VÉRIFIÉE | test Rust avec un faux serveur D-Bus | Pas de test dans une session de bureau |

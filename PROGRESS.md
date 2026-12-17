@@ -859,7 +859,7 @@ Reste de la mission, dans l'ordre :
 5. Paquets amd64 et arm64, dépôt apt signé avec la clé de test, conteneurs 24.04 et
    26.04, lintian, Wayland, HiDPI, Fichiers, notifications ; nouvel audit complet.
 
-## Passe de finition de l'interface (DESIGN.md) : en pause (2026-12-16 12 h 35, à la demande de l'utilisateur)
+## Passe de finition de l'interface (DESIGN.md) : terminée (2026-12-17)
 
 Fait, en commits séparés : panneau droit sans syntaxe brute, rythme de l'éditeur (aperçu et
 lecture identiques au pixel), mode sombre à trois niveaux, barre du haut (groupes 4/16 px,
@@ -867,22 +867,22 @@ modes discrets), barre latérale (compteur de tous les fichiers, badges sans ext
 infobulle des titres longs, icônes jamais coupées), détails (cases à 3:1, chiffres
 tabulaires, rayons, 120/200 ms), contrôles du système remplacés (listes, nombres, sections,
 croix de recherche), extraits de recherche lisibles, cartes Canvas en Markdown de l'app.
-Captures « avant » : docs/design/before ; notes des passes 1 et 2 : docs/design/POLISH.md.
-Suite au moment de la pause : vitest 232/232, tsc, eslint au vert ; dernier e2e complet
-57/57 avant les derniers commits (à relancer à la reprise).
 
-Reprise, dans l'ordre :
-1. Recompiler, relancer l'e2e complet et cargo (fmt, clippy, test).
-2. Passe 3 : captures 1× et 2×, deux thèmes, deux tailles (le script ouvre maintenant
-   l'historique depuis l'arborescence : vérifier la capture « history »), notes dans POLISH.md.
-3. Passe 4, puis WCAG AA, clavier, Orca, FR/EN, vitesse de frappe et de défilement.
-4. Committer docs/screenshots et bench-results régénérés, livrer les captures avant/après.
-5. Reprendre la mission principale (liste ci-dessus).
+Contrôle : 5 passes notées dans docs/design/POLISH.md ; captures « avant »
+(docs/design/before), « après » à 100 % (docs/design/after) et à 200 % (after/x2),
+comparaisons dans docs/design/compare. axe : aucune violation sur 68 captures. Orca
+(AT-SPI, fr et en) : aucun contrôle sans nom. Frappe dans une note de 10 000 lignes revenue
+au niveau d'avant la finition (panneau des liens par pages de 100, rythme limité à l'écran ;
+bench-results/polish-typing-scroll-10000.json). Suite complète au vert : e2e 57/57,
+vitest 236/236, cargo test, clippy, fmt, eslint, tsc, third_party, bench_check.
 
-Défauts connus restants : étiquettes du graphe qui chevauchent un nœud voisin quand ils sont
-serrés ; graphe sans ses nœuds si la composition WebKit est coupée
-(WEBKIT_DISABLE_COMPOSITING_MODE=1) ; ligne d'une liste plus haute quand elle contient une
-image en ligne.
+Défauts restants (fonctions, à traiter avec la mission principale) : statut de tâche « [/] »
+brut en aperçu ; liens par alias non résolus par le cœur ([[Home]] lu « À créer ») ;
+intégration d'un titre montrée comme lien en aperçu ; extension « .base » dans la palette ;
+ligne de liste plus haute avec une image en ligne ; graphe sans ses nœuds si la composition
+WebKit est coupée ; 99e centile de la frappe plus haut (enregistrement chaque seconde).
+
+Suite : reprendre la mission principale à la liste « Reste de la mission » ci-dessus.
 
 Écrans à traiter plus tard, quand leur fonction sera réelle : ceux marqués PARTIELLE ou
 NON VÉRIFIÉE dans REALITY_CHECK.md (enregistreur audio, export PDF à vérifier).
