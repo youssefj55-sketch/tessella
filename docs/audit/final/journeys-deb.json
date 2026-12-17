@@ -1,0 +1,138 @@
+{
+  "app": "/usr/bin/tessella",
+  "at": "2026-12-17T15:41:09.520Z",
+  "results": [
+    {
+      "journey": 1,
+      "name": "open and browse a rich Obsidian vault without changing a file",
+      "ok": true,
+      "ms": 16235,
+      "details": {
+        "files": 19,
+        "opened": 15,
+        "changed": 0,
+        "sha256": "3f829ae4d4541289"
+      }
+    },
+    {
+      "journey": 2,
+      "name": "write, link, rename and move notes: every link still works",
+      "ok": true,
+      "ms": 7156,
+      "details": {
+        "unresolvedBefore": 2,
+        "newlyBroken": 0,
+        "notes": 12
+      }
+    },
+    {
+      "journey": 3,
+      "name": "kill the app during typing, start again, find the text",
+      "ok": true,
+      "ms": 32367,
+      "details": {
+        "trials": [
+          {
+            "typed": 368,
+            "kept": 292,
+            "lostChars": 76,
+            "lostMs": 414
+          },
+          {
+            "typed": 448,
+            "kept": 291,
+            "lostChars": 157,
+            "lostMs": 959
+          },
+          {
+            "typed": 512,
+            "kept": 402,
+            "lostChars": 110,
+            "lostMs": 739
+          },
+          {
+            "typed": 520,
+            "kept": 458,
+            "lostChars": 62,
+            "lostMs": 490
+          },
+          {
+            "typed": 528,
+            "kept": 511,
+            "lostChars": 17,
+            "lostMs": 155
+          }
+        ],
+        "maxLostChars": 157,
+        "maxLostMs": 959
+      }
+    },
+    {
+      "journey": 4,
+      "name": "edit the same note here and in another program: no version lost",
+      "ok": true,
+      "ms": 7865,
+      "details": {
+        "cases": [
+          "different lines: merged",
+          "same line: kept both, copy Livres (conflict 2026-12-17 154029).md"
+        ]
+      }
+    },
+    {
+      "journey": 5,
+      "name": "sync two devices offline with a conflict, lose nothing",
+      "ok": true,
+      "ms": 10175,
+      "details": {
+        "bothVersionsOnBothDevices": true,
+        "sameNoteOnBoth": true,
+        "files": [
+          "Lectures/Livres (conflict vm 3e7e48).md",
+          "Lectures/Livres.md"
+        ]
+      }
+    },
+    {
+      "journey": 6,
+      "name": "find and open one note among 100 000, keyboard only",
+      "ok": true,
+      "ms": 19974,
+      "details": {
+        "notes": 100000,
+        "openMs": 11726,
+        "switcherMs": [
+          1227,
+          896,
+          1387,
+          868,
+          897
+        ],
+        "note": "d7/d0/d1/Note 035050.md"
+      }
+    },
+    {
+      "journey": 7,
+      "name": "export to PDF and to a static site: images, links, maths",
+      "ok": true,
+      "ms": 5678,
+      "details": {
+        "checks": {
+          "title": true,
+          "linkText": true,
+          "maths": true,
+          "images": true,
+          "webLinks": true,
+          "hyphens": true,
+          "noMarkdownLeft": true,
+          "siteImage": true,
+          "siteMaths": true,
+          "siteDeadLinks": true
+        },
+        "pdfBytes": 1356097,
+        "pdfImages": 1,
+        "sitePages": 21
+      }
+    }
+  ]
+}

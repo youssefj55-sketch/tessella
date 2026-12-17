@@ -1196,6 +1196,8 @@ try {
     const install = async (id, consent) => {
       await keys("^,");
       await until("settings", () => exec("return document.querySelector('.settings-plugins input[type=text]') !== null"));
+      // Extensions have their own category in the settings, as a user picks it.
+      await clickOnce("[id^=set-tab-plugins-]");
       await exec("const i = document.querySelector('.settings-plugins input[type=text]'); i.value = arguments[0]; return true;", join(src, id));
       await clickOnce(".settings-plugins .primary");
       const text = await until("consent", () => exec("const q = document.querySelector('.plugin-consent'); return q && !q.hidden && q.textContent"));

@@ -1,0 +1,63 @@
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ok   1. open and browse a rich Obsidian vault without changing a file (16235 ms)
+       {"files":19,"opened":15,"changed":0,"sha256":"3f829ae4d4541289"}
+  ok   2. write, link, rename and move notes: every link still works (7156 ms)
+       {"unresolvedBefore":2,"newlyBroken":0,"notes":12}
+  ok   3. kill the app during typing, start again, find the text (32367 ms)
+       {"trials":[{"typed":368,"kept":292,"lostChars":76,"lostMs":414},{"typed":448,"kept":291,"lostChars":157,"lostMs":959},{"typed":512,"kept":402,"lostChars":110,"lostMs":739},{"typed":520,"kept":458,"lostChars":62,"lostMs":490},{"typed":528,"kept":511,"lostChars":17,"lostMs":155}],"maxLostChars":157,"maxLostMs":959}
+  ok   4. edit the same note here and in another program: no version lost (7865 ms)
+       {"cases":["different lines: merged","same line: kept both, copy Livres (conflict 2026-12-17 154029).md"]}
+  ok   5. sync two devices offline with a conflict, lose nothing (10175 ms)
+       {"bothVersionsOnBothDevices":true,"sameNoteOnBoth":true,"files":["Lectures/Livres (conflict vm 3e7e48).md","Lectures/Livres.md"]}
+  ok   6. find and open one note among 100 000, keyboard only (19974 ms)
+       {"notes":100000,"openMs":11726,"switcherMs":[1227,896,1387,868,897],"note":"d7/d0/d1/Note 035050.md"}
+  ok   7. export to PDF and to a static site: images, links, maths (5678 ms)
+       {"checks":{"title":true,"linkText":true,"maths":true,"images":true,"webLinks":true,"hyphens":true,"noMarkdownLeft":true,"siteImage":true,"siteMaths":true,"siteDeadLinks":true},"pdfBytes":1356097,"pdfImages":1,"sitePages":21}
+
+7/7 journeys passed

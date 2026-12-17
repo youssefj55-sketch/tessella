@@ -1,0 +1,52 @@
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  app ready in 1074 ms (including WebDriver start-up)
+  ok   opens the vault from a file argument (339 ms)
+  ok   extensions: install with consent, sandbox, commands, code blocks, a hung one is stopped (16424 ms)
+
+2/2 end-to-end tests passed

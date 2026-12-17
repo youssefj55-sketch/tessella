@@ -1,0 +1,23 @@
+# ui/e2e/handoff.sh sur /usr/bin/tessella installé depuis le .deb du commit 0e24132, 2026-12-17T15:39:29Z
+# une fausse instance garde le nom D-Bus et quitte sans répondre ; le nouveau lancement doit ouvrir sa note lui-même
+run 1: opened (handoff attempted: 1)
+run 2: opened (handoff attempted: 1)
+run 3: opened (handoff attempted: 1)
+run 4: opened (handoff attempted: 1)
+run 5: opened (handoff attempted: 1)
+run 6: opened (handoff attempted: 1)
+run 7: opened (handoff attempted: 1)
+run 8: opened (handoff attempted: 1)
+run 9: opened (handoff attempted: 1)
+run 10: opened (handoff attempted: 1)
+run 11: opened (handoff attempted: 1)
+run 12: opened (handoff attempted: 1)
+run 13: opened (handoff attempted: 1)
+run 14: opened (handoff attempted: 1)
+run 15: opened (handoff attempted: 1)
+run 16: opened (handoff attempted: 1)
+run 17: opened (handoff attempted: 1)
+run 18: opened (handoff attempted: 1)
+run 19: opened (handoff attempted: 1)
+run 20: opened (handoff attempted: 1)
+20/20 opened

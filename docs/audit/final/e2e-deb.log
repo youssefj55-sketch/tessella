@@ -1,0 +1,115 @@
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  app ready in 1235 ms (including WebDriver start-up)
+  ok   opens the vault from a file argument (263 ms)
+  ok   the window draws its own top row: buttons, drag areas, one axis (232 ms)
+  ok   Ctrl+K: one bar finds a note, creates one, or runs a command (2125 ms)
+  ok   typing fades the frame away; a move of the pointer brings it back (768 ms)
+  ok   live preview draws links, tasks, math and properties (71 ms)
+  ok   typing is saved to disk (1055 ms)
+  ok   ticking a task in live preview edits the file (681 ms)
+  ok   quick switcher opens a note by fuzzy name (Ctrl+O) (509 ms)
+  ok   clicking a wikilink follows it and back returns (Alt+←) (220 ms)
+  ok   backlinks and unlinked mentions are listed (2290 ms)
+  ok   the properties of the whole vault are listed and searchable (F33) (571 ms)
+  ok   a broken link is listed and its note created in one click (P30) (951 ms)
+  ok   search finds text and shows the count (770 ms)
+  ok   renaming a note (F2) updates links in other notes (629 ms)
+  ok   changes made by another program appear in the open note (336 ms)
+  ok   an edit made while another program changed the file is merged (903 ms)
+  ok   reading view renders math, callouts and code (Ctrl+E) (540 ms)
+  ok   a file that is not UTF-8 opens read-only and is never rewritten (167 ms)
+  ok   new note (Ctrl+N) and delete to the trash (2379 ms)
+  ok   history keeps versions outside the vault (981 ms)
+  ok   typing [[ suggests notes and aliases, and links them (2438 ms)
+  ok   a link shows the note's name, its path in the tooltip, the file unchanged (782 ms)
+  ok   moving a note to a folder keeps the links to it working (1539 ms)
+  ok   nested tags are listed under their parent, and a tag is searched (809 ms)
+  ok   slash commands insert blocks (1263 ms)
+  ok   a version from the history is restored (1369 ms)
+  ok   Vim key bindings work when switched on (3338 ms)
+  ok   properties are edited in place, and a property is renamed in every note (2857 ms)
+  ok   a selection moves to a new note, and a note is merged into another (3151 ms)
+  ok   tables, footnotes, highlights and comments are drawn, and hidden markup stays in the file (598 ms)
+  ok   a bookmark is added with a visible notice and listed (1454 ms)
+  ok   renaming a heading or a block id updates the links to it (1937 ms)
+  ok   git: create a repository, commit, and synchronise with another clone (1882 ms)
+  ok   sync: end-to-end encrypted sync through a server with a second device (5040 ms)
+  ok   query blocks show live results and tick tasks in other notes (598 ms)
+  ok   daily notes, calendar and templates (3791 ms)
+  ok   views: kanban moves, table edits and Bases files (1182 ms)
+  ok   pasted and dropped files are saved in the vault and linked (1617 ms)
+  ok   callouts and diagrams are drawn in live preview (1563 ms)
+  ok   graph: WebGL view of the vault, keyboard moves and the local graph (2349 ms)
+  ok   publishing exports only the published notes as a site (1074 ms)
+  FAIL extensions: install with consent, sandbox, commands, code blocks, a hung one is stopped
+       POST /session/44affd77-f7ac-49f7-8970-bc1da8b59347/element/node-1D9CF810-18B5-423D-97B0-3718EDC843B0/click: {"error":"element not interactable","message":"","stacktrace":""}
+  ok   a PDF shows its text, and a highlight goes to its companion note (P07) (1229 ms)
+  ok   unused attachments go to the system trash (P29) (1225 ms)
+  ok   find and replace in all notes, with preview and undo (1786 ms)
+  ok   a CSS snippet applies when switched on, and reloads when edited (1332 ms)
+  ok   a new canvas takes a text card and saves JSON Canvas (1390 ms)
+  ok   a note is presented as slides (1312 ms)
+  ok   the side pane mirrors the note being edited (2739 ms)
+  ok   a second window opens on the same vault (1495 ms)
+  ok   a shortcut can be rebound, and reset (2137 ms)
+  ok   the side bars are resized by dragging their border, and keep the width (1095 ms)
+  ok   a named layout brings tabs back (4103 ms)
+  ok   tessella:// links reach the running window (452 ms)
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+GStreamer element fakevideosink not found. Please install it
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+  ok   the audio recorder saves a recording and links it (4556 ms)
+  ok   automated accessibility check (axe-core, WCAG 2.1 A and AA) (5017 ms)
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+  ok   settings switch the language and the theme (1376 ms)
+  ok   every control can be reached with the keyboard and has a name (3 ms)
+
+57/58 end-to-end tests passed
+exit 1

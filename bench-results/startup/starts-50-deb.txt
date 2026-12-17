@@ -1,0 +1,55 @@
+# 50 démarrages à froid de /usr/bin/tessella installé depuis target/deb/tessella_0.1.0_amd64.deb
+# paquet SHA-256 18ea1d49b605907f830d7840f9735b6041aea3dfac39a238c79f9edb07a3ecf3, commit 0e24132, 2026-12-17T15:38:56Z
+# commande : dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" node ui/e2e/starts.mjs /usr/bin/tessella 50
+# chaque démarrage : caches du système vidés, binaire lancé sans outil de test, prêt = note éditable et fenêtre visible
+start 1: ok 2597 ms 
+start 2: ok 1096 ms 
+start 3: ok 1167 ms 
+start 4: ok 1103 ms 
+start 5: ok 1136 ms 
+start 6: ok 1102 ms 
+start 7: ok 1158 ms 
+start 8: ok 1141 ms 
+start 9: ok 1115 ms 
+start 10: ok 1117 ms 
+start 11: ok 1135 ms 
+start 12: ok 1135 ms 
+start 13: ok 1140 ms 
+start 14: ok 1166 ms 
+start 15: ok 1135 ms 
+start 16: ok 1092 ms 
+start 17: ok 1091 ms 
+start 18: ok 1082 ms 
+start 19: ok 1089 ms 
+start 20: ok 1091 ms 
+start 21: ok 1032 ms 
+start 22: ok 1068 ms 
+start 23: ok 1074 ms 
+start 24: ok 1088 ms 
+start 25: ok 1095 ms 
+start 26: ok 1075 ms 
+start 27: ok 1064 ms 
+start 28: ok 1139 ms 
+start 29: ok 1139 ms 
+start 30: ok 1091 ms 
+start 31: ok 1100 ms 
+start 32: ok 1122 ms 
+start 33: ok 1135 ms 
+start 34: ok 1139 ms 
+start 35: ok 1131 ms 
+start 36: ok 1141 ms 
+start 37: ok 1103 ms 
+start 38: ok 1133 ms 
+start 39: ok 1139 ms 
+start 40: ok 1157 ms 
+start 41: ok 1138 ms 
+start 42: ok 1137 ms 
+start 43: ok 1138 ms 
+start 44: ok 1110 ms 
+start 45: ok 1094 ms 
+start 46: ok 1159 ms 
+start 47: ok 1069 ms 
+start 48: ok 1177 ms 
+start 49: ok 1122 ms 
+start 50: ok 1143 ms 
+{"app":"/usr/bin/tessella","starts":50,"viaDriver":false,"kill":false,"failed":0,"medianMs":1131,"p95Ms":1167,"maxMs":2597,"failures":[]}
