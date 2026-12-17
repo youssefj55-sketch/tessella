@@ -176,7 +176,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
   let current = { ...opts };
 
   const attrs = (o: EditorOptions): Extension =>
-    EditorView.contentAttributes.of({ spellcheck: o.spellcheck ? "true" : "false", "aria-label": o.label, "aria-multiline": "true" });
+    EditorView.contentAttributes.of({ spellcheck: o.spellcheck ? "true" : "false", "aria-label": o.label, "aria-multiline": "true", tabindex: "0" });
 
   const state = EditorState.create({
     doc: text,

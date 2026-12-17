@@ -494,7 +494,8 @@ export function propertiesDOM(props: ShownProp[]): HTMLElement {
     else if (/^(true|false)$/i.test(p.value)) {
       const check = document.createElement("span");
       check.className = `cm-prop-check${/^true$/i.test(p.value) ? " on" : ""}`;
-      check.setAttribute("aria-label", p.value.toLowerCase());
+      check.setAttribute("role", "img");
+      check.setAttribute("aria-label", t(/^true$/i.test(p.value) ? "props.checked" : "props.unchecked"));
       v.append(check);
     } else v.textContent = p.value.replace(/^\[\[(?:[^\]|]*\|)?([^\]]*)\]\]$/, "$1");
     box.append(k, v);

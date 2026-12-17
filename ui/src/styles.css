@@ -2092,8 +2092,8 @@ input[type="radio"]:disabled {
   color: var(--link);
 }
 
+/* A note still to create: same colour (contrast stays AA), dashed underline. */
 .markdown a.unresolved {
-  opacity: 0.7;
   text-decoration-style: dashed;
 }
 
@@ -3088,7 +3088,6 @@ button.calendar-week:hover {
 }
 .calendar-day.other-month {
   color: var(--text-muted);
-  opacity: 0.6;
 }
 .calendar-day.today {
   font-weight: var(--weight-bold);
