@@ -886,3 +886,38 @@ Suite : reprendre la mission principale à la liste « Reste de la mission » ci
 
 Écrans à traiter plus tard, quand leur fonction sera réelle : ceux marqués PARTIELLE ou
 NON VÉRIFIÉE dans REALITY_CHECK.md (enregistreur audio, export PDF à vérifier).
+
+## Pause du 17 déc. 2026, 16 h (à la demande de l'utilisateur)
+
+Liste du 17 déc. 13:56 : points 1 à 7 faits et prouvés (commits aa079bc à 573d7ff).
+Le .deb installé dans `/usr/bin/tessella` est celui du commit 573d7ff : 50/50
+démarrages à froid, 7/7 parcours, e2e 58/58 (docs/audit/final/).
+
+Point 8, mesures faites sur le .deb installé (machine : Xeon 2,30 GHz, 4 cœurs, 16 Gio,
+Xvfb, sans GPU) :
+
+- `bench-results/app-10000.json` (10 000 notes, 10 essais) : démarrage à froid médiane
+  1 345 ms (1 279 à 1 464) ; à chaud 1 243 ms ; RAM au repos 465 Mio PSS tous processus
+  (tessella 128, processus web WebKit 316, réseau WebKit 20) ; frappe dans une note de
+  10 000 lignes, touche → image qui dessine le caractère : médiane 10 ms, p95 18 ms ;
+  touche → image suivante : médiane 25 ms, p95 34 ms ; défilement p95 20 ms.
+  Objectifs < 1 s, < 250 Mo, < 16 ms au p95 : **non atteints**.
+- `bench-results/webkit-floor.jsonl` (`scripts/bench/webkit_floor.py --idle 60`,
+  5 lancements à froid) : une fenêtre GTK avec une page d'une ligne coûte déjà
+  295 Mio PSS au total, dont 204 à 205 Mio pour les seuls processus WebKit (web
+  184 Mio, réseau 20 Mio) ; première image à 296 à 340 ms. Il reste donc environ
+  45 Mio sous 250 Mo pour toute l'interface et l'index : preuve que l'objectif RAM
+  est irréaliste avec WebKitGTK.
+
+Point de reprise (dans cet ordre) :
+
+1. Point 8 : recherche cœur sur 100 000 notes (`tessella-bench all /tmp/vault-100000
+   --runs 10`), graphe à 10 000 et 100 000 (`ui/e2e/graph-bench.mjs`), puis
+   BENCHMARK_REPORT.md (nouveaux chiffres, plancher WebKit) et README réécrit avec des
+   faits vérifiables seulement.
+2. Point 9 : télémétrie (strace connect), ouverture d'un `.md` depuis Fichiers
+   (xdg-mime, gio launch), section 9.1 de REALITY_CHECK.md (section 9 déjà écrite,
+   non commitée avant cette pause), ROADMAP.md, paquets amd64 et arm64 sur conteneurs
+   24.04 et 26.04 vierges (installation, mise à jour, purge), lintian.
+3. Captures finales sombre et clair (`ui/e2e/polish.mjs`, plans hover, focus et
+   nothing-open ajoutés, pas encore lancés), PROGRESS.md, rapport final.

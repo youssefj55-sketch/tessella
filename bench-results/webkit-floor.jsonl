@@ -1,0 +1,5 @@
+{"load_finished_ms": 317, "first_paint_ms": 328, "pss_kib": {"python3.12:30848": 97575, "WebKitWebProces:30885": 184312, "WebKitNetworkPr:30884": 20129}, "pss_total_mib": 294.9}
+{"load_finished_ms": 288, "first_paint_ms": 296, "pss_kib": {"python3.12:30968": 97776, "WebKitWebProces:31004": 184424, "WebKitNetworkPr:31003": 20218}, "pss_total_mib": 295.3}
+{"load_finished_ms": 325, "first_paint_ms": 335, "pss_kib": {"python3.12:31079": 97601, "WebKitWebProces:31115": 184972, "WebKitNetworkPr:31114": 20191}, "pss_total_mib": 295.7}
+{"load_finished_ms": 322, "first_paint_ms": 332, "pss_kib": {"python3.12:31190": 98290, "WebKitWebProces:31226": 184514, "WebKitNetworkPr:31225": 20130}, "pss_total_mib": 295.8}
+{"load_finished_ms": 331, "first_paint_ms": 340, "pss_kib": {"python3.12:31315": 97848, "WebKitWebProces:31351": 184842, "WebKitNetworkPr:31350": 20144}, "pss_total_mib": 295.7}

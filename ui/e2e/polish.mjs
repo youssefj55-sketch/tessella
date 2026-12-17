@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { KEY, openApp, sleep, startDriver, until } from "./harness.mjs";
+import { KEY, openApp, sleep, startDriver, until, wd } from "./harness.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const app = resolve(process.argv[2] ?? join(repo, "target/release/tessella"));
@@ -164,6 +164,27 @@ try {
         // An image in a tab and in the right panel: its name, its type in a badge.
         await open("Images/carte.png");
         await shot("image");
+        // A link's preview card on hover, in the note shown in the other captures.
+        const pointer = async (x, y) => wd("POST", a.s("/actions"), { actions: [{ type: "pointer", id: "m", parameters: { pointerType: "mouse" }, actions: [{ type: "pointerMove", duration: 0, origin: "viewport", x, y }] }] });
+        await open("Accueil.md");
+        const at = await a.exec("const e = document.querySelector('.note-view:not([hidden]) .cm-content [data-wikilink]'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) }");
+        if (at) {
+          await pointer(at.x, at.y);
+          await until("preview", () => a.exec("const p = document.querySelector('.hover-preview'); return !!p && !p.hidden && !!p.querySelector('.hover-body')?.textContent"), 6000);
+          await shot("hover");
+          await pointer(w / 2, h - 10);
+          await sleep(300);
+        }
+        // Focus mode: typing fades the frame away.
+        await a.click(".note-view:not([hidden]) .cm-line:last-child");
+        await a.keys(KEY.END ?? "\uE010", " abc");
+        await until("focus", () => a.exec("return document.documentElement.classList.contains('focus-typing')"), 4000);
+        await shot("focus");
+        await a.keys("^z");
+        await pointer(w / 2, h / 2);
+        // Nothing open: the empty state.
+        for (let i = 0; i < 12 && (await a.exec("return document.querySelectorAll('.tab').length")) > 0; i++) await a.keys("^w");
+        await shot("nothing-open");
       } catch (e) {
         console.error(`${theme} ${w}x${h}: ${e}`);
         await a.shot(join(out, `${theme}-${w}x${h}@${scale}x-FAILED.png`)).catch(() => undefined);

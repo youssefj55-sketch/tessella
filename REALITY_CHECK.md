@@ -376,3 +376,104 @@ Détail de la recherche sur 100 000 notes (médiane et p95 sur 10 essais) :
   vérifier dans l'app.
 - **≤ 50 % d'Obsidian** : non mesurable ici (voir BENCHMARK_REPORT.md, section 6).
 - **Graphe à 60 i/s** : non mesurable sans GPU.
+
+## 9. Statut final (17 déc. 2026)
+
+Les sections 1 à 8 sont l'audit de départ, gardé tel quel. Cette section donne le statut
+de chaque fonction **à la fin du travail**, vérifié sur le paquet
+`target/deb/tessella_0.1.0_amd64.deb` installé par `apt install` dans `/usr/bin/tessella`
+(Ubuntu 24.04.5, 4 cœurs, 16 Gio, sans GPU, X11 virtuel Xvfb).
+
+Preuves, toutes produites sur ce binaire installé :
+
+- **e2e** : `node ui/e2e/run.mjs /usr/bin/tessella`, 58 tests. Journal :
+  [docs/audit/final/e2e-deb.log](docs/audit/final/e2e-deb.log). 57 passent au premier
+  passage ; le 58ᵉ (extensions) échouait parce que le script cliquait dans une page de
+  réglages fermée depuis l'arrivée des catégories. Le script ouvre maintenant la catégorie
+  « Extensions » comme un utilisateur, et le test passe
+  ([relance](docs/audit/final/e2e-deb-extensions-rerun.log)). L'app n'a pas changé entre
+  les deux.
+- **parcours** : `node ui/e2e/journeys.mjs /usr/bin/tessella`, 7 parcours sur 7.
+  Résultats : [docs/audit/final/journeys-deb.json](docs/audit/final/journeys-deb.json),
+  journal : [docs/audit/final/journeys-deb.log](docs/audit/final/journeys-deb.log).
+- **démarrages** : 50 démarrages à froid consécutifs, 50 réussis
+  ([bench-results/startup/starts-50-deb.txt](bench-results/startup/starts-50-deb.txt)) ;
+  reprise quand une autre instance quitte sans répondre, 20 sur 20
+  ([handoff-after.txt](bench-results/startup/handoff-after.txt), contre 0 sur 5 avant le
+  correctif : [handoff-before.txt](bench-results/startup/handoff-before.txt)).
+- **captures** : `node ui/e2e/polish.mjs`, mêmes écrans en sombre et en clair
+  ([docs/audit/final/shots/](docs/audit/final/shots/)).
+
+### Quotidien
+
+| Fonction | Statut | Preuve | Reste |
+|---|---|---|---|
+| Écrire, enregistrer sur le disque | RÉELLE | e2e : typing is saved to disk ; parcours 3 | En cas d'arrêt brutal (SIGKILL) pendant la frappe, au plus 959 ms de frappe perdues sur 5 essais (157 caractères tapés à la vitesse du script) : l'enregistrement a lieu au plus tard 1 s après la première modification non enregistrée |
+| Ouvrir une note (sélecteur, palette, liste) | RÉELLE | e2e : quick switcher…, Ctrl+K… ; parcours 6 (100 000 notes, clavier seul) | — |
+| Nouvelle note (Ctrl+N, palette) | RÉELLE | e2e : new note (Ctrl+N)…, Ctrl+K: one bar… (défaut 1 corrigé) | — |
+| Chercher (plein texte, opérateurs, requête expliquée) | RÉELLE | e2e : search finds text… ; parcours 6 | — |
+| Suivre un lien, revenir | RÉELLE | e2e : clicking a wikilink… | — |
+| Suggestion de liens à la frappe de `[[`, alias compris | RÉELLE | e2e : typing [[ suggests notes and aliases… (insère `[[Accueil\|Home]]`) | — |
+| Alias | RÉELLE | même test ; e2e : a link shows the note's name… | — |
+| Lien affiché par le nom de la note, chemin en infobulle | RÉELLE | e2e : a link shows the note's name, its path in the tooltip, the file unchanged | — |
+| Rétroliens, mentions non liées | RÉELLE | e2e : backlinks and unlinked mentions… | — |
+| Renommer une note, un titre, un bloc sans casser les liens | RÉELLE | e2e : renaming a note (F2)…, renaming a heading or a block id… ; parcours 2 | — |
+| Déplacer une note | RÉELLE | e2e : moving a note to a folder keeps the links… ; parcours 2 | — |
+| Coller ou déposer une image | RÉELLE | e2e : pasted and dropped files… | — |
+| Tags imbriqués, recherche par tag | RÉELLE | e2e : nested tags are listed under their parent… | — |
+| Tâches : cocher en aperçu, requêtes de tâches | RÉELLE | e2e : ticking a task…, query blocks… | — |
+| Notes quotidiennes, calendrier, modèles | RÉELLE | e2e : daily notes, calendar and templates | Dans un coffre Obsidian, le dossier des notes du jour et des modèles est à régler une fois (les réglages `.obsidian/` ne sont jamais lus, ADR 0013) |
+| Historique : versions hors du coffre, restaurer | RÉELLE | e2e : history keeps versions…, a version from the history is restored | — |
+| Modifications faites par un autre programme | RÉELLE | e2e : changes made by another program…, an edit made while… ; parcours 4 | — |
+| Fichier non UTF-8 ouvert en lecture seule | RÉELLE | e2e : a file that is not UTF-8… | — |
+| Ouvrir un coffre Obsidian sans rien modifier | RÉELLE | parcours 1 (19 fichiers, 15 ouverts, 0 modifié, empreinte identique) | — |
+
+### Régulier
+
+| Fonction | Statut | Preuve | Reste |
+|---|---|---|---|
+| Propriétés : affichage, modification sur place, renommer partout | RÉELLE | e2e : properties are edited in place, and a property is renamed in every note ; the properties of the whole vault… | — |
+| Vues base de données (tableau, cartes, kanban, calendrier, `.base`) | RÉELLE | e2e : views: kanban moves, table edits and Bases files | Les fichiers `.base` sont lus, pas modifiés (affiché dans la vue) |
+| Blocs de requête TQL | RÉELLE | e2e : query blocks… | — |
+| Graphe global et local | RÉELLE | e2e : graph: WebGL view…, mesures (BENCHMARK_REPORT.md) | 60 i/s à 10 000 nœuds non atteint sur cette machine sans GPU (voir BENCHMARK_REPORT.md) ; dessin faux si la composition WebKit est coupée (`WEBKIT_DISABLE_COMPOSITING_MODE=1`) |
+| Canvas (JSON Canvas) | RÉELLE | e2e : a new canvas takes a text card… | — |
+| Export PDF | RÉELLE | parcours 7 (titre, liens, maths, images, aucun Markdown restant) | — |
+| Synchronisation chiffrée, conflit hors ligne | RÉELLE | e2e : sync: end-to-end encrypted sync… ; parcours 5 (deux versions gardées sur les deux appareils) | — |
+| Git (dépôt, commit, synchro) | RÉELLE | e2e : git: create a repository… | — |
+| Publication en site statique | RÉELLE | e2e : publishing exports only… ; parcours 7 (images, maths, aucun lien mort) | — |
+| Rechercher-remplacer dans tout le coffre | RÉELLE | e2e : find and replace in all notes… | — |
+| Signets | RÉELLE | e2e : a bookmark is added with a visible notice and listed | — |
+
+### Rare
+
+| Fonction | Statut | Preuve | Reste |
+|---|---|---|---|
+| Encadrés repliables, diagrammes en aperçu en direct | RÉELLE | e2e : callouts and diagrams are drawn in live preview (défaut 2 corrigé) | — |
+| Maths, code coloré, Mermaid en lecture | RÉELLE | e2e : reading view renders math, callouts and code | — |
+| Tableaux, notes de bas de page, surlignage, commentaires | RÉELLE | e2e : tables, footnotes, highlights and comments are drawn… | — |
+| Mode Vim | RÉELLE | e2e : Vim key bindings work when switched on | — |
+| Commandes `/` | RÉELLE | e2e : slash commands insert blocks | — |
+| Extraire une sélection, fusionner deux notes | RÉELLE | e2e : a selection moves to a new note, and a note is merged… | — |
+| Volets divisés, volet miroir | RÉELLE | e2e : the side pane mirrors… | — |
+| Fenêtres multiples | RÉELLE | e2e : a second window opens… | — |
+| Palette de commandes | RÉELLE | e2e : Ctrl+K: one bar… | — |
+| Raccourcis personnalisables | RÉELLE | e2e : a shortcut can be rebound, and reset | — |
+| Dispositions enregistrées | RÉELLE | e2e : a named layout brings tabs back | — |
+| Diapositives | RÉELLE | e2e : a note is presented as slides | — |
+| Enregistreur audio | RÉELLE | e2e : the audio recorder saves a recording and links it | Sur une machine sans encodeur Opus dans WebKit, l'enregistrement est en WAV (plus lourd) |
+| PDF : lecture, surlignage dans une note compagnon | RÉELLE | e2e : a PDF shows its text… | — |
+| Pièces jointes inutilisées vers la corbeille | RÉELLE | e2e : unused attachments… | — |
+| Extraits CSS | RÉELLE | e2e : a CSS snippet applies… | — |
+| Extensions isolées | RÉELLE | e2e : extensions: install with consent… | — |
+| Liens `tessella://` | RÉELLE | e2e : tessella:// links reach the running window | — |
+| Barres latérales redimensionnables | RÉELLE | e2e : the side bars are resized… | — |
+| Thème clair / sombre, français / anglais | RÉELLE | e2e : settings switch the language and the theme | — |
+| Clavier, noms accessibles | RÉELLE | e2e : every control can be reached with the keyboard… ; axe-core | Lecteur d'écran : arbre AT-SPI lu comme Orca (fr, en), pas d'écoute d'Orca lui-même |
+| HiDPI (échelle 2 sous X11) | RÉELLE | captures à 200 % de la passe de finition (docs/design/after/x2) | — |
+| Wayland | NON VÉRIFIÉE | — | Aucune session Wayland sur la machine de test ; retiré du README |
+| Ouvrir un `.md` depuis Fichiers | voir 9.1 | | |
+| Notifications du bureau | NON VÉRIFIÉE | test Rust contre un faux serveur `org.freedesktop.Notifications` | Pas de session de bureau réelle ; retiré du README |
+| Aucune télémétrie | voir 9.1 | | |
+| Ouvrir un autre coffre (boîte de dialogue) | voir 9.1 | | |
+
+Aucune fonction **FACTICE** n'a été trouvée.
