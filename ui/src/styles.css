@@ -1043,15 +1043,27 @@ mark {
   padding-left: calc(var(--level, 0) * var(--space-3-5));
 }
 
-/* Search: the field, the sort, the help, the count and the results share one left edge. */
+/* Search: the text of the field, the sort, the help, the count and the
+   results starts on one left edge, the field's own inset. */
+.search-panel {
+  --search-inset: calc(var(--space-2) + var(--hairline));
+}
+
 .search-help,
 .search-explain {
   margin: 0 0 var(--space-2);
-  padding: 0 var(--space-1);
+  padding: 0 var(--search-inset);
 }
 
 .search-panel .panel-summary {
-  padding: var(--space-1);
+  padding: var(--space-1) var(--search-inset);
+}
+
+.search-panel .result-file,
+.search-panel .result-line,
+.search-panel .result-lines > .link-more {
+  padding-left: var(--search-inset);
+  padding-right: var(--search-inset);
 }
 
 pre.search-help {
@@ -1070,7 +1082,7 @@ pre.search-help {
 }
 
 .result-lines > .link-more {
-  margin-left: var(--space-3);
+  padding-block: var(--space-0-5);
 }
 
 /* ---------- Explorer ---------- */
@@ -3247,15 +3259,23 @@ button.calendar-week.has-note {
   color: var(--link);
   font-weight: var(--weight-strong);
 }
+/* Under a day: one dot per 250 words (three at most), a ring for open tasks. */
 .calendar-dots {
-  font-size: 0.7em;
-  letter-spacing: calc(-1 * var(--hairline));
-  color: var(--text-muted);
-  height: 0.9em;
+  display: flex;
+  justify-content: center;
+  gap: var(--hairline);
+  height: var(--space-1);
+}
+.calendar-dot {
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: 50%;
+  background: var(--text-muted);
 }
 .calendar-task {
   margin-left: var(--space-0-5);
-  color: var(--text-muted);
+  background: none;
+  box-shadow: inset 0 0 0 var(--hairline) var(--text-muted);
 }
 
 /* ---------- Template questions and vault settings ---------- */

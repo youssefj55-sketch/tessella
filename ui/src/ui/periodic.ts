@@ -198,7 +198,7 @@ export class CalendarPanel implements Panel {
         ]
           .filter(Boolean)
           .join(", ");
-        const dots = note ? h("span", { class: "calendar-dots", "aria-hidden": "true" }, "•".repeat(Math.min(3, 1 + Math.floor(note.words / 250))), note.openTasks ? h("span", { class: "calendar-task" }, "○") : null) : null;
+        const dots = note ? h("span", { class: "calendar-dots", "aria-hidden": "true" }, ...Array.from({ length: Math.min(3, 1 + Math.floor(note.words / 250)) }, () => h("span", { class: "calendar-dot" })), note.openTasks ? h("span", { class: "calendar-dot calendar-task" }) : null) : null;
         const b = h("button", { type: "button", class: cls.join(" "), "data-date": date, "aria-label": label, tabindex: "-1", disabled: !daily }, String(d.getDate()), dots);
         if (date === today) b.setAttribute("aria-current", "date");
         b.addEventListener("click", (e) => void this.host.openPeriodic("day", date, e.ctrlKey || e.metaKey));

@@ -28,6 +28,7 @@ const only = process.env.SHOT_ONLY ? new RegExp(process.env.SHOT_ONLY) : null;
 // both themes; the findings go to bench-results/a11y-screens.json.
 const axeOn = process.env.SHOT_AXE === "1";
 const axeReport = {};
+const overflow = {};
 const AXE = "const done = arguments[arguments.length - 1]; axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] }).then((r) => done(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => { const d = n.any && n.any[0] && n.any[0].data; return n.target.join(' ') + (d && d.contrastRatio ? ' [' + d.fgColor + ' on ' + d.bgColor + ' = ' + d.contrastRatio + ']' : ''); }).slice(0, 5) }))), (e) => done({ error: String(e) }));";
 
 const base = mkdtempSync(join(tmpdir(), "tessella-polish-"));
@@ -65,6 +66,9 @@ try {
         const file = join(out, `${theme}-${w}x${h}@${scale}x-${name}.png`);
         if (scale === 1) await a.shot(file);
         else execFileSync("import", ["-window", "root", "-crop", `${w * scale}x${h * scale}+0+0`, "+repage", file]);
+        // A scroll bar that should not be there: a box that scrolls sideways.
+        const wide = await a.exec("return [...document.querySelectorAll('*')].filter((e) => { const o = getComputedStyle(e).overflowX; return (o === 'auto' || o === 'scroll') && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1; }).map((e) => { const c = [...e.querySelectorAll('*')].filter((k) => k.getBoundingClientRect().right > e.getBoundingClientRect().right + 1 && getComputedStyle(k).position !== 'fixed').slice(0, 3).map((k) => k.tagName.toLowerCase() + '.' + [...k.classList].join('.') + ' ' + Math.round(k.getBoundingClientRect().right - e.getBoundingClientRect().right) + 'px'); return e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + ' +' + (e.scrollWidth - e.clientWidth) + 'px <- ' + c.join(', '); })");
+        if (wide.length) overflow[`${theme} ${w}x${h} ${name}`] = wide;
         if (axeOn) {
           if (!(await a.exec("return typeof axe !== 'undefined'"))) await a.exec(readFileSync(join(repo, "ui/node_modules/axe-core/axe.min.js"), "utf8") + "; return true;");
           axeReport[`${theme} ${w}x${h} ${name}`] = await a.execAsync(AXE);
@@ -173,6 +177,8 @@ try {
   rmSync(base, { recursive: true, force: true });
 }
 console.log(`captures in ${out}`);
+writeFileSync(join(out, "overflow.json"), JSON.stringify(overflow, null, 2) + "\n");
+console.log(Object.keys(overflow).length ? "sideways scroll:\n" + Object.entries(overflow).map(([k, v]) => `${k}: ${v.join(" | ")}`).join("\n") : "no box scrolls sideways");
 if (axeOn) {
   writeFileSync(join(repo, "bench-results/a11y-screens.json"), JSON.stringify({ date: new Date().toISOString(), axe: "4.14.1", report: axeReport }, null, 2) + "\n");
   const bad = Object.entries(axeReport).flatMap(([where, list]) => (Array.isArray(list) ? list : [list]).map((v) => `${where}: ${v.id ?? "error"} (${v.impact ?? ""}) ${(v.nodes ?? [v.error]).join(", ")}`));

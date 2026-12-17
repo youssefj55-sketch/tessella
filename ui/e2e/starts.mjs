@@ -23,7 +23,11 @@ const n = Number(nArg ?? 50);
 const viaDriver = process.argv.includes("--driver");
 const kill = process.argv.includes("--kill");
 const base = mkdtempSync(join(tmpdir(), "tessella-starts-"));
-const env = { ...process.env, XDG_CONFIG_HOME: join(base, "config"), XDG_CACHE_HOME: join(base, "cache"), XDG_DATA_HOME: join(base, "data"), WEBKIT_DISABLE_COMPOSITING_MODE: "1", LANG: "C.UTF-8", TESSELLA_BENCH: "1" };
+// --compositing keeps WebKit's GPU compositing on, as the captures do;
+// --lang=xx_XX.UTF-8 sets the locale (the captures use fr_FR.UTF-8).
+const compositing = process.argv.includes("--compositing");
+const lang = process.argv.find((a) => a.startsWith("--lang="))?.slice(7) ?? "C.UTF-8";
+const env = { ...process.env, XDG_CONFIG_HOME: join(base, "config"), XDG_CACHE_HOME: join(base, "cache"), XDG_DATA_HOME: join(base, "data"), ...(compositing ? {} : { WEBKIT_DISABLE_COMPOSITING_MODE: "1" }), LANG: lang, TESSELLA_BENCH: "1" };
 for (const d of ["config", "cache", "data", "vault"]) mkdirSync(join(base, d), { recursive: true });
 const note = join(base, "vault", "Départ.md");
 writeFileSync(note, "# Départ\n\nUne note.\n");

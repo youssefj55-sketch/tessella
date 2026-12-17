@@ -112,7 +112,8 @@ describe("CalendarPanel", () => {
     expect(d13.classList.contains("active")).toBe(true);
     expect(d13.getAttribute("aria-label")).toContain("600 words");
     expect(d13.getAttribute("aria-label")).toContain("2 open tasks");
-    expect(d13.querySelector(".calendar-dots")!.textContent).toBe("•••○");
+    expect(d13.querySelectorAll(".calendar-dots .calendar-dot:not(.calendar-task)").length).toBe(3);
+    expect(d13.querySelectorAll(".calendar-dots .calendar-task").length).toBe(1);
     expect(panel.el.querySelector('[data-date="2026-11-30"]')!.classList.contains("other-month")).toBe(true);
     const weeks = [...panel.el.querySelectorAll<HTMLButtonElement>("button.calendar-week")];
     expect(weeks.map((w) => w.textContent)).toEqual(["49", "50", "51", "52", "53", "1"]);
