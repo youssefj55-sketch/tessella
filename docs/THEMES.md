@@ -109,6 +109,9 @@ fixe : #A84B24 en clair, #E08A5B en sombre. Un extrait CSS peut le redéfinir.
 | `--font-size` | taille du texte des notes (écrite par le réglage Taille du texte, 17 px par défaut) |
 | `--ui-size`, `--ui-small` | taille du texte de l'interface (13 px) et des petites légendes (12 px) |
 | `--leading` | interligne des notes (1,65) |
+| `--list-dot` | largeur de la puce d'une liste dans la police des notes, mesurée par l'app (0,4 em avant la mesure) |
+| `--list-hang` | retrait d'une liste à puces : largeur de « - » suivi d'une espace, mesurée par l'app (0,7 em avant la mesure) |
+| `--list-number-hang` | retrait d'une liste numérotée : largeur de « 1. », mesurée par l'app (1,2 em avant la mesure) |
 | `--heading-weight`, `--heading-tracking` | graisse (600) et interlettrage (-0,02 em) des titres |
 | `--ui-micro`, `--ui-tiny`, `--ui-large` | très petites légendes (10 et 11 px) et texte d'interface agrandi (15 px) |
 | `--title-size` | titre d'une page d'accueil ou d'une vue (28 px) |

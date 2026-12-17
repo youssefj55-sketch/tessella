@@ -35,6 +35,7 @@ import { openShortcutEditor } from "./ui/shortcuts";
 import * as layouts from "./ui/layouts";
 import * as recorder from "./ui/recorder";
 import { stamp } from "./editor/attach";
+import { shareListGeometry } from "./editor/livepreview";
 import { enhanceReading } from "./ui/reading";
 import { Presentation, printHtml, splitSlides } from "./ui/slides";
 import { divider, MirrorView } from "./ui/mirror";
@@ -1913,6 +1914,7 @@ export class App implements NoteHost, PanelHost {
   /** Applies the theme to the page, and the matching light or dark variant to the window frame. */
   private applyTheme(): void {
     const mode = theme.apply(this.settings);
+    shareListGeometry();
     if (mode !== this.windowMode) {
       this.windowMode = mode;
       void api.windowTheme(mode).catch(() => undefined);
