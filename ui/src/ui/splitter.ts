@@ -3,7 +3,7 @@ import { h } from "./dom";
 
 const MIN = 180;
 /** Wide enough for the bar's three groups at their spacing (DESIGN.md §4). */
-const DEFAULT = 288;
+const DEFAULT = 296;
 const STEP = 16;
 
 function maxWidth(): number {

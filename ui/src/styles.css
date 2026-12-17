@@ -764,7 +764,7 @@ body.resizing canvas {
 
 /* A bar made narrower than its default keeps every icon in view: the groups
    come closer before any icon would be cut. */
-@container sidebar (max-width: 287px) {
+@container sidebar (max-width: 295px) {
   .sidebar-head {
     gap: var(--space-2);
   }
@@ -795,7 +795,8 @@ body.resizing canvas {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0;
+  /* The first dot stands on the axis of the tree's folder arrows below. */
+  padding: 0 0 0 var(--space-1-5);
   flex: none;
 }
 
