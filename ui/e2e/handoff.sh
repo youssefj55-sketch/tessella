@@ -6,6 +6,11 @@
 app=$1 note=$2 runs=${3:-10}
 here=$(dirname "$0")
 ok=0
+# One X client stays connected all along, as on a desktop: see holdDisplay()
+# in harness.mjs and xreset-probe.sh.
+xdotool search --sync --name "tessella-display-keeper-$$" > /dev/null 2>&1 &
+keeper=$!
+trap 'kill $keeper 2>/dev/null' EXIT
 for i in $(seq 1 "$runs"); do
   out=$(mktemp) log=$(mktemp)
   "$here/fakeinstance.py" > "$out" &
@@ -24,7 +29,7 @@ for i in $(seq 1 "$runs"); do
   [ "$res" = opened ] && ok=$((ok + 1))
   pkill -KILL -f "^$app $note" 2>/dev/null
   kill "$fake" 2>/dev/null
-  wait 2>/dev/null
+  wait "$fake" "$pid" 2>/dev/null
   rm -f "$out" "$log"
 done
 echo "$ok/$runs opened"

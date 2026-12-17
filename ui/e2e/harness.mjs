@@ -47,7 +47,26 @@ export async function until(what, fn, ms = 8000) {
 }
 
 /** Starts tauri-driver with `env`; call stop() when done. */
+let keeper = null;
+/**
+ * Keeps one connection to the X server open while the script runs. Xvfb resets
+ * itself when its last client leaves (xvfb-run starts it without -noreset), and
+ * refuses a client that connects during that reset: GTK then stops with
+ * "Failed to initialize GTK" (ui/e2e/xreset-probe.sh shows it). When a script
+ * ends one start of the app and begins the next, the app is often the only
+ * client, so the next start could fall into that window. A real desktop always
+ * has other clients (its shell), so this makes the test display behave like one.
+ * It retries nothing and waits for nothing.
+ */
+export function holdDisplay() {
+  if (keeper || !process.env.DISPLAY) return;
+  keeper = spawn("xdotool", ["search", "--sync", "--name", `tessella-display-keeper-${process.pid}`], { stdio: "ignore" });
+  keeper.unref();
+  process.on("exit", () => keeper?.kill());
+}
+
 export async function startDriver(env) {
+  holdDisplay();
   // Another script's driver on the port would silently serve this one, with
   // that script's display and session bus: refuse to share it.
   const taken = await fetch(`${W}/status`).then(() => true, () => false);

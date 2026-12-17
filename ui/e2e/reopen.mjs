@@ -14,7 +14,8 @@ import { mkdtempSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { sleep } from "./harness.mjs";
+import { holdDisplay, sleep } from "./harness.mjs";
+holdDisplay();
 
 const [app, big, nArg] = process.argv.slice(2);
 const n = Number(nArg ?? 10);

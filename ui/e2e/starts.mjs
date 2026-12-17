@@ -16,7 +16,8 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openApp, sleep, startDriver, until } from "./harness.mjs";
+import { holdDisplay, openApp, sleep, startDriver, until } from "./harness.mjs";
+holdDisplay();
 
 const [app, nArg] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const n = Number(nArg ?? 50);

@@ -1,0 +1,16 @@
+== Xvfb as the scripts ran it (reset on last client), try 1:
+loop B refused: 10 / 1000
+loop A refused: 4 / 1000
+loop C refused: 6 / 1000
+== Xvfb as the scripts ran it (reset on last client), try 2:
+loop B refused: 7 / 1000
+loop A refused: 5 / 1000
+loop C refused: 3 / 1000
+== Xvfb -noreset, try 1:
+loop B refused: 0 / 1000
+loop A refused: 0 / 1000
+loop C refused: 0 / 1000
+== Xvfb -noreset, try 2:
+loop A refused: 0 / 1000
+loop C refused: 0 / 1000
+loop B refused: 0 / 1000

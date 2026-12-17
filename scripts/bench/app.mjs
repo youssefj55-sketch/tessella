@@ -16,6 +16,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { cpus, release, tmpdir, totalmem } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { holdDisplay } from "../../ui/e2e/harness.mjs";
+holdDisplay();
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const arg = (name, fallback) => {
