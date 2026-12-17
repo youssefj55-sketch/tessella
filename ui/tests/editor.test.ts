@@ -129,11 +129,11 @@ describe("properties block", () => {
 
 describe("live preview", () => {
   it("hides markup away from the cursor and shows it on the cursor's line", () => {
-    const doc = "# Title\n\nSome **bold** and [[Note|alias]] and [web](https://x.org).\n\n- [x] done\n- item\n1. first\n\n$a+b$";
+    const doc = "# Title\n\nSome **bold** and [[Note|alias]] and [web](https://x.org) or <https://y.org>.\n\n- [x] done\n- item\n1. first\n\n$a+b$";
     const far = decoText(doc, doc.length);
     expect(far).toContain("Title\n");
     expect(far).not.toContain("# Title");
-    expect(far).toContain("Some bold and <alias> and web.");
+    expect(far).toContain("Some bold and <alias> and web or https://y.org.");
     // A task shows its box alone, a bullet becomes a dot, a number stays.
     expect(far).toContain("\n<x> done\n<w> item\n1. first");
     // Cursor on the paragraph: its markup comes back.

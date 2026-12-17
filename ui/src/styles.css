@@ -25,6 +25,11 @@
   --icon-glyph: 16px;
   --title-size: 28px;
   --leading: 1.65;
+  /* List geometry of the editor's font, measured by the app at start; Reading
+     view uses it so a list sits at the same place in both modes. */
+  --list-dot: 0.4em;
+  --list-hang: 0.7em;
+  --list-number-hang: 1.2em;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-strong: 600;
@@ -1852,6 +1857,12 @@ button.empty-find kbd {
   color: var(--text-muted);
 }
 
+/* An address shown as a link (`<https://…>` away from the cursor) takes the
+   link colour, not the grey of raw syntax. */
+.cm-rendered-link .tk-url {
+  color: inherit;
+}
+
 .tk-code {
   font-family: var(--font-mono);
   background: var(--bg-code);
@@ -2073,9 +2084,29 @@ input[type="radio"]:disabled {
   color: var(--text-muted);
 }
 
-.markdown ul,
+/* Same bullet, same place and same hanging indent as the editor. */
+.markdown ul {
+  padding-left: var(--list-hang);
+}
+
 .markdown ol {
-  padding-left: 1.4em;
+  padding-left: var(--list-number-hang);
+}
+
+.markdown ul > li:not(.task, :has(> .task-box)) {
+  list-style: none;
+  position: relative;
+}
+
+.markdown ul > li:not(.task, :has(> .task-box))::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--list-dot) / 2 - var(--list-hang) - var(--space-1) / 2);
+  top: calc(var(--leading) * 0.5em - var(--space-1) / 2);
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: 50%;
+  background: var(--text-muted);
 }
 
 .markdown li::marker {
@@ -2170,7 +2201,7 @@ input[type="radio"]:disabled {
 }
 
 .markdown .task-box {
-  margin: 0 var(--space-2) 0 calc(-1 * var(--space-6));
+  margin: 0 var(--space-2) 0 calc(-1 * var(--list-hang));
   vertical-align: -0.16em;
 }
 

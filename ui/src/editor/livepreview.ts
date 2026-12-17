@@ -166,6 +166,23 @@ export function textWidth(text: string): number {
   return ruler.measureText(text.replace(/\t/g, "    ")).width;
 }
 
+/**
+ * Gives Reading view the editor's list geometry: the width of the bullet, of
+ * "- " and of "1. " in the editor's font, so a list sits at the same place in
+ * both modes. Measured again once the font has loaded.
+ */
+export function shareListGeometry(root: HTMLElement = document.documentElement): void {
+  const set = () => {
+    const dot = textWidth("-");
+    if (!dot) return;
+    root.style.setProperty("--list-dot", `${dot.toFixed(2)}px`);
+    root.style.setProperty("--list-hang", `${textWidth("- ").toFixed(2)}px`);
+    root.style.setProperty("--list-number-hang", `${textWidth("1. ").toFixed(2)}px`);
+  };
+  set();
+  void document.fonts?.ready.then(set);
+}
+
 /** A list line whose wrapped lines start under its text, not under its bullet. */
 function hanging(px: number, quoted = false) {
   const w = Math.round(px * 100) / 100;
@@ -300,6 +317,18 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
             out.push(hide.range(node.from, textFrom));
             out.push(Decoration.mark({ class: textTo - textFrom <= KEEP_WHOLE ? "cm-rendered-link keep-whole" : "cm-rendered-link", attributes: { "data-url": href } }).range(textFrom, textTo));
             out.push(hide.range(textTo, node.to));
+            return false;
+          }
+          case "Autolink": {
+            // `<https://…>` reads as a link: the angle brackets show only
+            // while the cursor is on it.
+            if (!inactive) return false;
+            const url = node.node.getChild("URL");
+            if (!url) return false;
+            const href = doc.sliceString(url.from, url.to);
+            out.push(hide.range(node.from, url.from));
+            out.push(Decoration.mark({ class: url.to - url.from <= KEEP_WHOLE ? "cm-rendered-link keep-whole" : "cm-rendered-link", attributes: { "data-url": href } }).range(url.from, url.to));
+            out.push(hide.range(url.to, node.to));
             return false;
           }
           case "Task": {
