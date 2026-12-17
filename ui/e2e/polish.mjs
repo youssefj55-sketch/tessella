@@ -52,9 +52,12 @@ try {
     for (const [w, h] of sizes) {
       writeFileSync(join(base, "config/tessella/settings.json"), JSON.stringify({ theme, language: "fr", recentVaults: [] }));
       const a = await openApp(app, [join(vault, "Accueil.md")], { width: w, height: h });
+      let painted = false;
       const shot = async (name) => {
         if (only && !only.test(name)) return;
-        await sleep(700);
+        // The first shot of a window waits longer: X may not have drawn it yet.
+        await sleep(painted ? 700 : 2500);
+        painted = true;
         await a.exec("document.activeElement?.blur?.(); document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
         // Let the page repaint after the blur: the X screen is read as it stands.
         await sleep(250);

@@ -114,7 +114,9 @@ try {
            const firstText = (el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? 1 : 3) }); const n = w.nextNode(); if (!n) return null; const r = document.createRange(); r.setStart(n, n.textContent.search(/\\S/)); r.setEnd(n, n.textContent.search(/\\S/) + 1); return round(r.getBoundingClientRect().left); };
            const para = [...root.querySelectorAll(root.classList.contains('cm-content') ? '.cm-line' : 'p')].find((x) => (x.textContent || '').startsWith('Point'));
            const sc = root.closest('.cm-scroller') ?? root.parentElement; out.push(['box', round(root.getBoundingClientRect().left), round(root.getBoundingClientRect().width), 'scroller', round(sc.getBoundingClientRect().left), round(sc.getBoundingClientRect().width), sc.clientWidth, getComputedStyle(root).paddingLeft]);
-           out.push(['title at', round(h1.getBoundingClientRect().top), firstText(h1), 'paragraph ink at', firstText(para)]);
+           const item = [...root.querySelectorAll(root.classList.contains('cm-content') ? '.cm-line' : 'li')].find((x) => (x.textContent || '').includes('Titre :'));
+           const dot = item && (root.classList.contains('cm-content') ? item.querySelector('.cm-bullet') : null);
+           out.push(['title at', round(h1.getBoundingClientRect().top), firstText(h1), 'paragraph ink at', firstText(para), 'list ink at', item ? firstText(item) : null, 'bullet at', dot ? round(dot.getBoundingClientRect().left) : (item ? round(item.getBoundingClientRect().left) : null)]);
            for (let i = 1; i < items.length; i++) out.push([items[i - 1].what, items[i].what, round(items[i].box.top - items[i - 1].box.bottom)]);
            return out;`,
       );
