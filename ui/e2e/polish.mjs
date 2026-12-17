@@ -10,7 +10,7 @@
 // At scale 2 the picture is taken from the X screen, so it has the real pixels.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,11 @@ const sizes = (process.env.SHOT_SIZES ?? "1280x800,1920x1080").split(",").map((s
 const themes = (process.env.SHOT_THEMES ?? "light,dark").split(",");
 const scale = Number(process.env.SHOT_SCALE ?? "1");
 const only = process.env.SHOT_ONLY ? new RegExp(process.env.SHOT_ONLY) : null;
+// SHOT_AXE=1: each screen is also checked by axe-core (WCAG 2.1 A and AA), in
+// both themes; the findings go to bench-results/a11y-screens.json.
+const axeOn = process.env.SHOT_AXE === "1";
+const axeReport = {};
+const AXE = "const done = arguments[arguments.length - 1]; axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] }).then((r) => done(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => { const d = n.any && n.any[0] && n.any[0].data; return n.target.join(' ') + (d && d.contrastRatio ? ' [' + d.fgColor + ' on ' + d.bgColor + ' = ' + d.contrastRatio + ']' : ''); }).slice(0, 5) }))), (e) => done({ error: String(e) }));";
 
 const base = mkdtempSync(join(tmpdir(), "tessella-polish-"));
 const vault = join(base, "vault");
@@ -51,9 +56,15 @@ try {
         if (only && !only.test(name)) return;
         await sleep(700);
         await a.exec("document.activeElement?.blur?.(); document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
+        // Let the page repaint after the blur: the X screen is read as it stands.
+        await sleep(250);
         const file = join(out, `${theme}-${w}x${h}@${scale}x-${name}.png`);
         if (scale === 1) await a.shot(file);
         else execFileSync("import", ["-window", "root", "-crop", `${w * scale}x${h * scale}+0+0`, "+repage", file]);
+        if (axeOn) {
+          if (!(await a.exec("return typeof axe !== 'undefined'"))) await a.exec(readFileSync(join(repo, "ui/node_modules/axe-core/axe.min.js"), "utf8") + "; return true;");
+          axeReport[`${theme} ${w}x${h} ${name}`] = await a.execAsync(AXE);
+        }
       };
       // Closes whatever floats (menu, dialog), so that no screen shows the last one's.
       const escape = async () => {
@@ -155,3 +166,8 @@ try {
   rmSync(base, { recursive: true, force: true });
 }
 console.log(`captures in ${out}`);
+if (axeOn) {
+  writeFileSync(join(repo, "bench-results/a11y-screens.json"), JSON.stringify({ date: new Date().toISOString(), axe: "4.14.1", report: axeReport }, null, 2) + "\n");
+  const bad = Object.entries(axeReport).flatMap(([where, list]) => (Array.isArray(list) ? list : [list]).map((v) => `${where}: ${v.id ?? "error"} (${v.impact ?? ""}) ${(v.nodes ?? [v.error]).join(", ")}`));
+  console.log(bad.length ? bad.join("\n") : "axe: no violation on any screen");
+}

@@ -58,6 +58,7 @@ export async function openApp(app, args, { width = 1280, height = 800 } = {}) {
   const sid = session.sessionId;
   const s = (p) => `/session/${sid}${p}`;
   const exec = (script, ...a) => wd("POST", s("/execute/sync"), { script, args: a });
+  const execAsync = (script, ...a) => wd("POST", s("/execute/async"), { script, args: a });
   const find = async (css) => {
     const v = await wd("POST", s("/element"), { using: "css selector", value: css });
     const id = v?.[ELEMENT] ?? v?.ELEMENT ?? Object.values(v ?? {})[0];
@@ -98,5 +99,5 @@ export async function openApp(app, args, { width = 1280, height = 800 } = {}) {
   };
   const resize = (w, h) => wd("POST", s("/window/rect"), { width: w, height: h }).catch(() => undefined);
   await resize(width, height);
-  return { sid, s, exec, find, click, keys, chord, shot, resize, close: () => wd("DELETE", `/session/${sid}`).catch(() => undefined) };
+  return { sid, s, exec, execAsync, find, click, keys, chord, shot, resize, close: () => wd("DELETE", `/session/${sid}`).catch(() => undefined) };
 }
