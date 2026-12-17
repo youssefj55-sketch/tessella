@@ -54,4 +54,27 @@ describe("rhythm (DESIGN.md §2)", () => {
     const doc = "---\na: 1\n---\n\n# Titre\n";
     expect(classes(doc, { from: 0, to: 12 })).toEqual(["4: cm-gap cm-gap-extra"]);
   });
+
+  it("marks the lines on screen exactly as a walk of the whole note would", () => {
+    // A long note of every kind of block, with loose lists and runs of blank lines.
+    const parts = ["Para one.", "## Heading", "- a\n- b\n\n- c", "![[img.png]]", "Para\nnext line.", "> quote", "```\ncode\n```", "### Small", "1. one\n2. two"];
+    let doc = "---\ntitle: x\n---\n";
+    for (let i = 0; i < 60; i++) doc += parts[i % parts.length] + "\n".repeat(1 + ((i * 7) % 4));
+    const s = state(doc);
+    const fm = { from: 0, to: s.doc.line(3).to };
+    const lines = (set: ReturnType<typeof rhythmDecorations>, lo: number, hi: number) => {
+      const out: string[] = [];
+      set.between(0, s.doc.length, (from, _to, d) => {
+        const n = s.doc.lineAt(from).number;
+        if (n >= lo && n <= hi) out.push(`${n}: ${(d.spec as { class: string }).class}`);
+      });
+      return out;
+    };
+    const full = rhythmDecorations(s, fm);
+    for (let lo = 1; lo < s.doc.lines; lo += 7) {
+      const hi = Math.min(s.doc.lines, lo + 11);
+      const range = [{ from: s.doc.line(lo).from, to: s.doc.line(hi).to }];
+      expect(lines(rhythmDecorations(s, fm, range), lo, hi)).toEqual(lines(full, lo, hi));
+    }
+  });
 });
