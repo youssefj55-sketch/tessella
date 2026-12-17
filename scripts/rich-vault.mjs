@@ -96,7 +96,7 @@ Point d'entrée du coffre. Voir [[Projets/Atlas/Plan Atlas|le plan Atlas]], [[Le
 - Titre : [[Projets/Atlas/Plan Atlas#Jalons]]
 - Bloc : [[Projets/Atlas/Plan Atlas#^decision]]
 - Markdown : [la liste](Lectures/Livres.md)
-- Alias : [[Home]]
+- Alias : [[Accueil|Home]]
 - Externe : <https://example.org>
 - Intégration de titre : ![[Projets/Atlas/Plan Atlas#Jalons]]
 
