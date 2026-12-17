@@ -4096,6 +4096,9 @@ a.remote-image::before {
 .link-sub {
   display: block;
   width: 100%;
+  /* Not the height of a control: a button that tall centres its line and
+     moves it by a few pixels, so the space between excerpts varied. */
+  min-height: 0;
   border: none;
   background: none;
   text-align: left;
