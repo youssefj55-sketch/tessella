@@ -76,7 +76,10 @@ function decoText(doc: string, cursor: number, live = true): string {
   const iter = set.iter();
   while (iter.value) {
     const spec = iter.value.spec as { widget?: { text?: string; target?: string; tex?: string; checked?: boolean } };
-    if (iter.from > pos) parts.push(doc.slice(pos, iter.from));
+    if (iter.from > pos) {
+      parts.push(doc.slice(pos, iter.from));
+      pos = iter.from;
+    }
     if (iter.from >= pos && iter.to > iter.from) {
       const w = spec.widget;
       if (w) parts.push((w as { width?: number }).width !== undefined ? "<w>" : w.text !== undefined ? `<${w.text}>` : w.tex !== undefined ? `<math:${w.tex}>` : w.checked !== undefined ? (w.checked ? "<x>" : "<_>") : "<w>");
@@ -143,6 +146,9 @@ describe("live preview", () => {
     const ids = "First ^one\n\n- item ^two\n\nlast";
     expect(decoText(ids, ids.length)).toBe("First\n\n<w> item\n\nlast");
     expect(decoText(ids, 2)).toContain("First ^one");
+    // Any other mark than a space is a done task too, as Obsidian counts it.
+    const marks = "- [/] doing\n- [-] dropped\n- [ ] open\n- [[Note]] link\n\nend";
+    expect(decoText(marks, marks.length)).toBe("<x> doing\n<x> dropped\n<_> open\n<w> <Note> link\n\nend");
     // Source mode never hides anything.
     expect(decoText(doc, doc.length, false)).toBe(doc);
   });

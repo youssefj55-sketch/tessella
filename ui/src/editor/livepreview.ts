@@ -342,7 +342,8 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
             const marker = node.node.getChild("TaskMarker");
             if (!marker) return;
             const at = marker.from + 1;
-            const checked = doc.sliceString(at, at + 1).toLowerCase() === "x";
+            // Any mark but a space is done (`[x]`, `[/]`, `[-]`…), as the reading view shows it.
+            const checked = doc.sliceString(at, at + 1) !== " ";
             const cursorIn = state.selection.ranges.some((r) => r.from <= marker.to && r.to >= marker.from);
             if (!cursorIn || !opts.focused) out.push(Decoration.replace({ widget: new CheckboxWidget(checked, at) }).range(marker.from, marker.to));
             if (checked) out.push(Decoration.mark({ class: "cm-task-done" }).range(marker.to, doc.lineAt(marker.to).to));

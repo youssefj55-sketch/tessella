@@ -3,7 +3,7 @@
 // %%comments%% and $math$. The Rust parser is the reference; these only
 // drive highlighting and live preview, so they work on one line at a time.
 
-import type { InlineContext, MarkdownConfig } from "@lezer/markdown";
+import type { BlockContext, InlineContext, LeafBlock, LeafBlockParser, MarkdownConfig } from "@lezer/markdown";
 import { Tag, tags as t } from "@lezer/highlight";
 
 const BRACKET = 91; // [
@@ -100,7 +100,30 @@ function blockMath(cx: InlineContext, next: number, pos: number): number {
  * block's language, which must not look like a tag). */
 export const hashtag = Tag.define();
 
+/** A task marked with any other character than a space or x, such as
+ * `- [/] doing` or `- [-] dropped`: done, as Obsidian counts it. GFM's own
+ * parser only knows `[ ]` and `[x]`, so the line would show its raw markup. */
+class AnyTaskParser implements LeafBlockParser {
+  nextLine(): boolean {
+    return false;
+  }
+  finish(cx: BlockContext, leaf: LeafBlock): boolean {
+    cx.addLeafElement(
+      leaf,
+      cx.elt("Task", leaf.start, leaf.start + leaf.content.length, [cx.elt("TaskMarker", leaf.start, leaf.start + 3), ...cx.parser.parseInline(leaf.content.slice(3), leaf.start + 3)]),
+    );
+    return true;
+  }
+}
+
 export const tessellaMarkdown: MarkdownConfig = {
+  parseBlock: [
+    {
+      name: "AnyTask",
+      leaf: (cx, leaf) => (/^\[[^\s[\]xX]\][ \t]/u.test(leaf.content) && cx.parentType().name === "ListItem" ? new AnyTaskParser() : null),
+      before: "TaskList",
+    },
+  ],
   defineNodes: [
     { name: "WikiLink", style: t.link },
     { name: "Embed", style: t.link },

@@ -80,6 +80,51 @@ pub fn escape(s: &str) -> String {
     out
 }
 
+fn any_task_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^(?:[-*+]|\d+[.)])[ \t]+\[[^\s\[\]xX]\][ \t]+").unwrap())
+}
+
+/// A list item marked with any other character than a space or x
+/// (`- [/] doing`, `- [-] dropped`) is a done task, as Obsidian counts it.
+/// The parser only knows `[ ]` and `[x]`, so such an item gets its box here
+/// and its text loses the raw `[/] `.
+fn any_mark_tasks<'a>(
+    body: &str,
+    events: Vec<(Event<'a>, Range<usize>)>,
+) -> Vec<(Event<'a>, Range<usize>)> {
+    if !body.contains("] ") && !body.contains("]\t") {
+        return events;
+    }
+    let mut out = Vec::with_capacity(events.len());
+    let mut task_end: Option<usize> = None;
+    for (ev, r) in events {
+        match &ev {
+            Event::Start(Tag::Item) => {
+                task_end = any_task_re()
+                    .find(&body[r.start..r.end.min(body.len())])
+                    .map(|m| r.start + m.end());
+            }
+            Event::Text(t) if task_end.is_some_and(|end| r.start < end) => {
+                let end = task_end.take().unwrap();
+                out.push((Event::TaskListMarker(true), r.start..r.start));
+                let cut = (end - r.start).min(t.len());
+                if cut < t.len() && t.is_char_boundary(cut) {
+                    out.push((
+                        Event::Text(t[cut..].to_string().into()),
+                        r.start + cut..r.end,
+                    ));
+                }
+                continue;
+            }
+            Event::End(TagEnd::Item) | Event::TaskListMarker(_) => task_end = None,
+            _ => {}
+        }
+        out.push((ev, r));
+    }
+    out
+}
+
 fn render_options() -> Options {
     Options::ENABLE_TABLES
         | Options::ENABLE_FOOTNOTES
@@ -308,6 +353,7 @@ impl Ctx<'_> {
         let events: Vec<(Event, Range<usize>)> =
             TextMergeWithOffset::new(Parser::new_ext(body, render_options()).into_offset_iter())
                 .collect();
+        let events = any_mark_tasks(body, events);
         let mut out = String::with_capacity(body.len() * 2);
         let mut link_depth = 0usize;
         // For every open blockquote: is it a callout?
@@ -1090,6 +1136,19 @@ mod tests {
             "{h}"
         );
         assert!(h.contains(r#"data-task="9" checked"#));
+        // Any other mark is done too, and its raw `[/]` goes.
+        let t = r("- [/] doing *now*\n- [-] dropped\n- [[Note]] link\n1. [?] ask\n");
+        assert!(
+            t.contains(r#"data-task="0" checked=""> doing <em>now</em>"#),
+            "{t}"
+        );
+        assert!(t.contains(r#"data-task="1" checked=""> dropped"#), "{t}");
+        assert!(t.contains(r#"data-task="3" checked=""> ask"#), "{t}");
+        assert!(
+            !t.contains("[/]") && !t.contains("[-]") && !t.contains("[?]"),
+            "{t}"
+        );
+        assert!(!t.contains(r#"data-task="2""#), "{t}");
         assert!(h.contains(r#"<span class="block-anchor" id="^b1"></span>"#));
         assert!(!h.contains("^b1<"));
         assert!(h.contains(r#"<span class="math math-inline">e=mc^2</span>"#));
