@@ -4177,6 +4177,30 @@ a.remote-image::before {
 .link-entry-head:hover .link-entry-title {
   color: var(--text);
 }
+/* The button that draws the next entries of a long list: a quiet line on the entries' edge. */
+.link-more {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--panel-text-size);
+  line-height: var(--panel-leading);
+  text-align: left;
+  padding: var(--space-1-5) var(--space-2);
+  cursor: pointer;
+  transition: background var(--dur-hover) var(--curve), color var(--dur-hover) var(--curve);
+}
+.link-more:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.link-more:focus-visible {
+  outline: var(--focus);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
 .link-entry .mention {
   align-items: flex-start;
   padding-right: var(--space-2);

@@ -23,6 +23,9 @@ change aucune fonction ni aucun raccourci, et n'habille jamais un écran qui ne 
   Un extrait qui ne contient que le lien est masqué.
 - Même bord gauche pour les titres, sections et messages vides. 24 px entre les
   sections, 12 px entre les entrées. Le fond de survol couvre toute l'entrée.
+- Listes longues : 100 entrées dessinées à la fois, puis une ligne discrète « Afficher
+  100 de plus (N restants) » sur le même bord. Le compteur de la section reste le total.
+  Une liste de milliers d'entrées ralentit la frappe : elle n'est jamais dessinée en entier.
 
 ## 2. Rythme de l'éditeur
 

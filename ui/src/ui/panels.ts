@@ -42,6 +42,36 @@ function section(title: string, count: number | null, body: Node): HTMLElement {
   return h("section", { class: "panel-section" }, h("h3", {}, title, count === null ? null : h("span", { class: "count" }, ` ${count}`)), body);
 }
 
+/** Entries drawn at once in a list of the links panel. */
+export const LINKS_PAGE = 100;
+
+/**
+ * Draws the first entries of a long list, then a button that draws the next
+ * ones: a note with thousands of links keeps a light panel, and typing in it
+ * stays fast, as every entry left out of the page is one the browser does not
+ * lay out again at each key. Nothing is left out for good.
+ */
+export function pagedList<T>(list: HTMLElement, items: readonly T[], build: (item: T) => Node): void {
+  let shown = 0;
+  const more = h("button", { type: "button", class: "link-more" });
+  const step = (focus: boolean) => {
+    const end = Math.min(items.length, shown + LINKS_PAGE);
+    const added: Node[] = [];
+    for (; shown < end; shown++) added.push(build(items[shown]!));
+    more.remove();
+    list.append(...added);
+    if (shown < items.length) {
+      more.textContent = t("links.more", { n: Math.min(LINKS_PAGE, items.length - shown), left: items.length - shown });
+      list.append(more);
+    }
+    // The keyboard goes on from the first entry just drawn.
+    const first = added[0];
+    if (focus && first instanceof HTMLElement) (first.matches("button") ? first : (first.querySelector("button") ?? first)).focus();
+  };
+  more.addEventListener("click", () => step(true));
+  step(false);
+}
+
 function lineButton(text: string, onClick: (e: MouseEvent) => void, extra?: Node): HTMLElement {
   const b = h("button", { type: "button", class: "result-line" }, text, extra);
   b.addEventListener("click", onClick);
@@ -311,7 +341,7 @@ export class LinksPanel implements Panel {
     const backList = h("div", { class: "link-entries" });
     const bySource = new Map<string, typeof back>();
     for (const b of back) bySource.set(b.source, [...(bySource.get(b.source) ?? []), b]);
-    for (const [source, hits] of bySource) {
+    pagedList(backList, [...bySource], ([source, hits]) => {
       const entry = noteEntry(source, (e) => void this.host.open(source, { newTab: e.ctrlKey }));
       // Two links on one line are one excerpt.
       const lines = new Set<number>();
@@ -321,10 +351,11 @@ export class LinksPanel implements Panel {
         const pieces = excerpt(hit.context, names);
         if (pieces) entry.append(excerptButton(pieces, (e) => void this.host.open(source, { line: hit.line, newTab: e.ctrlKey })));
       }
-      backList.append(entry);
-    }
+      return entry;
+    });
     const outList = h("div", { class: "link-entries" });
-    for (const o of outgoingEntries(out)) outList.append(this.outEntry(o));
+    const outEntries = outgoingEntries(out);
+    pagedList(outList, outEntries, (o) => this.outEntry(o));
     const unlinkedList = h("div", { class: "link-entries" });
     if (unlinked.length > 1) {
       const all = h("button", { type: "button", class: "small" }, t("links.linkAll", { n: unlinked.length }));
@@ -335,10 +366,10 @@ export class LinksPanel implements Panel {
       });
       unlinkedList.append(h("div", { class: "panel-actions" }, all));
     }
-    for (const m of unlinked) unlinkedList.append(this.mention(m, path, names));
+    pagedList(unlinkedList, unlinked, (m) => this.mention(m, path, names));
     // Only the sections that hold something; one quiet line when none does.
     if (back.length) this.el.append(section(t("links.backlinks"), bySource.size, backList));
-    if (out.length) this.el.append(section(t("links.outgoing"), outList.childElementCount, outList));
+    if (out.length) this.el.append(section(t("links.outgoing"), outEntries.length, outList));
     if (unlinked.length) this.el.append(section(t("links.unlinked"), unlinked.length, unlinkedList));
     if (!back.length && !out.length && !unlinked.length) this.el.append(h("p", { class: "panel-empty" }, t("links.none")));
   }
