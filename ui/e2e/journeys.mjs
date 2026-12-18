@@ -1,4 +1,4 @@
-// The seven journeys of the mission, run in the installed application the way
+// The journeys of the missions, run in the installed application the way
 // a user does them, on copies of an Obsidian-format vault:
 //
 //   1. open and browse a rich vault: no file changes (SHA-256 before and after);
@@ -7,7 +7,8 @@
 //   4. edit the same note here and in another program: no version lost;
 //   5. sync two devices that edited the same note while offline: nothing lost;
 //   6. find and open one note among 100 000 with the keyboard only;
-//   7. export a note to PDF and the vault to a static site: images, links, maths.
+//   7. export a note to PDF and the vault to a static site: images, links, maths;
+//   8. an Obsidian vault's own settings are followed; .obsidian/ is never written.
 //
 //   dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" \
 //     node ui/e2e/journeys.mjs [path/to/tessella] [out.json]
@@ -445,6 +446,10 @@ try {
       // WebKit's printing makes no clickable links: a web link carries its address in the text.
       webLinks: text.includes("https://example.org"),
       hyphens: text.includes("2026-12-14"),
+      // A code block keeps its text, without its fence.
+      code: text.includes("def bonjour") && text.includes('"salut"') && !text.includes("```"),
+      // A callout keeps its title and body, without its [!type] marker.
+      callouts: text.includes("Bon à savoir") && text.includes("leur mise en forme") && !text.includes("[!note]"),
       noMarkdownLeft: !text.includes("[[") && !text.includes("$$"),
     };
     // Static site of the whole vault.
@@ -478,6 +483,45 @@ try {
     const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([k]) => k);
     if (failed.length) throw new Error(`failed: ${failed.join(", ")}${dead.length ? `; dead: ${dead.slice(0, 5).join("; ")}` : ""}`);
     return { checks, pdfBytes: statSync(pdf).size, pdfImages: images, sitePages: pages.length };
+  });
+
+  // 8 ──────────────────────────────────────────────────────────────────────
+  await journey(8, "an Obsidian vault's own settings are followed, .obsidian/ never written", async () => {
+    const v = copyVault("obsidian-settings");
+    // Values that the vault's layout alone could not suggest.
+    writeFileSync(join(v, ".obsidian/app.json"), JSON.stringify({ alwaysUpdateLinks: true, attachmentFolderPath: "./fichiers", useMarkdownLinks: true, newFileLocation: "folder", newFileFolderPath: "Boîte" }, null, 2));
+    writeFileSync(join(v, ".obsidian/daily-notes.json"), JSON.stringify({ folder: "Agenda/Jours", format: "DD-MM-YYYY", template: "Gabarits/Matin" }, null, 2));
+    writeFileSync(join(v, ".obsidian/templates.json"), JSON.stringify({ folder: "Gabarits" }, null, 2));
+    mkdirSync(join(v, "Gabarits"));
+    writeFileSync(join(v, "Gabarits/Matin.md"), "# Matin du {{date:DD/MM/YYYY}}\n\nObjectif du jour :\n");
+    const dot = (h) => Object.fromEntries(Object.entries(h).filter(([p]) => p.startsWith(".obsidian/")));
+    const before = dot(hashes(v));
+    await launch(join(v, "Accueil.md"));
+    // The daily note goes where the vault says, from its template.
+    await command("Open today's daily note");
+    const d = new Date();
+    const day = `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+    const daily = join(v, "Agenda/Jours", `${day}.md`);
+    await until("daily note", () => existsSync(daily) && readFileSync(daily, "utf8").includes("Objectif du jour"), 10000);
+    // A new note goes to the vault's folder of new notes.
+    await a.keys("^n");
+    await until("name field", () => a.exec("return document.activeElement?.classList.contains('modal-input')"));
+    await a.keys("^a", "Idée du jour", KEY.ENTER);
+    await until("new note", () => existsSync(join(v, "Boîte/Idée du jour.md")), 10000);
+    // An attachment goes beside the note, with a Markdown link.
+    const link = await a.execAsync(`const done = arguments[arguments.length - 1];
+      window.__TAURI_INTERNALS__.invoke("attach", new Uint8Array([137, 80, 78, 71]), { headers: { "x-tessella-note": encodeURIComponent("Boîte/Idée du jour.md"), "x-tessella-name": "photo.png" } }).then((r) => done(r.link), (e) => done("error " + e));`);
+    if (!existsSync(join(v, "Boîte/fichiers/photo.png"))) throw new Error(`attachment not in Boîte/fichiers: ${link}`);
+    if (!/^!\[[^\]]*\]\(fichiers\/photo\.png\)$/.test(link)) throw new Error(`not a Markdown link: ${link}`);
+    const set = await a.execAsync("const done = arguments[arguments.length - 1]; window.__TAURI_INTERNALS__.invoke('vault_settings_get').then(done, (e) => done(String(e)));");
+    if (set.templates?.folder !== "Gabarits") throw new Error(`templates folder: ${set.templates?.folder}`);
+    await a.close();
+    a = null;
+    await sleep(1500);
+    const after = dot(hashes(v));
+    const changed = Object.keys({ ...before, ...after }).filter((k) => before[k] !== after[k]);
+    if (changed.length) throw new Error(`.obsidian/ changed: ${changed.join(", ")}`);
+    return { daily: relative(v, daily), newNote: "Boîte/Idée du jour.md", attachment: "Boîte/fichiers/photo.png", link, templatesFolder: set.templates.folder, obsidianFiles: Object.keys(before).length, obsidianSha256: before };
   });
 } finally {
   if (a) await a.close();

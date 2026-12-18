@@ -56,7 +56,8 @@ export function pagedList<T>(list: HTMLElement, items: readonly T[], build: (ite
   let shown = 0;
   const more = h("button", { type: "button", class: "link-more" });
   const step = (focus: boolean) => {
-    const end = Math.min(items.length, shown + LINKS_PAGE);
+    // One entry left over is drawn at once rather than behind a button.
+    const end = items.length - shown <= LINKS_PAGE + 1 ? items.length : shown + LINKS_PAGE;
     const added: Node[] = [];
     for (; shown < end; shown++) added.push(build(items[shown]!));
     more.remove();
@@ -262,9 +263,11 @@ export class SearchPanel implements Panel {
     for (const hit of res.hits) {
       const lines = h("div", { class: "result-lines" });
       const line = (m: (typeof hit.matches)[number]) => lineButton("", (e) => void this.host.open(hit.path, { line: m.line, newTab: e.ctrlKey }), highlightedReadable(m.text, m.spans, readable));
-      // Three excerpts per note; the rest on demand.
-      for (const m of hit.matches.slice(0, SEARCH_EXCERPTS)) lines.append(line(m));
-      const rest = hit.matches.slice(SEARCH_EXCERPTS);
+      // Three excerpts per note; the rest on demand. A single one left over is
+      // shown at once: a button for it would take as much room as the line.
+      const shown = hit.matches.length === SEARCH_EXCERPTS + 1 ? hit.matches.length : SEARCH_EXCERPTS;
+      for (const m of hit.matches.slice(0, shown)) lines.append(line(m));
+      const rest = hit.matches.slice(shown);
       if (rest.length) {
         const more = h("button", { type: "button", class: "link-more" }, t("search.moreLines", { n: rest.length }));
         more.addEventListener("click", () => {

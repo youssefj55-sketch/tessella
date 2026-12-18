@@ -339,6 +339,14 @@ function vaultSections(part: VaultSettingsPart, row: Row, select: Select, toggle
   ];
   const attachments: Node[] = [
     row(
+      t("settings.newNotesFolder"),
+      text(v.newNotesFolder ?? "", (x) => {
+        v.newNotesFolder = x.trim().replace(/^\/+|\/+$/g, "");
+        void save();
+      }, t("settings.openNoteFolder")),
+      t("settings.newNotesFolderHelp"),
+    ),
+    row(
       t("settings.attachFolder"),
       text(v.attachments.folder, (x) => {
         v.attachments.folder = x;

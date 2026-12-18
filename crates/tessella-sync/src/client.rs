@@ -25,6 +25,11 @@ pub trait Remote {
     fn pull(&self, after: u64, max: u64) -> Result<(Pulled, u64), Error>;
     /// Store entries; returns how many the remote holds in all.
     fn push(&self, items: &[(EntryId, Vec<u8>)]) -> Result<u64, Error>;
+    /// Drop entries this device compacted away. `Err(NotFound)` when the
+    /// remote does not compact (an older server, or a peer).
+    fn forget(&self, _ids: &[EntryId]) -> Result<(), Error> {
+        Err(Error::NotFound)
+    }
 }
 
 // ring rather than aws-lc: aws-lc-sys carries the OpenSSL licence, which is
@@ -41,8 +46,15 @@ pub fn tls_config() -> ureq::tls::TlsConfig {
 }
 
 fn agent(timeout: Duration) -> ureq::Agent {
+    agent_with(timeout, ureq::Proxy::try_from_env())
+}
+
+/// `proxy` is the system's for a server, and none for a peer on the local
+/// network: a proxy cannot reach it (and must not see it).
+fn agent_with(timeout: Duration, proxy: Option<ureq::Proxy>) -> ureq::Agent {
     let tls = tls_config();
     ureq::Agent::config_builder()
+        .proxy(proxy)
         .timeout_global(Some(timeout))
         .http_status_as_error(false)
         .tls_config(tls)
@@ -186,6 +198,16 @@ impl HttpRemote {
             agent: agent(Duration::from_secs(120)),
         })
     }
+
+    /// A device on the local network, reached without any proxy.
+    pub fn new_lan(base: &str, vault: &str, keys: &Keys) -> Result<HttpRemote, Error> {
+        Ok(HttpRemote {
+            base: normalize_url(base)?,
+            vault: vault.to_string(),
+            key: keys.signing_key(),
+            agent: agent_with(Duration::from_secs(120), None),
+        })
+    }
 }
 
 impl Remote for HttpRemote {
@@ -225,6 +247,25 @@ impl Remote for HttpRemote {
             return Err(status_error(status, &body));
         }
         Ok(count.unwrap_or(0))
+    }
+
+    fn forget(&self, ids: &[EntryId]) -> Result<(), Error> {
+        let target = format!("/v1/vaults/{}/forget", self.vault);
+        let body: Vec<u8> = ids.iter().flat_map(|i| i.iter().copied()).collect();
+        let auth = wire::sign(&self.key, "POST", &target, now_ms(), &body);
+        let resp = self
+            .agent
+            .post(&format!("{}{target}", self.base))
+            .header("Authorization", &auth)
+            .header("Content-Type", "application/octet-stream")
+            .send(&body[..])
+            .map_err(net)?;
+        let (status, _, body) = read(resp, 64 * 1024)?;
+        match status {
+            200 => Ok(()),
+            404 => Err(Error::NotFound),
+            _ => Err(status_error(status, &body)),
+        }
     }
 }
 

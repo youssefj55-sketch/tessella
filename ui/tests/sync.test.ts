@@ -16,6 +16,7 @@ const run = (over: Partial<SyncLastRun> = {}): SyncLastRun => ({
   pushed: 1,
   written: 3,
   deleted: 0,
+  moved: 0,
   merged: [],
   conflicts: [],
   remoteErrors: [],
@@ -28,7 +29,7 @@ const on = (last: SyncLastRun | null): SyncStatus => ({
   vaultId: "00112233445566778899aabbccddeeff",
   joinCode: "TSL1-abc",
   deviceName: "laptop",
-  config: { server: "https://notes.example.org", lan: true, intervalSecs: 60, enabled: true },
+  config: { server: "https://notes.example.org", lan: true, intervalSecs: 60, enabled: true, keepDays: 90 },
   peers: 2,
   entries: 10,
   last,
@@ -149,11 +150,13 @@ describe("sync panel", () => {
     const settings = p.el.querySelector(".sync-settings")!;
     const [auto] = [...settings.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
     auto!.checked = false;
-    settings.querySelector("select")!.value = "900";
+    const [every, keep] = [...settings.querySelectorAll("select")];
+    every!.value = "900";
+    keep!.value = "0";
     settings.querySelector<HTMLInputElement>("input[type=url]")!.value = "";
     button(settings as HTMLElement, "Save").click();
     await tick();
-    expect(calls.find((c) => c.cmd === "sync_set_config")!.args).toEqual({ config: { enabled: false, lan: true, intervalSecs: 900, server: null } });
+    expect(calls.find((c) => c.cmd === "sync_set_config")!.args).toEqual({ config: { enabled: false, lan: true, intervalSecs: 900, keepDays: 0, server: null } });
     button(p.el, "Turn off sync on this device").click();
     await tick();
     button(document.querySelector(".modal")!, "Turn off sync on this device").click();

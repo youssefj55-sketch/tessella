@@ -25,6 +25,9 @@ use tessella_sync::Error;
 
 use crate::service::Workspace;
 
+/// How often the sync log is compacted.
+const COMPACT_EVERY_MS: u64 = 24 * 3600 * 1000;
+
 /// Per-device settings of the sync, next to its keys.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
@@ -37,6 +40,9 @@ pub struct SyncConfig {
     pub interval_secs: u64,
     /// Off pauses every automatic cycle; "Sync now" still works.
     pub enabled: bool,
+    /// Days that replaced versions stay in the sync log. The newest version
+    /// of every file always stays; 0 keeps everything.
+    pub keep_days: u32,
 }
 
 impl Default for SyncConfig {
@@ -46,6 +52,7 @@ impl Default for SyncConfig {
             lan: true,
             interval_secs: 60,
             enabled: true,
+            keep_days: 90,
         }
     }
 }
@@ -63,6 +70,10 @@ pub struct LastRun {
     pub pushed: usize,
     pub written: usize,
     pub deleted: usize,
+    /// Files moved here as another device moved them (renamed or put in
+    /// another folder).
+    #[serde(default)]
+    pub moved: usize,
     pub merged: Vec<String>,
     /// (note, copy holding the other version)
     pub conflicts: Vec<(String, String)>,
@@ -289,7 +300,7 @@ impl SyncService {
         if let Some((_, lan)) = &self.lan {
             for p in lan.peers() {
                 if let Some(url) = p.urls().into_iter().next() {
-                    if let Ok(r) = HttpRemote::new(&url, &vault_id, &keys) {
+                    if let Ok(r) = HttpRemote::new_lan(&url, &vault_id, &keys) {
                         remotes.push((format!("lan:{}", p.id), r));
                     }
                 }
@@ -302,6 +313,16 @@ impl SyncService {
         self.device.allow_mass_delete = allow_mass_delete;
         let result = self.device.sync(root, &list, hooks);
         self.device.allow_mass_delete = false;
+        // Once a day, replaced versions older than the setting leave the log.
+        if result.is_ok() && self.config.keep_days > 0 {
+            let now = tessella_sync::now_ms();
+            if now.saturating_sub(self.device.compacted_at()) > COMPACT_EVERY_MS {
+                let keep = u64::from(self.config.keep_days) * 24 * 3600 * 1000;
+                if let Err(e) = self.device.compact(keep) {
+                    eprintln!("tessella: sync log compaction failed: {e}");
+                }
+            }
+        }
         let run = match result {
             Ok(r) => last_run(r, setup_errors),
             Err(e) => LastRun {
@@ -339,6 +360,7 @@ fn last_run(r: Report, mut remote_errors: Vec<(String, String)>) -> LastRun {
         pushed: r.pushed,
         written: r.written.len(),
         deleted: r.deleted.len(),
+        moved: r.moved.len(),
         merged: r.merged,
         conflicts: r.conflicts,
         remote_errors,
@@ -388,6 +410,7 @@ impl Hooks for WorkspaceHooks {
     fn before_change(&mut self, path: &str, old: Option<&[u8]>, new: Option<&[u8]>) {
         let Ok(mut g) = self.ws.lock() else { return };
         let Some(w) = g.as_mut() else { return };
+        w.settle();
         if let Some(n) = new {
             w.own.note(path, n);
         }
@@ -411,6 +434,13 @@ impl Hooks for WorkspaceHooks {
                 self.changes.push(FsChange::Upsert(path.to_string()));
             }
             None => self.changes.push(FsChange::Remove(path.to_string())),
+        }
+    }
+
+    fn moves(&mut self) -> Vec<(String, String)> {
+        match self.ws.lock() {
+            Ok(mut g) => g.as_mut().map(|w| w.take_moves()).unwrap_or_default(),
+            Err(_) => Vec::new(),
         }
     }
 }

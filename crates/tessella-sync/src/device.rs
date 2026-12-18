@@ -38,6 +38,8 @@ struct Meta {
     seq: u64,
     device: String,
     time: u64,
+    /// For a deletion made by a rename, where the file went.
+    moved: Option<String>,
 }
 
 /// The version of a file this device last wrote or read, and what the file
@@ -66,6 +68,9 @@ struct State {
     id: String,
     applied: HashMap<String, Applied>,
     remotes: HashMap<String, Cursor>,
+    /// When the log was last compacted (ms since the epoch), 0 if never.
+    #[serde(default)]
+    compacted_at: u64,
 }
 
 /// Called around every change the sync makes to the vault, so that the app
@@ -76,6 +81,12 @@ pub trait Hooks {
     fn before_change(&mut self, _path: &str, _old: Option<&[u8]>, _new: Option<&[u8]>) {}
     /// After `path` was written (`Some`) or deleted (`None`).
     fn changed(&mut self, _path: &str, _new: Option<&[u8]>) {}
+    /// Files and folders the app moved since the last cycle (from, to), so
+    /// that a file moved and then edited before the cycle is still seen as
+    /// moved. Moves made outside the app are found by their content.
+    fn moves(&mut self) -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 /// Plaintext held before new entries are sealed and stored.
@@ -94,6 +105,8 @@ pub struct Report {
     /// Files written or deleted in the vault.
     pub written: Vec<String>,
     pub deleted: Vec<String>,
+    /// Files moved in the vault (renamed or put in another folder): from, to.
+    pub moved: Vec<(String, String)>,
     /// Paths whose concurrent versions merged cleanly.
     pub merged: Vec<String>,
     /// Paths with concurrent versions that could not merge, and the copy that
@@ -106,6 +119,21 @@ pub struct Report {
     /// Remotes that failed, with the reason.
     pub errors: Vec<(String, String)>,
 }
+
+/// What a compaction removed.
+#[derive(Debug, Default, Clone, Serialize, PartialEq, Eq)]
+pub struct Compaction {
+    /// Entries removed from this device's log.
+    pub removed: usize,
+    pub bytes_before: u64,
+    pub bytes_after: u64,
+}
+
+/// The remote that is asked to forget what this device compacted away. Peers
+/// on the local network compact their own logs.
+const FORGET_REMOTE: &str = "server";
+/// Ids sent in one request to forget.
+const FORGET_BATCH: usize = 32_768;
 
 /// Refuse to delete more than this share of the vault in one cycle, unless
 /// asked: a missing disk or folder looks like a mass deletion.
@@ -260,6 +288,7 @@ impl Device {
                 seq,
                 device: e.header.device,
                 time: e.header.time,
+                moved: e.header.moved,
             },
         );
     }
@@ -351,7 +380,8 @@ impl Device {
             }
         }
         self.refresh()?;
-        self.scan(root, &mut report)?;
+        let hints = hooks.moves();
+        self.scan(root, &hints, &mut report)?;
         self.resolve(&mut report)?;
         self.apply(root, hooks, &mut report)?;
         for (key, remote) in remotes {
@@ -361,14 +391,154 @@ impl Device {
             let empty = HashSet::new();
             if let Err(e) = self.push(key, *remote, known.get(key).unwrap_or(&empty), &mut report) {
                 report.errors.push((remote.name(), e.to_string()));
+            } else if key == FORGET_REMOTE {
+                if let Err(e) = self.send_forgets(*remote) {
+                    report.errors.push((remote.name(), e.to_string()));
+                }
             }
         }
         self.save()?;
         Ok(report)
     }
 
+    fn forget_path(&self) -> PathBuf {
+        self.dir.join("forget.pending")
+    }
+
+    /// Ask the server to drop what this device compacted away. An older
+    /// server that does not know the request keeps them.
+    fn send_forgets(&mut self, remote: &dyn Remote) -> Result<(), Error> {
+        let path = self.forget_path();
+        let bytes = match fs::read(&path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.into()),
+        };
+        let ids: Vec<EntryId> = bytes
+            .chunks_exact(16)
+            .map(|c| c.try_into().unwrap())
+            .collect();
+        for chunk in ids.chunks(FORGET_BATCH) {
+            match remote.forget(chunk) {
+                Ok(()) | Err(Error::NotFound) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        fs::remove_file(&path)?;
+        Ok(())
+    }
+
+    /// When the log was last compacted (ms since the epoch), 0 if never.
+    pub fn compacted_at(&self) -> u64 {
+        self.state.compacted_at
+    }
+
+    /// Remove from the log the versions older than `retention_ms` that no
+    /// file needs any more. Kept, whatever their age: the newest version of
+    /// every path (its heads), the version each file on disk was written
+    /// from, every version of a path whose concurrent versions are not merged
+    /// yet, and every version newer than one kept (so that what is kept never
+    /// looks like the newest version after a restart). The server is asked to
+    /// do the same at the next cycle.
+    pub fn compact(&mut self, retention_ms: u64) -> Result<Compaction, Error> {
+        self.refresh()?;
+        let now = now_ms();
+        let applied: HashSet<EntryId> = self
+            .state
+            .applied
+            .values()
+            .filter_map(|a| crate::entry::id_from_hex(&a.id))
+            .collect();
+        let mut keep: HashSet<EntryId> = HashSet::new();
+        let mut children: HashMap<EntryId, Vec<EntryId>> = HashMap::new();
+        for ids in self.by_path.values() {
+            let open = ids.iter().filter(|i| !self.has_child.contains(*i)).count() > 1;
+            for id in ids {
+                let m = &self.metas[id];
+                for p in &m.parents {
+                    children.entry(*p).or_default().push(*id);
+                }
+                if open
+                    || !self.has_child.contains(id)
+                    || applied.contains(id)
+                    || now.saturating_sub(m.time) <= retention_ms
+                {
+                    keep.insert(*id);
+                }
+            }
+        }
+        // Everything that descends from a kept version is kept too.
+        let mut stack: Vec<EntryId> = keep.iter().copied().collect();
+        while let Some(x) = stack.pop() {
+            if let Some(cs) = children.get(&x) {
+                for c in cs {
+                    if keep.insert(*c) {
+                        stack.push(*c);
+                    }
+                }
+            }
+        }
+        let drop: HashSet<EntryId> = self
+            .metas
+            .keys()
+            .filter(|i| !keep.contains(*i))
+            .copied()
+            .collect();
+        let bytes_before = self.store.log.lock().unwrap().bytes();
+        let mut removed = 0;
+        if !drop.is_empty() {
+            removed = self
+                .store
+                .log
+                .lock()
+                .unwrap()
+                .compact(|i| !drop.contains(i))?;
+            // The log always keeps its last record; anything it kept stays known.
+            let left: HashSet<EntryId> = {
+                let log = self.store.log.lock().unwrap();
+                drop.iter()
+                    .filter(|i| log.seq_of(i).is_some())
+                    .copied()
+                    .collect()
+            };
+            let gone: Vec<EntryId> = drop
+                .iter()
+                .filter(|i| !left.contains(*i))
+                .copied()
+                .collect();
+            for id in &gone {
+                self.metas.remove(id);
+                self.has_child.remove(id);
+            }
+            for ids in self.by_path.values_mut() {
+                ids.retain(|i| self.metas.contains_key(i));
+            }
+            self.by_path.retain(|_, ids| !ids.is_empty());
+            // Queue the ids for the server, after any not sent yet.
+            let mut pending = fs::read(self.forget_path()).unwrap_or_default();
+            for id in &gone {
+                pending.extend_from_slice(id);
+            }
+            atomic_write(&self.forget_path(), &pending).map_err(core_err)?;
+        }
+        let bytes_after = self.store.log.lock().unwrap().bytes();
+        self.state.compacted_at = now;
+        self.state_dirty = true;
+        self.save()?;
+        Ok(Compaction {
+            removed,
+            bytes_before,
+            bytes_after,
+        })
+    }
+
     /// Turn changes on disk into entries.
-    fn scan(&mut self, root: &Path, report: &mut Report) -> Result<(), Error> {
+    fn scan(
+        &mut self,
+        root: &Path,
+        hints: &[(String, String)],
+        report: &mut Report,
+    ) -> Result<(), Error> {
         let (files, unreadable) = walk(root);
         let mut new = Vec::new();
         let mut pending = 0usize;
@@ -387,18 +557,27 @@ impl Device {
             })
             .cloned()
             .collect();
+        // A file gone from one path and a new file with the same content at
+        // another: a move (a rename, or another folder). Only files of a size
+        // that went missing are read here.
+        let moves = if gone.is_empty() {
+            HashMap::new()
+        } else {
+            self.find_moves(root, &files, &gone, hints)
+        };
         let live = self
             .state
             .applied
             .values()
             .filter(|a| !a.hash.is_empty())
             .count();
+        let deleted = gone.len() - moves.len();
         if !self.allow_mass_delete
-            && gone.len() >= MASS_DELETE_MIN
-            && gone.len() as f64 > live as f64 * MASS_DELETE
+            && deleted >= MASS_DELETE_MIN
+            && deleted as f64 > live as f64 * MASS_DELETE
         {
             return Err(Error::MassDelete {
-                missing: gone.len(),
+                missing: deleted,
                 total: live,
             });
         }
@@ -447,9 +626,13 @@ impl Device {
                     self.state_dirty = true;
                 }
                 _ => {
-                    let parents = match &applied {
-                        Some(a) => self.parent(&a.id),
-                        None => Vec::new(),
+                    // A moved file continues the history of where it was, so
+                    // an edit made there on another device can follow it.
+                    let from = moves.iter().find(|(_, to)| *to == rel).map(|(g, _)| g);
+                    let parents = match (&applied, from) {
+                        (Some(a), _) => self.parent(&a.id),
+                        (None, Some(g)) => self.parent(&self.state.applied[g].id),
+                        (None, None) => Vec::new(),
                     };
                     let e = Entry::new(
                         &self.keys,
@@ -484,7 +667,7 @@ impl Device {
         }
         for rel in gone {
             let a = self.state.applied[&rel].clone();
-            let e = Entry::new(
+            let mut e = Entry::new(
                 &self.keys,
                 &rel,
                 self.parent(&a.id),
@@ -493,6 +676,9 @@ impl Device {
                 &self.state.device,
                 now,
             );
+            if let Some(to) = moves.get(&rel) {
+                e = e.moved_to(&self.keys, to);
+            }
             self.state.applied.insert(
                 rel,
                 Applied {
@@ -507,6 +693,76 @@ impl Device {
         }
         report.local_changes += new.len();
         self.add(new)
+    }
+
+    /// Pairs each missing file with the one new file holding the same bytes,
+    /// when there is exactly one on each side.
+    fn find_moves(
+        &self,
+        root: &Path,
+        files: &[(String, fs::Metadata)],
+        gone: &[String],
+        hints: &[(String, String)],
+    ) -> HashMap<String, String> {
+        // Moves the app made, first: a file or a whole folder.
+        let new: HashSet<&str> = files
+            .iter()
+            .map(|(rel, _)| rel.as_str())
+            .filter(|rel| !self.state.applied.contains_key(*rel))
+            .collect();
+        let mut out: HashMap<String, String> = HashMap::new();
+        for g in gone {
+            for (from, to) in hints.iter().rev() {
+                let target = if g == from {
+                    Some(to.clone())
+                } else {
+                    g.strip_prefix(from.as_str())
+                        .and_then(|rest| rest.strip_prefix('/'))
+                        .map(|rest| format!("{to}/{rest}"))
+                };
+                if let Some(t) = target.filter(|t| new.contains(t.as_str())) {
+                    out.insert(g.clone(), t);
+                    break;
+                }
+            }
+        }
+        let taken: HashSet<String> = out.values().cloned().collect();
+        let gone: Vec<&String> = gone.iter().filter(|g| !out.contains_key(*g)).collect();
+        let mut by_hash: HashMap<&str, Vec<&String>> = HashMap::new();
+        let mut sizes = HashSet::new();
+        for g in &gone {
+            let a = &self.state.applied[*g];
+            by_hash.entry(a.hash.as_str()).or_default().push(g);
+            sizes.insert(a.size);
+        }
+        let mut found: HashMap<String, Vec<String>> = HashMap::new();
+        for (rel, md) in files {
+            if self.state.applied.contains_key(rel)
+                || taken.contains(rel)
+                || !sizes.contains(&md.len())
+            {
+                continue;
+            }
+            let Ok(bytes) = fs::read(root.join(rel)) else {
+                continue;
+            };
+            let hash = blake3::hash(&bytes).to_hex().to_string();
+            if let Some(gs) = by_hash.get(hash.as_str()) {
+                if gs.len() == 1 {
+                    found
+                        .entry(gs[0].to_string())
+                        .or_default()
+                        .push(rel.clone());
+                }
+            }
+        }
+        out.extend(
+            found
+                .into_iter()
+                .filter(|(_, to)| to.len() == 1)
+                .map(|(g, mut to)| (g, to.pop().unwrap())),
+        );
+        out
     }
 
     fn parent(&self, hex: &str) -> Vec<(EntryId, u64)> {
@@ -585,26 +841,37 @@ impl Device {
         report: &mut Report,
     ) -> Result<(), Error> {
         let mut cursor = self.state.remotes.get(key).cloned().unwrap_or_default();
-        let len = self.store.count();
+        let len = self.store.last_seq();
         let mut batch: Vec<(EntryId, Vec<u8>)> = Vec::new();
         let mut bytes = 0usize;
         let mut seq = cursor.pushed;
+        // Numbers that compaction removed are skipped.
         while seq < len {
-            seq += 1;
-            let (id, blob) = self.store.log.lock().unwrap().get(seq)?;
-            if known.contains(&id) {
-                continue;
+            let read = self
+                .store
+                .log
+                .lock()
+                .unwrap()
+                .read_after(seq, PUSH_BYTES as u64)?;
+            if read.is_empty() {
+                break;
             }
-            bytes += blob.len();
-            batch.push((id, blob));
-            if bytes >= PUSH_BYTES {
-                remote.push(&batch)?;
-                report.pushed += batch.len();
-                batch.clear();
-                bytes = 0;
-                cursor.pushed = seq;
-                self.state.remotes.insert(key.to_string(), cursor.clone());
-                self.state_dirty = true;
+            for (s, id, blob) in read {
+                seq = s;
+                if known.contains(&id) {
+                    continue;
+                }
+                bytes += blob.len();
+                batch.push((id, blob));
+                if bytes >= PUSH_BYTES {
+                    remote.push(&batch)?;
+                    report.pushed += batch.len();
+                    batch.clear();
+                    bytes = 0;
+                    cursor.pushed = seq;
+                    self.state.remotes.insert(key.to_string(), cursor.clone());
+                    self.state_dirty = true;
+                }
             }
         }
         if !batch.is_empty() {
@@ -627,10 +894,127 @@ impl Device {
             if heads.len() < 2 {
                 continue;
             }
+            if let Some(entries) = self.follow_move(&heads, report)? {
+                self.add(entries)?;
+                continue;
+            }
             let entries = self.merge(&path, &heads, report)?;
             self.add(entries)?;
         }
         Ok(())
+    }
+
+    /// Where a file moved to, following moves made after it; `None` when it
+    /// was not moved, or its new path is deleted or not settled yet.
+    fn moved_to(&self, heads: &[EntryId]) -> Option<String> {
+        let mut to = heads.iter().find_map(|h| {
+            let m = &self.metas[h];
+            if m.deleted {
+                m.moved.clone()
+            } else {
+                None
+            }
+        })?;
+        for _ in 0..16 {
+            let h = self.heads(&to);
+            if h.len() != 1 {
+                return None;
+            }
+            let m = &self.metas[&h[0]];
+            match (&m.moved, m.deleted) {
+                (_, false) => return Some(to),
+                (Some(next), true) => to = next.clone(),
+                (None, true) => return None,
+            }
+        }
+        None
+    }
+
+    /// A file moved on one device and edited at its old path on another: the
+    /// edits join the file at its new path (merged, or kept in a conflict
+    /// copy there), and the old path stays deleted.
+    fn follow_move(
+        &self,
+        heads: &[EntryId],
+        report: &mut Report,
+    ) -> Result<Option<Vec<Entry>>, Error> {
+        let live: Vec<EntryId> = heads
+            .iter()
+            .filter(|h| !self.metas[*h].deleted)
+            .copied()
+            .collect();
+        if live.is_empty() {
+            return Ok(None);
+        }
+        let Some(to) = self.moved_to(heads) else {
+            return Ok(None);
+        };
+        let dest = self.heads(&to)[0];
+        let mut parents = vec![(dest, self.metas[&dest].gen)];
+        let mut acc = self.content(&dest)?;
+        let mut out = Vec::new();
+        let mut conflicted = false;
+        for edit in live.iter().rev() {
+            parents.push((*edit, self.metas[edit].gen));
+            let theirs = self.content(edit)?;
+            if theirs == acc {
+                continue;
+            }
+            let base = match self.common_ancestor(&dest, edit) {
+                Some(b) if !self.metas[&b].deleted => self.content(&b)?,
+                _ => Vec::new(),
+            };
+            let merged = if mergeable(&to) {
+                match (
+                    std::str::from_utf8(&base),
+                    std::str::from_utf8(&acc),
+                    std::str::from_utf8(&theirs),
+                ) {
+                    (Ok(b), Ok(a), Ok(t)) => match merge3(b, a, t) {
+                        MergeResult::Clean(m) if structured_ok(&to, &m) => Some(m.into_bytes()),
+                        _ => None,
+                    },
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            match merged {
+                Some(m) => acc = m,
+                None => {
+                    conflicted = true;
+                    let m = &self.metas[edit];
+                    let stamp = format!("{} {}", sanitize(&m.device), &id_hex(edit)[..6]);
+                    let copy = conflict_copy_name(&to, &stamp);
+                    out.push(Entry::new(
+                        &self.keys,
+                        &copy,
+                        Vec::new(),
+                        theirs,
+                        false,
+                        &m.device,
+                        m.time,
+                    ));
+                    report.conflicts.push((to.clone(), copy));
+                }
+            }
+        }
+        if !conflicted {
+            report.merged.push(to.clone());
+        }
+        out.insert(
+            0,
+            Entry::new(
+                &self.keys,
+                &to,
+                parents,
+                acc,
+                false,
+                &self.state.device,
+                now_ms(),
+            ),
+        );
+        Ok(Some(out))
     }
 
     fn merge(
@@ -727,6 +1111,9 @@ impl Device {
         report: &mut Report,
     ) -> Result<(), Error> {
         let paths: Vec<String> = std::mem::take(&mut self.touched).into_iter().collect();
+        for path in &paths {
+            self.apply_move(root, path, hooks, report)?;
+        }
         for path in paths {
             let heads = self.heads(&path);
             let Some(head) = heads.last().copied() else {
@@ -800,6 +1187,75 @@ impl Device {
             report.written.push(path.clone());
             self.mark_applied(&path, &hex, &meta.hash, &file);
         }
+        Ok(())
+    }
+
+    /// A move from another device is made on disk as a move (one rename, the
+    /// same file), when the file at the old path is what this device last
+    /// applied and the new path holds the same bytes and is free.
+    fn apply_move(
+        &mut self,
+        root: &Path,
+        from: &str,
+        hooks: &mut dyn Hooks,
+        report: &mut Report,
+    ) -> Result<(), Error> {
+        let heads = self.heads(from);
+        let [gone] = heads[..] else {
+            return Ok(());
+        };
+        let meta = &self.metas[&gone];
+        let (true, Some(to)) = (meta.deleted, meta.moved.clone()) else {
+            return Ok(());
+        };
+        let Some(applied) = self.state.applied.get(from).cloned() else {
+            return Ok(());
+        };
+        let to_heads = self.heads(&to);
+        let [dest] = to_heads[..] else {
+            return Ok(());
+        };
+        let dest_meta = self.metas[&dest].clone();
+        if applied.id == id_hex(&gone)
+            || dest_meta.deleted
+            || dest_meta.hash != applied.hash
+            || self
+                .state
+                .applied
+                .get(&to)
+                .is_some_and(|a| !a.hash.is_empty())
+        {
+            return Ok(());
+        }
+        let (old, new) = (root.join(from), root.join(&to));
+        if new.symlink_metadata().is_ok() {
+            return Ok(());
+        }
+        let Ok(bytes) = fs::read(&old) else {
+            return Ok(());
+        };
+        if blake3::hash(&bytes).to_hex().as_str() != applied.hash {
+            return Ok(());
+        }
+        hooks.before_change(from, Some(&bytes), None);
+        hooks.before_change(&to, None, Some(&bytes));
+        if let Some(parent) = new.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::rename(&old, &new)?;
+        hooks.changed(from, None);
+        hooks.changed(&to, Some(&bytes));
+        self.state.applied.insert(
+            from.to_string(),
+            Applied {
+                id: id_hex(&gone),
+                hash: String::new(),
+                mtime: 0,
+                size: 0,
+            },
+        );
+        self.mark_applied(&to, &id_hex(&dest), &dest_meta.hash, &new);
+        report.moved.push((from.to_string(), to));
         Ok(())
     }
 

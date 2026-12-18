@@ -123,7 +123,7 @@ Preuves : « e2e : *nom* » renvoie au test de `ui/e2e/run.mjs` du même nom, «
 | Extensions isolées | RÉELLE | e2e : extensions: install with consent… | — |
 | Liens `tessella://` | RÉELLE | e2e : tessella:// links reach the running window | — |
 | Thème clair / sombre | RÉELLE | e2e : settings switch the language and the theme | — |
-| Couleur d'accent du système | NON VÉRIFIÉE | — | À retirer : l'accent est désormais fixe |
+| Couleur d'accent du système | RETIRÉE | grep sur le code, les réglages, README et FEATURES.md (18 déc.) | L'accent est fixe |
 | Français et anglais | RÉELLE | e2e : settings switch the language… | Complétude des traductions vérifiée par un test unitaire seulement |
 | Navigation au clavier, noms accessibles | RÉELLE (2026-12-17) | e2e : every control can be reached… ; axe-core sans violation sur 68 captures (bench-results/a11y-screens.json) ; arbre AT-SPI lu comme Orca, fr et en (bench-results/orca-names*.json) | Au départ : contraste (défaut 3), noms Orca non vérifiés. Orca lui-même (synthèse vocale) non lancé : l'arbre AT-SPI est ce qu'il lit |
 | Ouvrir un `.md` depuis Fichiers | NON VÉRIFIÉE | type MIME déclaré dans le `.desktop` | Pas de test sur un bureau réel |
@@ -266,7 +266,7 @@ après une note créée depuis la palette (défaut 1).
 
 | Affirmation | Statut | Remarque |
 |---|---|---|
-| « suit […] la couleur d'accent du système » (README, F95) | À RETIRER | L'accent devient fixe |
+| « suit […] la couleur d'accent du système » (README, F95) | RETIRÉ | README et F95 disent « accent fixe » |
 | Tableau « Performances » du README | À REMPLACER | Mesuré avec une note de 5 000 lignes pour la frappe ; les nouvelles mesures utilisent 10 000 lignes et donnent le 95e centile |
 | « Graphe : objectif 60 i/s avec 10 000 nœuds » (F25) | PARTIELLE | Non atteint sans GPU ; à mesurer et à expliquer |
 | « testée avec axe-core […] à zéro violation grave » (F114) | FAUX au départ | Une violation de contraste depuis la nouvelle palette (défaut 3) |

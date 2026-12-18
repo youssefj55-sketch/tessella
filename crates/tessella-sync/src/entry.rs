@@ -32,6 +32,10 @@ pub struct Header {
     pub device: String,
     /// Milliseconds since the epoch on that device.
     pub time: u64,
+    /// On a deletion made by a rename: the path the file moved to. Absent
+    /// otherwise, so versions from before renames existed read the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<String>,
 }
 
 /// A decrypted entry.
@@ -67,6 +71,7 @@ impl Entry {
             size: content.len() as u64,
             device: device.to_string(),
             time,
+            moved: None,
         };
         let id = entry_id(keys, &header);
         Entry {
@@ -74,6 +79,13 @@ impl Entry {
             header,
             content,
         }
+    }
+
+    /// The same deletion, marked as a move to `to` (its id changes with it).
+    pub fn moved_to(mut self, keys: &Keys, to: &str) -> Entry {
+        self.header.moved = Some(to.to_string());
+        self.id = entry_id(keys, &self.header);
+        self
     }
 
     /// Encrypt for storage and transport.
@@ -162,6 +174,12 @@ pub fn entry_id(keys: &Keys, h: &Header) -> EntryId {
     }
     hasher.update(h.hash.as_bytes());
     hasher.update(&[h.deleted as u8]);
+    // Only a move adds to the hash, so ids of other versions stay the same.
+    if let Some(to) = &h.moved {
+        hasher.update(b"moved\0");
+        hasher.update(&(to.len() as u64).to_le_bytes());
+        hasher.update(to.as_bytes());
+    }
     let mut id = [0u8; 16];
     id.copy_from_slice(&hasher.finalize().as_bytes()[..16]);
     id

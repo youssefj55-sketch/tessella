@@ -6,6 +6,8 @@
 //! - `GET  /v1/vaults/{id}` its public description (salt, cost, public key)
 //! - `GET  /v1/vaults/{id}/entries?after=N&max=BYTES` signed: entries after N
 //! - `POST /v1/vaults/{id}/entries` signed: add entries
+//! - `POST /v1/vaults/{id}/forget` signed: drop entries the vault's devices
+//!   compacted away (body: 16-byte ids). Numbers of the others stay.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -45,7 +47,13 @@ impl VaultStore {
         })
     }
 
+    /// Number of entries held (compaction removes some).
     pub fn count(&self) -> u64 {
+        self.log.lock().unwrap().count()
+    }
+
+    /// The last sequence number given: pull cursors count up to it.
+    pub fn last_seq(&self) -> u64 {
         self.log.lock().unwrap().len()
     }
 }
@@ -242,6 +250,36 @@ fn route(hub: &Hub, r: &Req) -> Result<Resp, Error> {
         ("GET", ["v1", "vaults", id]) => {
             let v = hub.get(id)?;
             Ok(Resp::json(200, serde_json::to_value(&v.info).unwrap()))
+        }
+        ("POST", ["v1", "vaults", id, "forget"]) => {
+            // A device serving its own log to peers compacts it itself.
+            if matches!(hub, Hub::Peer(_)) {
+                return Err(Error::NotFound);
+            }
+            let v = hub.get(id)?;
+            wire::verify(
+                &v.public,
+                r.auth.ok_or(Error::Unauthorized)?,
+                r.method,
+                r.target,
+                now_ms(),
+                r.body,
+            )?;
+            if r.body.len() % 16 != 0 {
+                return Err(Error::Protocol("bad ids".into()));
+            }
+            let ids: std::collections::HashSet<[u8; 16]> = r
+                .body
+                .chunks_exact(16)
+                .map(|c| c.try_into().unwrap())
+                .collect();
+            let mut log = v.log.lock().unwrap();
+            let removed = log.compact(|i| !ids.contains(i))?;
+            let count = log.len();
+            drop(log);
+            let mut resp = Resp::json(200, json!({ "removed": removed, "count": count }));
+            resp.count = Some(count);
+            Ok(resp)
         }
         (_, ["v1", "vaults", id, "entries"]) => {
             let v = hub.get(id)?;

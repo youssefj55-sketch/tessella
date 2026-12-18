@@ -1317,6 +1317,18 @@ pre.search-help {
   line-height: var(--control);
 }
 
+/* The folder of a tab whose name another tab also has. */
+.tab-folder {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: var(--space-1-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-tiny);
+  color: var(--text-muted);
+}
+
 .tab-close {
   display: inline-flex;
   align-items: center;
@@ -1662,6 +1674,12 @@ button.empty-find kbd {
 .readable .reading {
   max-width: calc(var(--column) + 2 * var(--page-side));
   margin: 0 auto;
+}
+
+/* The hint of an empty note: quiet, and never taken for text. */
+.cm-placeholder {
+  color: var(--text-muted);
+  pointer-events: none;
 }
 
 .cm-cursor {
@@ -3179,6 +3197,18 @@ button:disabled:hover {
 .cm-block-preview:hover .cm-query-edit,
 .cm-query-edit:focus-visible {
   opacity: 1;
+}
+
+/* A note or heading embedded inside a line: its content under the text. */
+.cm-inline-embed {
+  display: block;
+  margin-block: var(--space-1);
+  white-space: normal;
+  cursor: text;
+}
+
+.cm-inline-embed > :first-child {
+  margin-top: 0;
 }
 
 /* Callouts and diagrams drawn in live preview. */

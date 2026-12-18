@@ -7,7 +7,7 @@ import { Facet, StateField, type EditorState, type Range } from "@codemirror/sta
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { splitWiki } from "./syntax";
 import { t } from "../i18n";
-import { blockPreview, isEmbedLine } from "./blockpreview";
+import { blockHost, blockPreview, isEmbedLine } from "./blockpreview";
 import { refreshQueries } from "./querypreview";
 
 export interface PreviewHost {
@@ -57,6 +57,58 @@ class LinkWidget extends WidgetType {
   }
   override ignoreEvent(): boolean {
     return false;
+  }
+}
+
+/** A note, heading or block embedded inside a line (a list item, a sentence):
+ * its content drawn under the text, as in the reading view. A click on it puts
+ * the cursor on its source; a link inside it is followed. */
+class InlineEmbedWidget extends WidgetType {
+  constructor(readonly src: string) {
+    super();
+  }
+  override eq(o: InlineEmbedWidget): boolean {
+    return o.src === this.src;
+  }
+  override updateDOM(): boolean {
+    return false;
+  }
+  toDOM(view: EditorView): HTMLElement {
+    const el = document.createElement("span");
+    el.className = "cm-inline-embed markdown";
+    el.textContent = this.src;
+    const host = view.state.facet(blockHost);
+    if (host) {
+      void host
+        .render(this.src)
+        .then(async (html) => {
+          el.innerHTML = html;
+          await host.enhance(el);
+        })
+        .catch(() => {
+          el.textContent = this.src;
+        })
+        .finally(() => view.requestMeasure());
+    }
+    el.addEventListener("mousedown", (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("svg, .katex")) return;
+      e.preventDefault();
+      const a = target.closest<HTMLAnchorElement>("a[href]");
+      if (a) {
+        if (a.classList.contains("tag")) host?.openHref(`tag:${a.dataset.tag ?? a.textContent ?? ""}`, false);
+        else host?.openHref(a.getAttribute("href") ?? "", e.ctrlKey || e.metaKey || e.button === 1);
+        return;
+      }
+      const at = view.posAtDOM(el);
+      view.dispatch({ selection: { anchor: Math.min(at + 3, view.state.doc.length) } });
+      view.focus();
+    });
+    el.addEventListener("click", (e) => e.preventDefault());
+    return el;
+  }
+  override ignoreEvent(): boolean {
+    return true;
   }
 }
 
@@ -309,6 +361,8 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
             if (name === "Embed" && IMAGE_EXT.test(target)) {
               const width = alias && /^\d+(x\d+)?$/.test(alias) ? parseInt(alias, 10) : null;
               out.push(Decoration.replace({ widget: new ImageWidget(target, alias ?? target, true, width) }).range(node.from, node.to));
+            } else if (name === "Embed" && target && state.facet(blockHost)) {
+              out.push(Decoration.replace({ widget: new InlineEmbedWidget(doc.sliceString(node.from, node.to)) }).range(node.from, node.to));
             } else {
               const info = target ? host?.linkInfo?.(target) : undefined;
               const shownTarget = info?.label ?? target;

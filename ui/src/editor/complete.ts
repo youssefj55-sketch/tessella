@@ -30,6 +30,22 @@ function linkApply(text: string, closing: string): Completion["apply"] {
   };
 }
 
+const foldText = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * Whether a link suggestion is close enough to what was typed: the name holds
+ * the typed text as it is, or each typed word starts a word of the name.
+ * Letters scattered across a long name ("Hom" in "…très long…") do not count.
+ */
+export function closeMatch(typed: string, name: string): boolean {
+  const q = foldText(typed).trim().replace(/\s+/g, " ");
+  if (!q) return true;
+  const n = foldText(name);
+  if (n.includes(q)) return true;
+  const words = n.split(/[\s\-_/.:()[\],;'’"]+/).filter(Boolean);
+  return q.split(" ").every((w) => words.some((x) => x.startsWith(w)));
+}
+
 export function linkCompletion(src: CompletionSource) {
   return async (cx: CompletionContext): Promise<CompletionResult | null> => {
     const before = cx.matchBefore(/!?\[\[[^\]\n[]*$/);
@@ -51,7 +67,9 @@ export function linkCompletion(src: CompletionSource) {
     }
     if (typed.includes("|")) return null;
     const notes = src.notes();
-    const ranked = rank(typed, notes, (p) => p.replace(/\.md$/, "")).slice(0, 60);
+    const ranked = rank(typed, notes, (p) => p.replace(/\.md$/, ""))
+      .filter(({ item }) => closeMatch(typed, item.replace(/\.md$/, "")))
+      .slice(0, 60);
     const options: Completion[] = ranked.map(({ item, match }) => ({
       label: basename(item),
       detail: item.includes("/") ? item.slice(0, item.lastIndexOf("/")) : undefined,
@@ -59,7 +77,7 @@ export function linkCompletion(src: CompletionSource) {
       boost: Math.max(-99, Math.min(99, Math.round(match.score / 10))),
       type: item.endsWith(".md") ? "text" : "file",
     }));
-    const aliases = typed.trim() && src.aliases ? rank(typed, src.aliases(), ([alias]) => alias).slice(0, 20) : [];
+    const aliases = typed.trim() && src.aliases ? rank(typed, src.aliases(), ([alias]) => alias).filter(({ item: [alias] }) => closeMatch(typed, alias)).slice(0, 20) : [];
     for (const { item: [alias, path], match } of aliases) {
       options.push({
         label: alias,

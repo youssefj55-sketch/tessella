@@ -641,8 +641,8 @@ essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 
 - Diagrammes Mermaid zoomables et déplaçables à la souris et au clavier (F45).
 - Enregistreur audio (F89) : le micro n'est accordé que pendant 10 secondes après un clic
   sur « Enregistrer », audio seul ; tout autre accès caméra, micro ou écran est refusé.
-- Couleur d'accent du système (GNOME 47 et plus, ou thème Yaru d'Ubuntu 24.04), relue
-  quand la fenêtre revient au premier plan ; le choix de l'utilisateur reste prioritaire.
+- ~~Couleur d'accent du système (GNOME 47 et plus, ou thème Yaru d'Ubuntu 24.04)~~ :
+  retirée en décembre 2026, l'accent est fixe.
 - Accessibilité (F114) : test axe-core (WCAG 2.1 A et AA) sur cinq états de l'application.
   Corrigés en route : contrastes des tags, du code et des résultats de recherche, champs
   de réglages sans étiquette, bouton imbriqué dans les onglets (fermeture au clavier par

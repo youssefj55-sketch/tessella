@@ -49,7 +49,7 @@ describe("settings dialog", () => {
 
   it("shows one category at a time, chosen in a vertical tab list", () => {
     expect(document.querySelector(".settings-nav")!.getAttribute("role")).toBe("tablist");
-    expect(tabs().map((t) => t.textContent)).toEqual(["Appearance", "Editor", "Git", "Privacy", "Periodic notes", "Templates", "Attachments"]);
+    expect(tabs().map((t) => t.textContent)).toEqual(["Appearance", "Editor", "Git", "Privacy", "Periodic notes", "Templates", "New files"]);
     expect(shown()).toHaveLength(1);
     expect(document.activeElement).toBe(document.querySelector(".settings-search"));
   });

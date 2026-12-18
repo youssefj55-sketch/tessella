@@ -69,12 +69,12 @@ fn devices_sync_directly_over_the_local_network() {
     assert_eq!(to_a.id, a.device_id());
 
     // A records its change; B pulls it from A's peer server.
-    let ra = HttpRemote::new(&to_b.urls()[0], &info.id, a.keys()).unwrap();
+    let ra = HttpRemote::new_lan(&to_b.urls()[0], &info.id, a.keys()).unwrap();
     let r = a
         .sync(&va, &[(to_b.id.clone(), &ra as &dyn Remote)], &mut NoHooks)
         .unwrap();
     assert!(r.errors.is_empty(), "{r:?}");
-    let rb = HttpRemote::new(&to_a.urls()[0], &info.id, b.keys()).unwrap();
+    let rb = HttpRemote::new_lan(&to_a.urls()[0], &info.id, b.keys()).unwrap();
     let r = b
         .sync(&vb, &[(to_a.id.clone(), &rb as &dyn Remote)], &mut NoHooks)
         .unwrap();

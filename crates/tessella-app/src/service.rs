@@ -126,6 +126,50 @@ pub struct NoteData {
     /// False when the file is not valid UTF-8 (shown read-only).
     pub utf8: bool,
     pub mtime: u64,
+    /// BLAKE3 of the bytes read: the editor sends it back with its next
+    /// changes (`save_changes`) to show which text they apply to.
+    pub hash: String,
+}
+
+/// One change of the editor, in UTF-16 code units of the text it applies to
+/// (the editor's own units): replace `from..to` with `insert`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Change(pub usize, pub usize, pub String);
+
+/// Applies `changes` (ascending, not overlapping, positions in UTF-16 units
+/// of `text`) to `text`; None when they do not fit it.
+pub fn apply_changes(text: &str, changes: &[Change]) -> Option<String> {
+    let mut out =
+        String::with_capacity(text.len() + changes.iter().map(|c| c.2.len()).sum::<usize>());
+    let mut chars = text.char_indices().peekable();
+    let mut unit = 0usize; // UTF-16 position of the next char
+    let mut copied = 0usize; // bytes of `text` already handled
+                             // Byte offset of UTF-16 position `pos`, walking forward only.
+    let mut seek =
+        |pos: usize, chars: &mut std::iter::Peekable<std::str::CharIndices>| -> Option<usize> {
+            while unit < pos {
+                let (_, c) = chars.next()?;
+                unit += c.len_utf16();
+            }
+            if unit != pos {
+                return None; // inside a surrogate pair
+            }
+            Some(chars.peek().map_or(text.len(), |(i, _)| *i))
+        };
+    let mut last = 0usize;
+    for Change(from, to, insert) in changes {
+        if from < &last || to < from {
+            return None;
+        }
+        let a = seek(*from, &mut chars)?;
+        let b = seek(*to, &mut chars)?;
+        out.push_str(&text[copied..a]);
+        out.push_str(insert);
+        copied = b;
+        last = *to;
+    }
+    out.push_str(&text[copied..]);
+    Some(out)
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -257,7 +301,19 @@ pub struct Workspace {
     cache_stale: bool,
     /// Text that could not be written to its note, kept until it is.
     pub recovery: Recovery,
+    /// Notes written by typing whose index entry and history version wait
+    /// for a pause (`settle`), with the hash of what was written.
+    unsettled: HashMap<String, blake3::Hash>,
+    /// Files this app moved, for the next sync cycle (see `take_moves`).
+    moved: Vec<(String, String)>,
 }
+
+/// Moves kept for the sync at most (when no sync takes them).
+const MOVES_KEPT: usize = 10_000;
+
+/// While typing, a note's history keeps at most one version a minute; the
+/// state at each pause is kept too (`settle`).
+const EDIT_SNAPSHOT_MS: u64 = 60_000;
 
 fn hex_hash(b: &[u8]) -> String {
     blake3::hash(b).to_hex().to_string()
@@ -396,6 +452,14 @@ impl Workspace {
                 let _ = vault_settings.save(f);
             }
         }
+        // An Obsidian vault's own settings come before the layout's hints, and
+        // are read again at each open (never written: ADR 0013).
+        let obsidian = tessella_core::obsidian::ObsidianSettings::read(index.vault.root());
+        if !obsidian.is_empty() && vault_settings.follow_obsidian(&obsidian, first_open) {
+            if let Some(f) = vault_settings_file.as_deref() {
+                let _ = vault_settings.save(f);
+            }
+        }
         let cache_stale = !stats.from_cache || stats.added + stats.changed + stats.removed > 0;
         let history = History::open(&history_dir)?;
         let recovery = match cache_dir_for_tests {
@@ -430,6 +494,8 @@ impl Workspace {
                 vault_settings_file,
                 cache_stale,
                 recovery,
+                unsettled: HashMap::new(),
+                moved: Vec::new(),
             },
             info,
         ))
@@ -518,12 +584,14 @@ impl Workspace {
         Ok(match String::from_utf8(bytes) {
             Ok(text) => NoteData {
                 path: path.into(),
+                hash: hex_hash(text.as_bytes()),
                 text,
                 utf8: true,
                 mtime,
             },
             Err(e) => NoteData {
                 path: path.into(),
+                hash: hex_hash(e.as_bytes()),
                 text: String::from_utf8_lossy(e.as_bytes()).into_owned(),
                 utf8: false,
                 mtime,
@@ -531,15 +599,64 @@ impl Workspace {
         })
     }
 
+    /// Saves the edits made since the text whose BLAKE3 is `base_hash`, sent
+    /// as changes rather than as the whole note: while typing in a long note
+    /// the editor then neither builds nor sends the whole text. Gives the
+    /// BLAKE3 of the text written, or None when the file no longer holds
+    /// that text (changed or removed meanwhile) or the changes do not fit it:
+    /// the editor then saves the whole text, which merges.
+    pub fn save_changes(
+        &mut self,
+        path: &str,
+        base_hash: &str,
+        changes: &[Change],
+    ) -> Result<Option<String>> {
+        let disk = match self.index.vault.read(path) {
+            Ok(b) => b,
+            Err(Error::NotFound(_)) => return Ok(None),
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        if hex_hash(&disk) != base_hash {
+            return Ok(None);
+        }
+        let Ok(old) = std::str::from_utf8(&disk) else {
+            return Ok(None);
+        };
+        let Some(text) = apply_changes(old, changes) else {
+            return Ok(None);
+        };
+        self.write(path, text.as_bytes(), Reason::Edit)?;
+        Ok(Some(hex_hash(text.as_bytes())))
+    }
+
     fn write(&mut self, path: &str, data: &[u8], reason: Reason) -> Result<()> {
         if let Ok(old) = self.index.vault.read(path) {
             if old == data {
                 return Ok(());
             }
-            self.history.record(path, &old, Reason::External).ok();
+            // What this app wrote last needs no "changed outside" version.
+            if self.unsettled.get(path) != Some(&blake3::hash(&old)) {
+                self.history.record(path, &old, Reason::External).ok();
+            }
         }
         self.own.note(path, data);
         self.index.vault.write_atomic(path, data)?;
+        if reason == Reason::Edit {
+            // Typing: the note is on disk now; reading it again to index it
+            // and compressing it into the history wait for a pause, so that
+            // this work does not compete with the editor for the processor
+            // once a second. A version is still kept once a minute.
+            let due = self
+                .history
+                .latest(path)
+                .is_none_or(|l| history::now_ms().saturating_sub(l.time) >= EDIT_SNAPSHOT_MS);
+            if due {
+                let _ = self.history.record(path, data, reason);
+            }
+            self.unsettled.insert(path.to_string(), blake3::hash(data));
+            return Ok(());
+        }
         // The note is on disk: a history or index failure (their disk may be
         // the full one) must not report the save as failed, or the editor
         // would keep retrying a write that already happened.
@@ -781,6 +898,11 @@ impl Workspace {
     }
 
     /// Apply a plan shown to the user. Returns the paths that changed or moved.
+    /// Files moved since the last call: the sync sends them as moves.
+    pub fn take_moves(&mut self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.moved)
+    }
+
     pub fn apply_plan(&mut self, id: u64) -> Result<Vec<String>> {
         let plan = self
             .plans
@@ -808,6 +930,10 @@ impl Workspace {
                     (p, b, blake3::hash(&after))
                 })
                 .collect();
+        }
+        self.moved.extend(report.moved.iter().cloned());
+        if self.moved.len() > MOVES_KEPT {
+            self.moved.drain(..self.moved.len() - MOVES_KEPT);
         }
         let mut out = report.files_changed;
         out.extend(report.moved.into_iter().flat_map(|(a, b)| [a, b]));
@@ -1435,7 +1561,26 @@ impl Workspace {
 
     /// Apply changes reported by the watcher; external edits of notes are
     /// recorded in history. Returns the paths that changed.
+    /// Does what typing left for a pause: indexes the notes written since and
+    /// keeps their state in the history. Every command but saving calls it
+    /// first, so what they read is up to date.
+    pub fn settle(&mut self) {
+        for (path, hash) in std::mem::take(&mut self.unsettled) {
+            if self.index.upsert_file(&path).is_err() {
+                self.cache_stale = true;
+            }
+            if let Ok(b) = self.index.vault.read(&path) {
+                // Only what this app wrote: a change from elsewhere is
+                // recorded as such when the watcher reports it.
+                if blake3::hash(&b) == hash {
+                    let _ = self.history.record(&path, &b, Reason::Edit);
+                }
+            }
+        }
+    }
+
     pub fn apply_fs_changes(&mut self, changes: &[FsChange]) -> Result<Vec<String>> {
+        self.settle();
         let changed = self.index.apply_changes(changes)?;
         for p in &changed {
             if FileKind::from_path(p) == FileKind::Note {
@@ -1537,7 +1682,22 @@ mod tests {
     use super::*;
     use std::fs;
 
+    /// One system trash for every test of this binary, set before any test
+    /// deletes a file and never removed while they run: a trash that one test
+    /// set up and removed at its end made a delete in another test fail.
+    fn test_trash() {
+        static TRASH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+        TRASH.get_or_init(|| {
+            let dir =
+                std::env::temp_dir().join(format!("tessella-test-trash-{}", std::process::id()));
+            fs::create_dir_all(&dir).unwrap();
+            std::env::set_var("XDG_DATA_HOME", &dir);
+            dir
+        });
+    }
+
     fn ws(files: &[(&str, &str)]) -> (tempfile::TempDir, tempfile::TempDir, Workspace) {
+        test_trash();
         let d = tempfile::tempdir().unwrap();
         let state = tempfile::tempdir().unwrap();
         for (p, c) in files {
@@ -1862,6 +2022,84 @@ mod tests {
     }
 
     #[test]
+    fn typing_leaves_indexing_and_history_for_a_pause() {
+        let (d, _s, mut w) = ws(&[("n.md", "a\n"), ("m.md", "b\n")]);
+        let base = "a\n";
+        w.save("n.md", "a [[m]]\n", Some(base)).unwrap();
+        w.save("n.md", "a [[m]] x\n", Some("a [[m]]\n")).unwrap();
+        w.save("n.md", "a [[m]] xy\n", Some("a [[m]] x\n")).unwrap();
+        assert_eq!(
+            fs::read_to_string(d.path().join("n.md")).unwrap(),
+            "a [[m]] xy\n"
+        );
+        // The text before the first save is kept; the saves that followed
+        // within the minute add no version, and are not taken for changes
+        // made elsewhere.
+        let reasons: Vec<Reason> = w
+            .history
+            .versions("n.md")
+            .iter()
+            .map(|v| v.reason)
+            .collect();
+        assert_eq!(reasons, vec![Reason::External]);
+        w.settle();
+        assert_eq!(w.backlinks("m.md").len(), 1);
+        let v = w.history.versions("n.md");
+        assert_eq!(v.len(), 2);
+        assert_eq!(w.history.read(v[0]).unwrap(), b"a [[m]] xy\n");
+        // A change from elsewhere after that is still recorded as one.
+        fs::write(d.path().join("n.md"), "other\n").unwrap();
+        w.save("n.md", "mine\n", Some("a [[m]] xy\n")).unwrap();
+        assert!(w
+            .history
+            .versions("n.md")
+            .iter()
+            .any(|v| v.reason == Reason::External));
+    }
+
+    #[test]
+    fn changes_apply_in_utf16_units() {
+        let c = |a, b, s: &str| Change(a, b, s.to_string());
+        assert_eq!(
+            apply_changes("hello", &[c(5, 5, " world")]).unwrap(),
+            "hello world"
+        );
+        // "é" is one unit, "😀" two: positions count like the editor's.
+        let t = "aé😀b";
+        assert_eq!(apply_changes(t, &[c(2, 4, "X")]).unwrap(), "aéXb");
+        assert_eq!(
+            apply_changes(t, &[c(0, 1, ""), c(4, 5, "c")]).unwrap(),
+            "é😀c"
+        );
+        // Inside a surrogate pair, past the end, out of order: refused.
+        assert!(apply_changes(t, &[c(3, 3, "x")]).is_none());
+        assert!(apply_changes(t, &[c(6, 6, "x")]).is_none());
+        assert!(apply_changes(t, &[c(4, 5, ""), c(0, 1, "")]).is_none());
+    }
+
+    #[test]
+    fn save_changes_only_on_the_text_they_were_made_on() {
+        let (d, _s, mut w) = ws(&[("n.md", "a\nb\n")]);
+        let h0 = w.read("n.md").unwrap().hash;
+        let h1 = w
+            .save_changes("n.md", &h0, &[Change(2, 3, "B".into())])
+            .unwrap()
+            .unwrap();
+        assert_eq!(fs::read_to_string(d.path().join("n.md")).unwrap(), "a\nB\n");
+        assert_eq!(h1, w.read("n.md").unwrap().hash);
+        // An old base: nothing written, the editor sends the whole text instead.
+        assert!(w
+            .save_changes("n.md", &h0, &[Change(0, 0, "x".into())])
+            .unwrap()
+            .is_none());
+        fs::remove_file(d.path().join("n.md")).unwrap();
+        assert!(w
+            .save_changes("n.md", &h1, &[Change(0, 0, "x".into())])
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
     fn unsaved_text_is_kept_and_merged_back() {
         let (d, _s, mut w) = ws(&[("n.md", "a\nb\nc\nd\ne\n"), ("gone.md", "x\n")]);
         let base = "a\nb\nc\nd\ne\n";
@@ -2083,8 +2321,6 @@ mod tests {
         w.create_note("f/new.md", "n").unwrap();
         assert!(w.index.note("f/new.md").is_some());
         // Deleting a folder goes through the system trash, notes stay in history.
-        let trash_home = tempfile::tempdir().unwrap();
-        std::env::set_var("XDG_DATA_HOME", trash_home.path());
         match w.delete("f") {
             Ok(()) => {
                 assert!(!d.path().join("f").exists());

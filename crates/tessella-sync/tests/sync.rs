@@ -70,15 +70,27 @@ impl Net {
     }
 }
 
+/// The app's word that it moved files.
+struct Moved(Vec<(String, String)>);
+impl Hooks for Moved {
+    fn moves(&mut self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.0)
+    }
+}
+
 impl Dev {
     fn sync(&mut self, net: &Net) -> Report {
+        self.sync_with(net, &mut NoHooks)
+    }
+
+    fn sync_with(&mut self, net: &Net, hooks: &mut dyn Hooks) -> Report {
         let remote = HttpRemote::new(&net.url, &net.info.id, self.device.keys()).unwrap();
         let r = self
             .device
             .sync(
                 &self.vault,
                 &[("server".to_string(), &remote as &dyn Remote)],
-                &mut NoHooks,
+                hooks,
             )
             .unwrap();
         assert!(r.errors.is_empty(), "{:?}", r.errors);
@@ -270,6 +282,112 @@ fn a_deletion_loses_against_an_edit_and_two_deletions_agree() {
     let r = a.sync(&net);
     assert_eq!(r.deleted, vec!["keep.md".to_string()]);
     assert!(a.files().is_empty());
+}
+
+#[test]
+fn a_rename_travels_as_a_rename() {
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    a.write("Old name.md", "text\n");
+    a.write("Other.md", "other\n");
+    a.sync(&net);
+    b.sync(&net);
+    let inode = |d: &Dev, p: &str| {
+        std::os::unix::fs::MetadataExt::ino(&fs::metadata(d.vault.join(p)).unwrap())
+    };
+    let before = inode(&b, "Old name.md");
+    fs::create_dir_all(a.vault.join("Folder")).unwrap();
+    fs::rename(
+        a.vault.join("Old name.md"),
+        a.vault.join("Folder/New name.md"),
+    )
+    .unwrap();
+    let r = a.sync(&net);
+    assert_eq!(r.local_changes, 2);
+    let r = b.sync(&net);
+    assert_eq!(
+        r.moved,
+        vec![("Old name.md".to_string(), "Folder/New name.md".to_string())]
+    );
+    assert!(r.deleted.is_empty() && r.written.is_empty(), "{r:?}");
+    // The same file, moved: not a copy written anew.
+    assert_eq!(inode(&b, "Folder/New name.md"), before);
+    assert_eq!(b.read("Old name.md"), None);
+    settle(&net, &mut [&mut a, &mut b]);
+}
+
+#[test]
+fn an_edit_at_the_old_path_follows_a_rename_made_elsewhere() {
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    a.write("Plan.md", "one\ntwo\nthree\nfour\nfive\n");
+    a.sync(&net);
+    b.sync(&net);
+    // At the same time: A renames and edits the top, B edits the bottom.
+    fs::rename(a.vault.join("Plan.md"), a.vault.join("Plan 2027.md")).unwrap();
+    a.sync(&net);
+    a.write("Plan 2027.md", "ONE\ntwo\nthree\nfour\nfive\n");
+    b.write("Plan.md", "one\ntwo\nthree\nfour\nFIVE\n");
+    a.sync(&net);
+    b.sync(&net);
+    settle(&net, &mut [&mut a, &mut b]);
+    assert_eq!(a.read("Plan.md"), None, "{:?}", a.files().keys());
+    assert_eq!(
+        a.read("Plan 2027.md").as_deref(),
+        Some("ONE\ntwo\nthree\nfour\nFIVE\n")
+    );
+    assert_eq!(a.files().len(), 1);
+}
+
+#[test]
+fn a_rename_against_a_clashing_edit_keeps_both_texts_at_the_new_path() {
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    a.write("N.md", "same line\n");
+    a.sync(&net);
+    b.sync(&net);
+    // Moved in the app, then edited before the next cycle: the content no
+    // longer tells, the app's word does.
+    fs::rename(a.vault.join("N.md"), a.vault.join("M.md")).unwrap();
+    a.write("M.md", "edited on a\n");
+    b.write("N.md", "edited on b\n");
+    a.sync_with(&net, &mut Moved(vec![("N.md".into(), "M.md".into())]));
+    b.sync(&net);
+    settle(&net, &mut [&mut a, &mut b]);
+    let all = a.files();
+    assert!(!all.contains_key("N.md"), "{:?}", all.keys());
+    let texts: Vec<String> = all
+        .values()
+        .map(|v| String::from_utf8_lossy(v).into_owned())
+        .collect();
+    assert!(
+        texts.contains(&"edited on a\n".to_string())
+            && texts.contains(&"edited on b\n".to_string()),
+        "{all:?}"
+    );
+    assert!(all.keys().all(|k| k.starts_with('M')), "{:?}", all.keys());
+}
+
+#[test]
+fn moving_a_large_folder_is_not_a_mass_deletion() {
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    for i in 0..40 {
+        a.write(&format!("Old/n{i}.md"), &format!("note {i}\n"));
+    }
+    a.sync(&net);
+    b.sync(&net);
+    fs::rename(a.vault.join("Old"), a.vault.join("New")).unwrap();
+    let r = a.sync(&net);
+    assert_eq!(r.local_changes, 80);
+    let r = b.sync(&net);
+    assert_eq!(r.moved.len(), 40);
+    settle(&net, &mut [&mut a, &mut b]);
+    assert!(b.files().keys().all(|k| k.starts_with("New/")));
 }
 
 #[test]
@@ -702,4 +820,76 @@ fn a_first_sync_larger_than_one_batch_stores_every_note() {
     assert_eq!(a.device.entry_count(), 30);
     b.sync(&net);
     assert_eq!(a.files(), b.files());
+}
+
+#[test]
+fn compaction_keeps_the_newest_version_and_shrinks_both_logs() {
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    for n in 0..5 {
+        a.write("x.md", &format!("x version {n}\n"));
+        a.write("y.md", &format!("y version {n}\n"));
+        settle(&net, &mut [&mut a, &mut b]);
+    }
+    // A file only B wrote.
+    b.write("z.md", "base\n");
+    settle(&net, &mut [&mut a, &mut b]);
+    let server_log = net
+        .root
+        .join("server")
+        .join(&net.info.id)
+        .join("entries.log");
+    let server_before = fs::metadata(&server_log).unwrap().len();
+    let entries_before = a.device.entry_count();
+    let c = a.device.compact(0).unwrap();
+    assert!(c.removed >= 8, "{c:?}");
+    assert!(c.bytes_after < c.bytes_before);
+    assert!(a.device.entry_count() < entries_before);
+    assert_eq!(a.read("x.md").unwrap(), "x version 4\n");
+    // Nothing changes on disk, before or after a restart.
+    let r = a.sync(&net);
+    assert_eq!(
+        (r.local_changes, r.written.len(), r.deleted.len()),
+        (0, 0, 0)
+    );
+    assert!(fs::metadata(&server_log).unwrap().len() < server_before);
+    let dir = a.device.dir().to_path_buf();
+    let vault = a.vault.clone();
+    drop(a);
+    let mut a = Dev {
+        device: Device::open(&dir).unwrap(),
+        vault,
+    };
+    let r = a.sync(&net);
+    assert_eq!(
+        (r.local_changes, r.written.len(), r.merged.len()),
+        (0, 0, 0)
+    );
+    // Edits made after a compaction still travel and merge, both ways.
+    a.write("x.md", "x version 5\n");
+    b.write("y.md", "y version 5\n");
+    settle(&net, &mut [&mut a, &mut b]);
+    assert_eq!(b.read("x.md").unwrap(), "x version 5\n");
+    assert_eq!(a.read("y.md").unwrap(), "y version 5\n");
+    // A new device gets every file from the compacted server.
+    let mut c2 = net.device("c");
+    settle(&net, &mut [&mut a, &mut b, &mut c2]);
+    assert_eq!(c2.files(), a.files());
+}
+
+#[test]
+fn compaction_keeps_versions_within_the_retention() {
+    let net = net();
+    let mut a = net.device("a");
+    for n in 0..4 {
+        a.write("x.md", &format!("{n}\n"));
+        a.sync(&net);
+    }
+    let c = a.device.compact(24 * 3600 * 1000).unwrap();
+    assert_eq!(c.removed, 0);
+    assert_eq!(a.device.versions("x.md").len(), 4);
+    let c = a.device.compact(0).unwrap();
+    assert_eq!(c.removed, 3);
+    assert_eq!(a.device.versions("x.md").len(), 1);
 }

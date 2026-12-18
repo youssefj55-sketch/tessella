@@ -11,7 +11,7 @@ import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/sea
 /** Editor bindings left to the application's own commands. */
 const APP_KEYS = new Set(["Mod-g", "Mod-Shift-l"]);
 import { Annotation, Compartment, EditorSelection, EditorState, type Extension, type StateCommand, type Transaction } from "@codemirror/state";
-import { drawSelection, dropCursor, EditorView, keymap, lineNumbers, rectangularSelection, crosshairCursor, highlightSpecialChars } from "@codemirror/view";
+import { drawSelection, dropCursor, EditorView, keymap, lineNumbers, placeholder, rectangularSelection, crosshairCursor, highlightSpecialChars } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { linkCompletion, tagCompletion, type CompletionSource } from "./complete";
 import { rhythm } from "./rhythm";
@@ -23,6 +23,7 @@ import { vimMode } from "./vim";
 import { slashCompletion } from "./slash";
 import { outsideMath, plainBracketsInMath } from "./math";
 import { hiddenComments } from "./comments";
+import { t as tr } from "../i18n";
 
 export type Mode = "live" | "source";
 
@@ -193,6 +194,8 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
       roC.of([EditorState.readOnly.of(opts.readOnly), EditorView.editable.of(!opts.readOnly)]),
       history(),
       drawSelection(),
+      // An empty note shows a quiet hint where the text will go.
+      placeholder(tr("editor.placeholder")),
       dropCursor(),
       highlightSpecialChars(),
       EditorState.allowMultipleSelections.of(true),

@@ -164,6 +164,25 @@ pub struct VaultSettings {
     pub bookmarks: Vec<Bookmark>,
     /// Names of the CSS snippets turned on for this vault, in the order applied.
     pub snippets: Vec<String>,
+    /// Folder of new notes; empty = the folder of the note open at the time.
+    pub new_notes_folder: String,
+    /// The values last taken from the vault's `.obsidian/` settings: one that
+    /// still equals the setting here is followed when the vault changes it; a
+    /// setting changed here is kept.
+    pub from_obsidian: ObsidianTaken,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ObsidianTaken {
+    pub attachments_folder: Option<String>,
+    pub link_style: Option<tessella_core::attach::LinkStyle>,
+    pub new_notes_folder: Option<String>,
+    pub daily_folder: Option<String>,
+    pub daily_format: Option<String>,
+    pub daily_template: Option<String>,
+    pub daily_open_on_start: Option<bool>,
+    pub templates_folder: Option<String>,
 }
 
 /// One bookmark. `kind` is "note", "heading", "search" or "folder"; `sub` is
@@ -228,6 +247,86 @@ impl Default for GraphPrefs {
 }
 
 impl VaultSettings {
+    /// Follows what an Obsidian vault's own settings say, for each setting
+    /// that the user has not changed here since it was last taken (or, on the
+    /// first open, whatever the layout suggested). True if anything changed.
+    pub fn follow_obsidian(
+        &mut self,
+        o: &tessella_core::obsidian::ObsidianSettings,
+        first_open: bool,
+    ) -> bool {
+        use tessella_core::attach::LinkStyle;
+        let before = self.clone();
+        fn take<T: Clone + PartialEq>(
+            cur: &mut T,
+            last: &mut Option<T>,
+            new: Option<T>,
+            first: bool,
+        ) {
+            let Some(v) = new else { return };
+            if first || last.as_ref().is_none_or(|l| l == cur) {
+                *cur = v.clone();
+            }
+            *last = Some(v);
+        }
+        let t = &mut self.from_obsidian;
+        take(
+            &mut self.attachments.folder,
+            &mut t.attachments_folder,
+            o.attachments_folder.clone(),
+            first_open,
+        );
+        take(
+            &mut self.attachments.link_style,
+            &mut t.link_style,
+            o.markdown_links.map(|m| {
+                if m {
+                    LinkStyle::Markdown
+                } else {
+                    LinkStyle::Wiki
+                }
+            }),
+            first_open,
+        );
+        take(
+            &mut self.new_notes_folder,
+            &mut t.new_notes_folder,
+            o.new_notes_folder.clone(),
+            first_open,
+        );
+        take(
+            &mut self.periodic.day.folder,
+            &mut t.daily_folder,
+            o.daily_folder.clone(),
+            first_open,
+        );
+        take(
+            &mut self.periodic.day.format,
+            &mut t.daily_format,
+            o.daily_format.clone(),
+            first_open,
+        );
+        take(
+            &mut self.periodic.day.template,
+            &mut t.daily_template,
+            o.daily_template.clone(),
+            first_open,
+        );
+        take(
+            &mut self.periodic.open_on_start,
+            &mut t.daily_open_on_start,
+            o.daily_open_on_start,
+            first_open,
+        );
+        take(
+            &mut self.templates.folder,
+            &mut t.templates_folder,
+            o.templates_folder.clone(),
+            first_open,
+        );
+        *self != before
+    }
+
     pub fn default_file(root: &Path) -> Option<PathBuf> {
         tessella_core::dirs::config_root().map(|d| {
             d.join("vaults")
@@ -254,6 +353,36 @@ impl VaultSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn obsidian_settings_are_followed_unless_changed_here() {
+        use tessella_core::attach::LinkStyle;
+        use tessella_core::obsidian::ObsidianSettings;
+        let mut o = ObsidianSettings {
+            attachments_folder: Some("media".into()),
+            markdown_links: Some(true),
+            daily_folder: Some("Journal".into()),
+            daily_format: Some("DD-MM-YYYY".into()),
+            templates_folder: Some("Modèles".into()),
+            ..Default::default()
+        };
+        let mut v = VaultSettings::default();
+        v.attachments.folder = "assets".into(); // guessed from the layout
+        assert!(v.follow_obsidian(&o, true));
+        assert_eq!(v.attachments.folder, "media");
+        assert_eq!(v.attachments.link_style, LinkStyle::Markdown);
+        assert_eq!(v.periodic.day.folder, "Journal");
+        assert_eq!(v.periodic.day.format, "DD-MM-YYYY");
+        assert_eq!(v.templates.folder, "Modèles");
+        assert!(!v.follow_obsidian(&o, false));
+        // Changed here: kept. Not changed here: follows the vault.
+        v.periodic.day.folder = "Jours".into();
+        o.daily_folder = Some("Daily".into());
+        o.attachments_folder = Some("./".into());
+        assert!(v.follow_obsidian(&o, false));
+        assert_eq!(v.periodic.day.folder, "Jours");
+        assert_eq!(v.attachments.folder, "./");
+    }
 
     #[test]
     fn roundtrip_defaults_and_clamping() {

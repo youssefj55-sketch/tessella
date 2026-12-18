@@ -264,11 +264,15 @@ export class SyncPanel implements Panel {
     if (![60, 300, 900, 3600].includes(cfg.intervalSecs)) every.prepend(h("option", { value: String(cfg.intervalSecs), selected: true }, `${Math.round(cfg.intervalSecs / 60)} min`));
     const everyId = `sync-every-${Math.random().toString(36).slice(2)}`;
     every.id = everyId;
+    const keep = h("select", {}, ...[0, 30, 90, 365].map((d) => h("option", { value: String(d), selected: cfg.keepDays === d }, d === 0 ? t("sync.keepAll") : t("sync.days", { n: d }))));
+    if (![0, 30, 90, 365].includes(cfg.keepDays)) keep.prepend(h("option", { value: String(cfg.keepDays), selected: true }, t("sync.days", { n: cfg.keepDays })));
+    const keepId = `sync-keep-${Math.random().toString(36).slice(2)}`;
+    keep.id = keepId;
     const server = h("input", { type: "url", placeholder: "https://notes.example.org", autocomplete: "off" });
     server.value = cfg.server ?? "";
     const save = h("button", { type: "button" }, t("sync.save"));
     save.addEventListener("click", () => {
-      const next: SyncConfig = { enabled: auto.checked, lan: lan.checked, intervalSecs: Number(every.value), server: server.value.trim() || null };
+      const next: SyncConfig = { enabled: auto.checked, lan: lan.checked, intervalSecs: Number(every.value), keepDays: Number(keep.value), server: server.value.trim() || null };
       void api.syncSetConfig(next).then(
         (st) => {
           announce(t("sync.saved"));
@@ -283,6 +287,8 @@ export class SyncPanel implements Panel {
       autoRow,
       h("div", { class: "inline" }, h("label", { for: everyId }, t("sync.interval")), every),
       lanRow,
+      h("div", { class: "inline" }, h("label", { for: keepId }, t("sync.keep")), keep),
+      h("p", { class: "muted small" }, t("sync.keepHelp")),
       this.field(t("sync.server"), server),
       save,
     );

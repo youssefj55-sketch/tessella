@@ -18,6 +18,7 @@ pub mod index;
 pub mod intern;
 pub mod merge;
 pub mod normalize;
+pub mod obsidian;
 pub mod parse;
 pub mod periodic;
 pub mod propedit;
