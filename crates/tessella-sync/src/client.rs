@@ -1,5 +1,6 @@
 //! Talking to a server or a peer.
 
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -187,26 +188,92 @@ pub struct HttpRemote {
     vault: String,
     key: SigningKey,
     agent: ureq::Agent,
+    /// Added to this computer's clock when signing: set from the server's
+    /// clock when it answers that ours is too far off, so that a wrong clock
+    /// does not stop the sync.
+    clock_offset: AtomicI64,
 }
 
 impl HttpRemote {
     pub fn new(base: &str, vault: &str, keys: &Keys) -> Result<HttpRemote, Error> {
-        Ok(HttpRemote {
-            base: normalize_url(base)?,
-            vault: vault.to_string(),
-            key: keys.signing_key(),
-            agent: agent(Duration::from_secs(120)),
-        })
+        HttpRemote::with_agent(base, vault, keys, agent(Duration::from_secs(120)))
     }
 
     /// A device on the local network, reached without any proxy.
     pub fn new_lan(base: &str, vault: &str, keys: &Keys) -> Result<HttpRemote, Error> {
+        HttpRemote::with_agent(
+            base,
+            vault,
+            keys,
+            agent_with(Duration::from_secs(120), None),
+        )
+    }
+
+    fn with_agent(
+        base: &str,
+        vault: &str,
+        keys: &Keys,
+        agent: ureq::Agent,
+    ) -> Result<HttpRemote, Error> {
         Ok(HttpRemote {
             base: normalize_url(base)?,
             vault: vault.to_string(),
             key: keys.signing_key(),
-            agent: agent_with(Duration::from_secs(120), None),
+            agent,
+            clock_offset: AtomicI64::new(0),
         })
+    }
+
+    /// Milliseconds added to this computer's clock when signing.
+    pub fn clock_offset(&self) -> i64 {
+        self.clock_offset.load(Ordering::Relaxed)
+    }
+
+    /// For tests: pretend this computer's clock is `ms` off.
+    pub fn set_clock_offset(&self, ms: i64) {
+        self.clock_offset.store(ms, Ordering::Relaxed);
+    }
+
+    /// One signed request. When the server says our clock is off and tells
+    /// its own, sign again once with the server's time.
+    fn signed(
+        &self,
+        method: &str,
+        target: &str,
+        body: &[u8],
+        limit: u64,
+    ) -> Result<(u16, Option<u64>, Vec<u8>), Error> {
+        for attempt in 0..2 {
+            let ts = now_ms().saturating_add_signed(self.clock_offset());
+            let auth = wire::sign(&self.key, method, target, ts, body);
+            let url = format!("{}{target}", self.base);
+            let resp = if method == "GET" {
+                self.agent.get(&url).header("Authorization", &auth).call()
+            } else {
+                self.agent
+                    .post(&url)
+                    .header("Authorization", &auth)
+                    .header("Content-Type", "application/octet-stream")
+                    .send(body)
+            }
+            .map_err(net)?;
+            let server_time: Option<u64> = resp
+                .headers()
+                .get("X-Tessella-Time")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.parse().ok());
+            let (status, count, out) = read(resp, limit)?;
+            let skew = status == 401 && matches!(status_error(status, &out), Error::ClockSkew);
+            if skew && attempt == 0 {
+                if let Some(t) = server_time {
+                    self.clock_offset
+                        .store(t as i64 - now_ms() as i64, Ordering::Relaxed);
+                    continue;
+                }
+            }
+            return Ok((status, count, out));
+        }
+        unreachable!()
     }
 }
 
@@ -217,14 +284,12 @@ impl Remote for HttpRemote {
 
     fn pull(&self, after: u64, max: u64) -> Result<(Pulled, u64), Error> {
         let target = format!("/v1/vaults/{}/entries?after={after}&max={max}", self.vault);
-        let auth = wire::sign(&self.key, "GET", &target, now_ms(), b"");
-        let resp = self
-            .agent
-            .get(&format!("{}{target}", self.base))
-            .header("Authorization", &auth)
-            .call()
-            .map_err(net)?;
-        let (status, count, body) = read(resp, max + crate::log::MAX_BLOB as u64 + 1024)?;
+        let (status, count, body) = self.signed(
+            "GET",
+            &target,
+            b"",
+            max + crate::log::MAX_BLOB as u64 + 1024,
+        )?;
         if status != 200 {
             return Err(status_error(status, &body));
         }
@@ -234,15 +299,7 @@ impl Remote for HttpRemote {
     fn push(&self, items: &[(EntryId, Vec<u8>)]) -> Result<u64, Error> {
         let target = format!("/v1/vaults/{}/entries", self.vault);
         let body = wire::encode_push(items);
-        let auth = wire::sign(&self.key, "POST", &target, now_ms(), &body);
-        let resp = self
-            .agent
-            .post(&format!("{}{target}", self.base))
-            .header("Authorization", &auth)
-            .header("Content-Type", "application/octet-stream")
-            .send(&body[..])
-            .map_err(net)?;
-        let (status, count, body) = read(resp, 64 * 1024)?;
+        let (status, count, body) = self.signed("POST", &target, &body, 64 * 1024)?;
         if status != 200 {
             return Err(status_error(status, &body));
         }
@@ -252,15 +309,7 @@ impl Remote for HttpRemote {
     fn forget(&self, ids: &[EntryId]) -> Result<(), Error> {
         let target = format!("/v1/vaults/{}/forget", self.vault);
         let body: Vec<u8> = ids.iter().flat_map(|i| i.iter().copied()).collect();
-        let auth = wire::sign(&self.key, "POST", &target, now_ms(), &body);
-        let resp = self
-            .agent
-            .post(&format!("{}{target}", self.base))
-            .header("Authorization", &auth)
-            .header("Content-Type", "application/octet-stream")
-            .send(&body[..])
-            .map_err(net)?;
-        let (status, _, body) = read(resp, 64 * 1024)?;
+        let (status, _, body) = self.signed("POST", &target, &body, 64 * 1024)?;
         match status {
             200 => Ok(()),
             404 => Err(Error::NotFound),

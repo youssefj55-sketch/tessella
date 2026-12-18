@@ -71,7 +71,15 @@ struct State {
     /// When the log was last compacted (ms since the epoch), 0 if never.
     #[serde(default)]
     compacted_at: u64,
+    /// Version of the entry format this state was written with.
+    #[serde(default)]
+    format: u32,
 }
+
+/// 2: renames travel as one entry. A device of format 1 refused those
+/// entries as unreadable and moved its cursors past them, so it reads every
+/// remote again once.
+const STATE_FORMAT: u32 = 2;
 
 /// Called around every change the sync makes to the vault, so that the app
 /// can keep history and tell its watcher that the write is its own.
@@ -172,6 +180,7 @@ impl Device {
         let state = State {
             device: device_name.to_string(),
             id: random_id(),
+            format: STATE_FORMAT,
             ..State::default()
         };
         let s = serde_json::to_vec(&state).map_err(|e| Error::Protocol(e.to_string()))?;
@@ -194,6 +203,13 @@ impl Device {
         if new_id {
             state.id = random_id();
         }
+        let upgraded = state.format < STATE_FORMAT;
+        if upgraded {
+            for c in state.remotes.values_mut() {
+                c.pulled = 0;
+            }
+            state.format = STATE_FORMAT;
+        }
         let log = Log::open(&dir.join("entries.log"))?;
         let store = Arc::new(VaultStore::open(info.clone(), log)?);
         let mut d = Device {
@@ -206,7 +222,7 @@ impl Device {
             has_child: HashSet::new(),
             indexed: 0,
             state,
-            state_dirty: new_id,
+            state_dirty: new_id || upgraded,
             touched: BTreeSet::new(),
             allow_mass_delete: false,
         };

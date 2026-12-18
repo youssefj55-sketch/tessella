@@ -480,6 +480,133 @@ fn bench_sync(dir: &Path, runs: usize) -> serde_json::Value {
     v
 }
 
+/// Size of the sync logs before and after compaction: a copy of the vault is
+/// synced, `rounds` times a `share` of its notes get a line, then the logs
+/// are compacted as if every replaced version were older than the setting.
+fn bench_compact(src: &Path, rounds: usize, share: f64) -> serde_json::Value {
+    use std::sync::Arc;
+    use tessella_sync::client::{HttpRemote, Remote};
+    use tessella_sync::device::{Device, NoHooks};
+    use tessella_sync::keys::{join_vault, new_vault, KdfParams};
+    use tessella_sync::server::{serve, Hub};
+
+    let work = std::env::temp_dir().join(format!("tessella-compact-bench-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let dir = work.join("a-vault");
+    let status = std::process::Command::new("cp")
+        .args(["-r", src.to_str().unwrap(), dir.to_str().unwrap()])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    fs::create_dir_all(work.join("b-vault")).unwrap();
+    let hub = Arc::new(Hub::disk(work.join("server"), None).unwrap());
+    let server = serve(hub, "127.0.0.1:0", 4).unwrap();
+    let url = format!("http://{}", server.addr);
+    let pass = "a passphrase for the benchmark";
+    let (info, keys) = new_vault(pass, KdfParams::default()).unwrap();
+    tessella_sync::client::create_vault(&url, &info, &keys, None).unwrap();
+    let kb = join_vault(pass, &info).unwrap();
+    let mut a = Device::create(&work.join("a"), info.clone(), keys, "a").unwrap();
+    let mut b = Device::create(&work.join("b"), info.clone(), kb, "b").unwrap();
+    let ra = HttpRemote::new(&url, &info.id, a.keys()).unwrap();
+    let rb = HttpRemote::new(&url, &info.id, b.keys()).unwrap();
+    let bvault = work.join("b-vault");
+    let cycle = |d: &mut Device, root: &Path, r: &HttpRemote| {
+        let rep = d
+            .sync(root, &[("server".into(), r as &dyn Remote)], &mut NoHooks)
+            .expect("sync");
+        assert!(rep.errors.is_empty(), "{:?}", rep.errors);
+        rep
+    };
+    let notes: Vec<PathBuf> = {
+        let mut v = Vec::new();
+        let mut stack = vec![dir.clone()];
+        while let Some(d) = stack.pop() {
+            for e in fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.extension().is_some_and(|x| x == "md") {
+                    v.push(p);
+                }
+            }
+        }
+        v.sort();
+        v
+    };
+    let files = cycle(&mut a, &dir, &ra).local_changes;
+    cycle(&mut b, &bvault, &rb);
+    let step = (1.0 / share).round().max(1.0) as usize;
+    let mut edited = 0;
+    for round in 0..rounds {
+        for (i, p) in notes.iter().enumerate() {
+            if (i + round) % step == 0 {
+                let mut f = fs::OpenOptions::new().append(true).open(p).unwrap();
+                std::io::Write::write_all(&mut f, format!("\nround {round}\n").as_bytes()).unwrap();
+                edited += 1;
+            }
+        }
+        cycle(&mut a, &dir, &ra);
+        cycle(&mut b, &bvault, &rb);
+    }
+    let server_log = || walk_size(&work.join("server"));
+    let log = |d: &str| {
+        fs::metadata(work.join(d).join("entries.log"))
+            .map(|m| m.len())
+            .unwrap_or(0)
+    };
+    let before = (
+        log("a"),
+        log("b"),
+        server_log(),
+        a.entry_count(),
+        b.entry_count(),
+    );
+    let t = Instant::now();
+    let ca = a.compact(0).expect("compact");
+    let compact_ms = t.elapsed().as_secs_f64() * 1000.0;
+    // The next cycle asks the server to drop the same versions.
+    let t = Instant::now();
+    cycle(&mut a, &dir, &ra);
+    let forget_cycle_ms = t.elapsed().as_secs_f64() * 1000.0;
+    let cb = b.compact(0).expect("compact");
+    cycle(&mut b, &bvault, &rb);
+    // Nothing on disk changed, and both devices still agree.
+    let after_a = cycle(&mut a, &dir, &ra);
+    let after_b = cycle(&mut b, &bvault, &rb);
+    assert_eq!(after_a.local_changes + after_a.written.len(), 0);
+    assert_eq!(after_b.local_changes + after_b.written.len(), 0);
+    let same = notes.iter().all(|p| {
+        let rel = p.strip_prefix(&dir).unwrap();
+        fs::read(p).ok() == fs::read(bvault.join(rel)).ok()
+    });
+    let mb = |b: u64| b as f64 / 1e6;
+    let v = serde_json::json!({
+        "notes": notes.len(),
+        "files_synced": files,
+        "rounds": rounds,
+        "share_edited_per_round": share,
+        "edits": edited,
+        "before": {
+            "device_a_log_mb": mb(before.0), "device_b_log_mb": mb(before.1),
+            "server_mb": mb(before.2), "entries_a": before.3, "entries_b": before.4,
+        },
+        "after": {
+            "device_a_log_mb": mb(log("a")), "device_b_log_mb": mb(log("b")),
+            "server_mb": mb(server_log()), "entries_a": a.entry_count(), "entries_b": b.entry_count(),
+        },
+        "removed_a": ca.removed,
+        "removed_b": cb.removed,
+        "compact_a_ms": compact_ms,
+        "cycle_with_forget_ms": forget_cycle_ms,
+        "devices_agree_after": same,
+    });
+    server.stop();
+    let _ = fs::remove_dir_all(&work);
+    v
+}
+
 fn walk_first_note(dir: &Path) -> String {
     let mut stack = vec![dir.to_path_buf()];
     let mut best: Option<String> = None;
@@ -546,6 +673,16 @@ fn main() {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(5);
             let v = bench_sync(Path::new(&args[2]), runs);
+            println!("{}", serde_json::to_string_pretty(&v).unwrap());
+        }
+        "compact" => {
+            let rounds = arg(&args, "--rounds")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(3);
+            let share = arg(&args, "--share")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.2);
+            let v = bench_compact(Path::new(&args[2]), rounds, share);
             println!("{}", serde_json::to_string_pretty(&v).unwrap());
         }
         "index" => {

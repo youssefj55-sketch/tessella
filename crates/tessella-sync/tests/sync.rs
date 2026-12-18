@@ -893,3 +893,342 @@ fn compaction_keeps_versions_within_the_retention() {
     assert_eq!(c.removed, 3);
     assert_eq!(a.device.versions("x.md").len(), 1);
 }
+
+/// A TCP relay in front of the server that cuts a connection after `up`
+/// bytes from the device, or after `down` bytes from the server.
+struct Cutter {
+    addr: std::net::SocketAddr,
+    up: Arc<std::sync::atomic::AtomicU64>,
+    down: Arc<std::sync::atomic::AtomicU64>,
+}
+
+fn cutter(target: std::net::SocketAddr) -> Cutter {
+    use std::io::{Read, Write};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let up = Arc::new(AtomicU64::new(u64::MAX));
+    let down = Arc::new(AtomicU64::new(u64::MAX));
+    let (u, d) = (up.clone(), down.clone());
+    std::thread::spawn(move || {
+        for client in listener.incoming() {
+            let Ok(client) = client else { return };
+            let Ok(server) = std::net::TcpStream::connect(target) else {
+                continue;
+            };
+            let pipe = |mut from: std::net::TcpStream, mut to: std::net::TcpStream, limit: u64| {
+                std::thread::spawn(move || {
+                    let mut sent = 0u64;
+                    let mut buf = [0u8; 16 * 1024];
+                    loop {
+                        let n = match from.read(&mut buf) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => n,
+                        };
+                        let n = n.min((limit - sent) as usize);
+                        if to.write_all(&buf[..n]).is_err() {
+                            break;
+                        }
+                        sent += n as u64;
+                        if sent >= limit {
+                            break;
+                        }
+                    }
+                    let _ = from.shutdown(std::net::Shutdown::Both);
+                    let _ = to.shutdown(std::net::Shutdown::Both);
+                });
+            };
+            pipe(
+                client.try_clone().unwrap(),
+                server.try_clone().unwrap(),
+                u.load(Ordering::SeqCst),
+            );
+            pipe(server, client, d.load(Ordering::SeqCst));
+        }
+    });
+    Cutter { addr, up, down }
+}
+
+/// Pulls straight from the server, pushes through another remote.
+struct Split<'a> {
+    pull: &'a HttpRemote,
+    push: &'a dyn Remote,
+}
+impl Remote for Split<'_> {
+    fn name(&self) -> String {
+        "split".into()
+    }
+    fn pull(&self, after: u64, max: u64) -> Result<(tessella_sync::client::Pulled, u64), Error> {
+        self.pull.pull(after, max)
+    }
+    fn push(&self, items: &[(tessella_sync::entry::EntryId, Vec<u8>)]) -> Result<u64, Error> {
+        self.push.push(items)
+    }
+}
+
+/// Notes of about 250 KB each that do not compress.
+fn big_notes(d: &Dev, n: usize) {
+    let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+    for i in 0..n {
+        let mut text = String::with_capacity(260_000);
+        while text.len() < 250_000 {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            text.push_str(&format!("{x:016x} "));
+        }
+        d.write(&format!("big/{i}.md"), &text);
+    }
+}
+
+#[test]
+fn a_connection_cut_in_the_middle_of_an_upload_loses_nothing() {
+    use std::sync::atomic::Ordering;
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    big_notes(&a, 12);
+    let cut = cutter(net.server.addr);
+    let direct = HttpRemote::new(&net.url, &net.info.id, a.device.keys()).unwrap();
+    let via = HttpRemote::new(
+        &format!("http://{}", cut.addr),
+        &net.info.id,
+        a.device.keys(),
+    )
+    .unwrap();
+    // The request is cut after 1 MB of a 3 MB upload.
+    cut.up.store(1 << 20, Ordering::SeqCst);
+    let split = Split {
+        pull: &direct,
+        push: &via,
+    };
+    let r = a
+        .device
+        .sync(
+            &a.vault,
+            &[("server".to_string(), &split as &dyn Remote)],
+            &mut NoHooks,
+        )
+        .unwrap();
+    assert_eq!(r.errors.len(), 1, "{r:?}");
+    assert_eq!(r.local_changes, 12);
+    // Nothing half-written reached the server.
+    b.sync(&net);
+    assert!(b.files().is_empty());
+    // The whole request arrives, but the answer is cut: the server stored
+    // the entries, the device does not know it.
+    cut.up.store(u64::MAX, Ordering::SeqCst);
+    cut.down.store(10, Ordering::SeqCst);
+    let r = a
+        .device
+        .sync(
+            &a.vault,
+            &[("server".to_string(), &split as &dyn Remote)],
+            &mut NoHooks,
+        )
+        .unwrap();
+    assert_eq!(r.errors.len(), 1, "{r:?}");
+    // The next cycle sends them again; the server keeps one copy of each.
+    let entries = a.device.entry_count();
+    let r = a.sync(&net);
+    assert_eq!(r.local_changes, 0);
+    settle(&net, &mut [&mut a, &mut b]);
+    assert_eq!(b.files(), a.files());
+    assert_eq!(b.files().len(), 12);
+    assert_eq!(b.device.entry_count(), entries);
+}
+
+#[test]
+fn a_clock_hours_off_still_syncs() {
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    a.write("x.md", "from a\n");
+    for offset in [3 * 3600 * 1000i64, -5 * 3600 * 1000] {
+        let remote = HttpRemote::new(&net.url, &net.info.id, a.device.keys()).unwrap();
+        remote.set_clock_offset(offset);
+        let r = a
+            .device
+            .sync(
+                &a.vault,
+                &[("server".to_string(), &remote as &dyn Remote)],
+                &mut NoHooks,
+            )
+            .unwrap();
+        assert!(r.errors.is_empty(), "{r:?}");
+        // Corrected from the server's clock, within a few seconds.
+        assert!(
+            remote.clock_offset().abs() < 5_000,
+            "{}",
+            remote.clock_offset()
+        );
+    }
+    b.sync(&net);
+    assert_eq!(b.read("x.md").unwrap(), "from a\n");
+}
+
+/// The real server program, on a fixed port and folder.
+struct ServerProcess {
+    child: std::process::Child,
+    data: PathBuf,
+    listen: String,
+}
+
+impl ServerProcess {
+    fn start(data: &Path, listen: &str) -> ServerProcess {
+        let child = std::process::Command::new(env!("CARGO_BIN_EXE_tessella-sync-server"))
+            .args([
+                "--data",
+                data.to_str().unwrap(),
+                "--listen",
+                listen,
+                "--workers",
+                "2",
+            ])
+            .env_remove("TESSELLA_INVITE")
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let url = format!("http://{listen}");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while health(&url).is_err() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the server did not start"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        ServerProcess {
+            child,
+            data: data.to_path_buf(),
+            listen: listen.to_string(),
+        }
+    }
+
+    /// Killed (SIGKILL) and started again on the same folder and port.
+    fn restart(&mut self) {
+        self.child.kill().unwrap();
+        self.child.wait().unwrap();
+        *self = ServerProcess::start(&self.data.clone(), &self.listen.clone());
+    }
+}
+
+impl Drop for ServerProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Restarts the server between the pull and the push of a cycle.
+struct Restart<'a> {
+    remote: &'a HttpRemote,
+    server: &'a std::sync::Mutex<ServerProcess>,
+}
+impl Remote for Restart<'_> {
+    fn name(&self) -> String {
+        "restart".into()
+    }
+    fn pull(&self, after: u64, max: u64) -> Result<(tessella_sync::client::Pulled, u64), Error> {
+        self.remote.pull(after, max)
+    }
+    fn push(&self, items: &[(tessella_sync::entry::EntryId, Vec<u8>)]) -> Result<u64, Error> {
+        self.server.lock().unwrap().restart();
+        self.remote.push(items)
+    }
+}
+
+#[test]
+fn a_server_restarted_during_a_cycle_loses_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let listen = format!("127.0.0.1:{port}");
+    let url = format!("http://{listen}");
+    let server = std::sync::Mutex::new(ServerProcess::start(&dir.path().join("server"), &listen));
+    let (info, keys) = new_vault(PASS, cheap()).unwrap();
+    assert!(create_vault(&url, &info, &keys, None).unwrap());
+    let dev = |name: &str| {
+        let keys = join_vault(PASS, &info).unwrap();
+        let device = Device::create(
+            &dir.path().join(format!("{name}-state")),
+            info.clone(),
+            keys,
+            name,
+        )
+        .unwrap();
+        let vault = dir.path().join(format!("{name}-vault"));
+        fs::create_dir_all(&vault).unwrap();
+        Dev { device, vault }
+    };
+    let (mut a, mut b) = (dev("a"), dev("b"));
+    let cycle = |d: &mut Dev, restart: bool| {
+        let remote = HttpRemote::new(&url, &info.id, d.device.keys()).unwrap();
+        let wrapped = Restart {
+            remote: &remote,
+            server: &server,
+        };
+        let r: &dyn Remote = if restart { &wrapped } else { &remote };
+        d.device
+            .sync(&d.vault, &[("server".to_string(), r)], &mut NoHooks)
+            .unwrap()
+    };
+    a.write("before.md", "one\n");
+    assert!(cycle(&mut a, false).errors.is_empty());
+    assert!(cycle(&mut b, false).errors.is_empty());
+    a.write("during.md", "two\n");
+    a.write("before.md", "one, edited\n");
+    let r = cycle(&mut a, true);
+    assert!(r.errors.is_empty(), "{r:?}");
+    for _ in 0..3 {
+        for d in [&mut a, &mut b] {
+            assert!(cycle(d, false).errors.is_empty());
+        }
+    }
+    assert_eq!(b.read("during.md").unwrap(), "two\n");
+    assert_eq!(b.read("before.md").unwrap(), "one, edited\n");
+    assert_eq!(a.files(), b.files());
+    // A push cut by the server's death: the server comes back and the next
+    // cycle carries on.
+    b.write("late.md", "three\n");
+    server.lock().unwrap().child.kill().unwrap();
+    let r = cycle(&mut b, false);
+    assert_eq!(r.errors.len(), 1, "{r:?}");
+    server.lock().unwrap().restart();
+    for _ in 0..2 {
+        for d in [&mut b, &mut a] {
+            assert!(cycle(d, false).errors.is_empty());
+        }
+    }
+    assert_eq!(a.read("late.md").unwrap(), "three\n");
+}
+
+#[test]
+fn a_device_from_before_renames_reads_every_remote_again_once() {
+    let net = net();
+    let mut a = net.device("a");
+    let mut b = net.device("b");
+    a.write("x.md", "1\n");
+    settle(&net, &mut [&mut a, &mut b]);
+    // State written by version 0.1: no format number.
+    let dir = b.device.dir().to_path_buf();
+    let state = dir.join("state.json");
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&state).unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("format");
+    fs::write(&state, serde_json::to_vec(&v).unwrap()).unwrap();
+    let vault = b.vault.clone();
+    drop(b);
+    let mut b = Dev {
+        device: Device::open(&dir).unwrap(),
+        vault,
+    };
+    let r = b.sync(&net);
+    // Everything is read again; what it already had changes nothing.
+    assert_eq!((r.pulled, r.local_changes, r.written.len()), (0, 0, 0));
+    let v: serde_json::Value = serde_json::from_slice(&fs::read(&state).unwrap()).unwrap();
+    assert_eq!(v["format"], 2);
+    assert_eq!(v["remotes"]["server"]["pulled"], 1);
+}

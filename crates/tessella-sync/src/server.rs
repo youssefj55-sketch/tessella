@@ -440,6 +440,8 @@ fn answer(hub: &Hub, mut req: tiny_http::Request) {
     if let Some(c) = resp.count {
         out.add_header(tiny_http::Header::from_bytes("X-Tessella-Count", c.to_string()).unwrap());
     }
+    // Lets a device whose clock is off sign with this clock instead.
+    out.add_header(tiny_http::Header::from_bytes("X-Tessella-Time", now_ms().to_string()).unwrap());
     let _ = req.respond(out);
 }
 

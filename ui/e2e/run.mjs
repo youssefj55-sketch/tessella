@@ -1585,6 +1585,20 @@ try {
   writeFileSync(join(repo, "bench-results/e2e.json"), JSON.stringify({ date: new Date().toISOString(), results }, null, 2));
   const skipped = results.filter((r) => r.skipped).length;
   console.log(`\n${results.length - failed.length - skipped}/${results.length} end-to-end tests passed${skipped ? `, ${skipped} skipped` : ""}`);
-  rmSync(base, { recursive: true, force: true });
+  // The app writes its history and settings as it closes: wait for it to be
+  // gone before removing its folders (removing them under it failed once in
+  // 100 runs, ENOTEMPTY).
+  if (driver.exitCode === null && driver.signalCode === null) await new Promise((r) => driver.once("exit", r));
+  for (let i = 0; i < 100 && appRunning(); i++) await sleep(100);
+  rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   process.exitCode = failed.length ? 1 : 0;
+}
+
+function appRunning() {
+  try {
+    execFileSync("pgrep", ["-f", base], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
 }

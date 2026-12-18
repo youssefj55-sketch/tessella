@@ -39,8 +39,9 @@ ligne. Le serveur ne doit pouvoir ni lire, ni fusionner, ni falsifier.
     identifiant) garde le chemin ; l'autre est gardée dans une **copie de conflit**,
     dont le nom est dérivé des identifiants, donc identique sur chaque appareil.
   - Suppression contre modification : la modification gagne.
-- Rien n'est jamais effacé du journal ; une version écrasée sur le disque passe aussi
-  par l'historique local (ADR 0005).
+- Une version écrasée sur le disque passe aussi par l'historique local (ADR 0005). Le
+  journal ne perd que des versions remplacées et plus anciennes que le réglage (addendum
+  « Compactage »).
 
 ### Clés et authentification
 
@@ -74,9 +75,10 @@ ligne. Le serveur ne doit pouvoir ni lire, ni fusionner, ni falsifier.
 
 ## Conséquences
 
-- Un renommage est une suppression suivie d'une création. Un renommage sur un appareil
-  pendant une modification sur un autre garde les deux fichiers.
-- Le journal grandit avec l'historique ; aucune purge n'est faite pour l'instant.
+- ~~Un renommage est une suppression suivie d'une création.~~ Remplacé en décembre 2026 :
+  voir l'addendum « Renommages ».
+- ~~Le journal grandit avec l'historique ; aucune purge n'est faite pour l'instant.~~
+  Remplacé en décembre 2026 : voir l'addendum « Compactage ».
 - Le serveur voit le nombre d'entrées, leurs tailles et l'heure des envois.
 - Une phrase secrète faible reste attaquable hors ligne par qui a le journal : l'interface
   impose 12 caractères au moins et propose une phrase générée.
@@ -104,3 +106,71 @@ ligne. Le serveur ne doit pouvoir ni lire, ni fusionner, ni falsifier.
 - **Serveur** : options `--data`, `--listen`, `--workers`, `--ping` (vérification de
   santé), arrêt propre sur SIGINT/SIGTERM, image Docker non root, unité systemd durcie
   avec utilisateur dynamique, paquet `tessella-sync-server` séparé de l'application.
+
+## Addendum (décembre 2026) : renommages, compactage, horloges, réseau local
+
+### Renommages
+
+- Un renommage ou un déplacement est **une seule entrée** : la suppression de l'ancien
+  chemin porte le champ `moved` (le nouveau chemin), et le nouveau fichier descend de la
+  dernière version de l'ancien. L'identifiant d'une entrée n'inclut `moved` que s'il est
+  présent : les identifiants des autres entrées ne changent pas.
+- Détection : d'abord les déplacements signalés par l'application (fichier ou dossier,
+  même s'il a été modifié ensuite), puis, pour ceux faits hors de l'application, par
+  contenu identique (seuls les fichiers dont la taille manque sont lus ; une paire n'est
+  retenue que si elle est unique des deux côtés). Un dossier déplacé n'est plus compté
+  comme une suppression massive.
+- Application : l'autre appareil fait un vrai `rename` (le fichier garde son inode) quand
+  l'ancien fichier est intact et le nouveau chemin libre ; sinon il écrit le nouveau
+  fichier et supprime l'ancien comme avant.
+- Renommage contre modification simultanée : la modification faite à l'ancien chemin
+  suit le fichier (fusion à trois voies au nouveau chemin) ; si la fusion est en
+  conflit, l'autre texte est gardé dans une copie de conflit à côté du nouveau chemin.
+  Tests : `a_rename_travels_as_a_rename`, `an_edit_at_the_old_path_follows_a_rename_made_elsewhere`,
+  `a_rename_against_a_clashing_edit_keeps_both_texts_at_the_new_path`,
+  `moving_a_large_folder_is_not_a_mass_deletion`.
+- **Compatibilité** : un appareil 0.1.x ne sait pas lire ces entrées (son calcul
+  d'identifiant diffère) ; il les compte comme illisibles et les ignore. Il voit le
+  nouveau fichier, mais garde l'ancien. Une fois mis à jour, l'état d'un appareil passe au
+  format 2 et relit une fois tout le journal de chaque remote (curseurs de lecture remis
+  à zéro ; ce qu'il a déjà ne change rien). Il faut donc mettre à jour tous les appareils.
+
+### Compactage
+
+- Le journal garde des **numéros d'ordre stables** : un fichier `entries.seq` à côté du
+  journal donne le numéro de chaque enregistrement gardé par le dernier compactage ; les
+  curseurs des autres appareils restent valides. Écriture : nouveau journal et nouveau
+  fichier de numéros à côté, `fsync`, renommage du fichier de numéros puis du journal,
+  `fsync` du dossier. Un fichier de numéros qui ne correspond pas au journal (panne entre
+  les deux renommages) est ignoré.
+- Un appareil retire une version seulement si : elle a une version plus récente, ce
+  n'est pas la version écrite sur son disque, son chemin n'a pas de versions concurrentes
+  à fusionner, elle est plus ancienne que le réglage, et toutes les versions dont elle
+  descend partent aussi. **La dernière version de chaque fichier reste toujours.**
+- Réglage « Garder les versions remplacées » : 30, 90 (défaut), 365 jours ou toujours.
+  Compactage au plus une fois par jour, après un cycle réussi. L'historique local des
+  fichiers (ADR 0005) n'est pas touché : c'est lui, et non le journal de synchro, qui sert
+  à restaurer une ancienne version.
+- Serveur : `POST /v1/vaults/{id}/forget` (signé), corps = identifiants de 16 octets ;
+  le serveur retire ces entrées en gardant les numéros. Un appareil sur le réseau local
+  refuse cette requête (il compacte lui-même son journal). Les identifiants à envoyer
+  attendent dans `forget.pending` jusqu'à ce que le serveur réponde ; un serveur 0.1.x
+  répond 404 et garde tout.
+- Limites : une modification faite sur un appareil resté hors ligne plus longtemps que
+  le réglage, sur une version déjà retirée ailleurs, n'a plus d'ancêtre commun : elle
+  donne une copie de conflit au lieu d'une fusion (rien n'est perdu). Un nouvel appareil
+  du réseau local qui n'a jamais compacté peut renvoyer des versions retirées ; le
+  compactage suivant les retire de nouveau.
+
+### Horloges et réseau local
+
+- Le serveur envoie son heure (`X-Tessella-Time`) dans chaque réponse. Quand il refuse
+  une requête parce que l'horloge de l'appareil a plus de 5 minutes d'écart, l'appareil
+  signe de nouveau une fois avec l'heure du serveur, et garde ce décalage pour ce
+  serveur. Une horloge fausse de plusieurs heures n'empêche plus la synchro
+  (`a_clock_hours_off_still_syncs`).
+- Les pairs du réseau local sont joints **sans le proxy du système**. Avant, un proxy
+  défini par `HTTPS_PROXY` recevait aussi ces requêtes ; c'était la cause des échecs
+  intermittents du test `devices_sync_directly_over_the_local_network` (le proxy de la
+  machine de test refusait l'adresse), corrigée et vérifiée par 100 passages consécutifs.
+
