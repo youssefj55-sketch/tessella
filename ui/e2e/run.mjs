@@ -1132,7 +1132,7 @@ try {
     });
     if (!(await probe(L, "position:Bienvenue.md"))) throw new Error("local graph without its note");
     // The shortcut belongs to the graph, not to the editor's search.
-    if (await exec("return !!document.querySelector('.note-view:not([hidden]) .cm-search')")) throw new Error("the editor's search opened too");
+    if (await exec("return !!document.querySelector('.note-view:not([hidden]) .find-panel')")) throw new Error("the editor's search opened too");
     await sleep(800);
     await exec("document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
     await shot("local-graph");
