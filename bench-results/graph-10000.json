@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-13T04:13:38.200Z",
+  "date": "2026-12-18T10:50:35.845Z",
   "vault": {
     "bytes": 37541846,
     "generator": "tessella-bench 1",
@@ -23,40 +23,40 @@
     "links": 59197
   },
   "open": {
-    "ms": 1534.9999999999998,
+    "ms": 1488,
     "label": "Graph of the vault: 10000 nodes, 59197 links. Arrow keys move between linked notes, Enter opens.",
     "renderer": "webgl2"
   },
   "moving": {
-    "labelsP50": 0,
-    "seconds": 5.04,
-    "intervalP95": 76,
-    "frames": 76,
-    "drawP95": 54.000000000000455,
-    "glP50": 44,
-    "drawP50": 44,
+    "labelsP50": 1,
+    "seconds": 5.006,
+    "intervalP95": 116,
+    "frames": 50,
+    "drawP95": 72,
+    "glP50": 62.99999999999909,
+    "drawP50": 64,
     "lineScale": 0.35,
-    "fps": 15.079365079365079
+    "fps": 9.98801438274071
   },
   "layout": {
-    "ms": 15,
-    "alpha": 0.0025118414866552477,
+    "ms": 20,
+    "alpha": 0.0046761585677243,
     "inWorker": true,
     "ticks": 1
   },
-  "settledAfterMs": 6860,
+  "settledAfterMs": 7530,
   "camera": {
-    "labelsP50": 0,
-    "seconds": 5.013,
-    "intervalP95": 37,
-    "frames": 159,
-    "drawP95": 17,
-    "glP50": 12,
-    "drawP50": 12,
+    "labelsP50": 0.999999999998181,
+    "seconds": 5.03,
+    "intervalP95": 78,
+    "frames": 105,
+    "drawP95": 47,
+    "glP50": 14.000000000001819,
+    "drawP50": 15,
     "lineScale": 0.35,
-    "fps": 31.717534410532615
+    "fps": 20.874751491053676
   },
   "select": {
-    "ms": 112
+    "ms": 135
   }
 }

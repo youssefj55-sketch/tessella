@@ -1,0 +1,19 @@
+# Aucune connexion réseau : strace sur /usr/bin/tessella (.deb, commit 573d7ff), 18 déc. 2026
+# Commande : strace -f -e trace=connect,sendto,sendmsg /usr/bin/tessella <note d'un coffre de 1 000 notes>, 90 s, configuration neuve (XDG)
+# Processus et fils suivis : 71
+# Familles d'adresses vues dans connect() :
+     13 sa_family=AF_UNIX
+# Tous les connect() :
+connect(4, {sa_family=AF_UNIX, sun_path=@"/tmp/.X11-unix/X102"}, 22) = 0
+connect(6, {sa_family=AF_UNIX, sun_path=@"/tmp/.X11-unix/X102"}, 22) = 0
+connect(6, {sa_family=AF_UNIX, sun_path="/tmp/dbus-HkZqgp3ltY"}, 22) = 0
+connect(7, {sa_family=AF_UNIX, sun_path="/tmp/telem/cache/at-spi/bus"}, 29) = 0
+connect(10, {sa_family=AF_UNIX, sun_path="/tmp/dbus-HkZqgp3ltY"}, 110) = 0
+connect(12, {sa_family=AF_UNIX, sun_path="/tmp/dbus-HkZqgp3ltY"}, 22) = 0
+connect(13, {sa_family=AF_UNIX, sun_path=@"/tmp/.X11-unix/X102"}, 22) = 0
+connect(17, {sa_family=AF_UNIX, sun_path="/tmp/dbus-HkZqgp3ltY"}, 23) = 0
+connect(18, {sa_family=AF_UNIX, sun_path="/tmp/dbus-HkZqgp3ltY"}, 22) = 0
+connect(7, {sa_family=AF_UNIX, sun_path="/run/dbus/system_bus_socket"}, 110) = -1 ENOENT (No such file or directory)
+connect(13, {sa_family=AF_UNIX, sun_path="/run/dbus/system_bus_socket"}, 110) = -1 ENOENT (No such file or directory)
+connect(13, {sa_family=AF_UNIX, sun_path="/tmp/telem/cache/at-spi/bus"}, 110) = 0
+connect(17, {sa_family=AF_UNIX, sun_path="/run/dbus/system_bus_socket"}, 110) = -1 ENOENT (No such file or directory)

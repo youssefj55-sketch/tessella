@@ -1,0 +1,235 @@
+{
+  "index": {
+    "files": 100001,
+    "heap_mb": {
+      "notes": 62.671542,
+      "tasks": 46.968202,
+      "text_index": 60.952261
+    },
+    "index_ms": 11881.771047,
+    "interned": 94949,
+    "notes": 100000,
+    "rss_delta_mb": 400.5390625,
+    "rss_mb": 404.81640625,
+    "text_index_heap_mb": 60.952261,
+    "vocabulary": 105179
+  },
+  "search": [
+    {
+      "max_ms": 9.660596,
+      "median_ms": 5.82245,
+      "min_ms": 4.953494999999999,
+      "query": "zxqrareone",
+      "results": 1
+    },
+    {
+      "max_ms": 6.8762099999999995,
+      "median_ms": 5.447049,
+      "min_ms": 4.850049,
+      "query": "zxqrareten",
+      "results": 10
+    },
+    {
+      "max_ms": 6.030353,
+      "median_ms": 5.813865,
+      "min_ms": 5.56663,
+      "query": "zxqrarehundred",
+      "results": 100
+    },
+    {
+      "max_ms": 18.565677,
+      "median_ms": 16.619902,
+      "min_ms": 14.872501,
+      "query": "kalo",
+      "results": 73258
+    },
+    {
+      "max_ms": 47.681845,
+      "median_ms": 29.237504,
+      "min_ms": 25.475490999999998,
+      "query": "ka",
+      "results": 100000
+    },
+    {
+      "max_ms": 16.002972,
+      "median_ms": 13.120237,
+      "min_ms": 12.418876000000001,
+      "query": "\"rare marker\"",
+      "results": 100
+    },
+    {
+      "max_ms": 5.447944,
+      "median_ms": 4.110646,
+      "min_ms": 3.34635,
+      "query": "tag:#t3",
+      "results": 12124
+    },
+    {
+      "max_ms": 17.655711,
+      "median_ms": 16.364996,
+      "min_ms": 14.094094,
+      "query": "tag:area",
+      "results": 66920
+    },
+    {
+      "max_ms": 4.968206,
+      "median_ms": 3.937215,
+      "min_ms": 3.2722860000000003,
+      "query": "[status:done]",
+      "results": 24794
+    },
+    {
+      "max_ms": 4.70121,
+      "median_ms": 2.1336969999999997,
+      "min_ms": 1.977889,
+      "query": "[score:<10]",
+      "results": 10015
+    },
+    {
+      "max_ms": 9.923616999999998,
+      "median_ms": 9.068396,
+      "min_ms": 7.977674,
+      "query": "file:000123",
+      "results": 1
+    },
+    {
+      "max_ms": 6.848561,
+      "median_ms": 6.4313139999999995,
+      "min_ms": 6.125973,
+      "query": "path:d1/d2",
+      "results": 2000
+    },
+    {
+      "max_ms": 15.480315999999998,
+      "median_ms": 13.002405,
+      "min_ms": 11.732721999999999,
+      "query": "zxqrarehundred OR zxqrareten",
+      "results": 100
+    },
+    {
+      "max_ms": 24.975821,
+      "median_ms": 19.728572,
+      "min_ms": 17.296857999999997,
+      "query": "kalo -mine",
+      "results": 29681
+    },
+    {
+      "max_ms": 13.917924,
+      "median_ms": 12.627156000000001,
+      "min_ms": 11.651672999999999,
+      "query": "task-todo:kalo",
+      "results": 3708
+    },
+    {
+      "max_ms": 4.019988000000001,
+      "median_ms": 3.281287,
+      "min_ms": 2.986609,
+      "query": "line:(rare marker)",
+      "results": 100
+    },
+    {
+      "max_ms": 19.73517,
+      "median_ms": 19.122072,
+      "min_ms": 18.341924,
+      "query": "/zxqrare(one|ten)/",
+      "results": 10
+    },
+    {
+      "max_ms": 2.4121770000000002,
+      "median_ms": 1.787777,
+      "min_ms": 1.6749560000000001,
+      "query": "section:(zxqrareten marker)",
+      "results": 10
+    }
+  ],
+  "switcher": [
+    {
+      "exact": false,
+      "max_ms": 5.036691,
+      "median_ms": 4.118139,
+      "query": "note 058346",
+      "results": 1
+    },
+    {
+      "exact": false,
+      "max_ms": 26.624113,
+      "median_ms": 4.085653,
+      "query": "nt5834",
+      "results": 46
+    },
+    {
+      "exact": false,
+      "max_ms": 7.77827,
+      "median_ms": 5.8850739999999995,
+      "query": "d1/d6 note",
+      "results": 50
+    },
+    {
+      "exact": false,
+      "max_ms": 2.623714,
+      "median_ms": 1.810526,
+      "query": "zzzq",
+      "results": 0
+    },
+    {
+      "exact": true,
+      "max_ms": 3.300121,
+      "median_ms": 2.953556,
+      "query": "note 058346",
+      "results": 1
+    },
+    {
+      "exact": true,
+      "max_ms": 4.232759,
+      "median_ms": 2.841639,
+      "query": "nt5834",
+      "results": 0
+    },
+    {
+      "exact": true,
+      "max_ms": 5.788542,
+      "median_ms": 4.37731,
+      "query": "d1/d6 note",
+      "results": 50
+    },
+    {
+      "exact": true,
+      "max_ms": 2.579227,
+      "median_ms": 2.192576,
+      "query": "zzzq",
+      "results": 0
+    }
+  ],
+  "tql": [
+    {
+      "max_ms": 3.9698299999999995,
+      "median_ms": 3.0213319999999997,
+      "query": "LIST FROM #t7 LIMIT 50",
+      "results": 12130
+    },
+    {
+      "max_ms": 12.958935,
+      "median_ms": 12.595542,
+      "query": "TABLE status, score FROM #t3 WHERE score > 50 SORT score DESC LIMIT 50",
+      "results": 5931
+    },
+    {
+      "max_ms": 198.915924,
+      "median_ms": 170.54276099999998,
+      "query": "TABLE length(file.tags) AS n, file.inlinks WHERE status = \"doing\" SORT file.inlinks DESC LIMIT 20",
+      "results": 25118
+    },
+    {
+      "max_ms": 76.803636,
+      "median_ms": 62.208867,
+      "query": "LIST GROUP BY status",
+      "results": 100000
+    },
+    {
+      "max_ms": 122.86929500000001,
+      "median_ms": 114.913197,
+      "query": "TASK WHERE !completed AND due <= 2027-01-07 SORT due LIMIT 100",
+      "results": 58278
+    }
+  ]
+}

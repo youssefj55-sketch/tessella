@@ -14,3 +14,16 @@
 | M9 | Plugins isolés + API typée **fait** (ADR 0018, docs/PLUGINS.md) — démarrage d'une extension mesuré à 7–9 ms (voir PROGRESS) | tests verts |
 | M10 | **Fait** (ADR 0019) — axe-core à zéro violation grave, e2e 38/39 (enregistreur audio à vérifier sur un bureau réel, voir PROGRESS) : Canvas, Vim, i18n FR/EN, accessibilité, thème/accent système, URI, panneaux divisés et fenêtres multiples, export PDF, diapositives, favoris, espaces de travail, raccourcis personnalisés, extraits CSS, rechercher/remplacer dans tout le vault, zoom des diagrammes Mermaid, commentaires `%%` multilignes masqués en aperçu en direct | tests verts |
 | M11 | BENCHMARK_REPORT.md, README complet, captures | critères de fin |
+
+## Après le 18 déc. 2026 : à vérifier ou à faire
+
+| Sujet | Pourquoi | Critère |
+|---|---|---|
+| Notifications du bureau sur un vrai bureau GNOME | testées seulement contre un faux serveur D-Bus | notification vue sur Ubuntu 24.04 avec GNOME |
+| Wayland | aucune session Wayland sur la machine de test | captures et e2e sous une session Wayland |
+| Choix d'un dossier dans « Ouvrir un autre coffre » | non pilotable sous Xvfb sans gvfs | dossier choisi et ouvert sur un vrai bureau |
+| Mesures sur un poste réel avec GPU | machine de mesure sans GPU, partagée | graphe à 60 i/s à 10 000 nœuds mesuré ou réfuté |
+| Démarrage à froid < 1 s à 10 000 notes | 1,35 s mesurés | moins de 1 s, ou preuve que c'est impossible |
+| p99 de la frappe | 52 ms dans une note de 10 000 lignes, contre 19 ms pour une page vide | p99 proche du plancher de WebKit |
+| RAM < 250 Mo | impossible avec WebKitGTK (205 Mio pour une page vide) | demanderait une interface native : refonte, non prévue |
+| Mesures de performance en arm64 | paquets testés en émulation seulement | mesures sur du vrai matériel arm64 |

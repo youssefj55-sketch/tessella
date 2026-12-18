@@ -471,9 +471,48 @@ Preuves, toutes produites sur ce binaire installé :
 | Clavier, noms accessibles | RÉELLE | e2e : every control can be reached with the keyboard… ; axe-core | Lecteur d'écran : arbre AT-SPI lu comme Orca (fr, en), pas d'écoute d'Orca lui-même |
 | HiDPI (échelle 2 sous X11) | RÉELLE | captures à 200 % de la passe de finition (docs/design/after/x2) | — |
 | Wayland | NON VÉRIFIÉE | — | Aucune session Wayland sur la machine de test ; retiré du README |
-| Ouvrir un `.md` depuis Fichiers | voir 9.1 | | |
+| Ouvrir un `.md` depuis Fichiers | RÉELLE | 9.1 | Testé par `gio open`, le mécanisme de Fichiers ; Fichiers (Nautilus) lui-même non lancé |
 | Notifications du bureau | NON VÉRIFIÉE | test Rust contre un faux serveur `org.freedesktop.Notifications` | Pas de session de bureau réelle ; retiré du README |
-| Aucune télémétrie | voir 9.1 | | |
-| Ouvrir un autre coffre (boîte de dialogue) | voir 9.1 | | |
+| Aucune télémétrie | RÉELLE | 9.1 | — |
+| Ouvrir un autre coffre (boîte de dialogue) | NON VÉRIFIÉE | 9.1 | La boîte de dialogue s'ouvre ; le choix d'un dossier n'a pas pu être piloté sous Xvfb |
+| Ouvrir un dossier comme coffre (ligne de commande, argument) | RÉELLE | e2e : opens the vault from a file argument | — |
+| Suivre le thème clair ou sombre du système | RÉELLE | 9.1 | Testé avec le réglage de GTK ; le réglage de GNOME par le portail n'a pas été testé (pas de session GNOME) |
 
 Aucune fonction **FACTICE** n'a été trouvée.
+
+### 9.1 Vérifications hors des tests automatiques (18 déc. 2026)
+
+- **Aucune télémétrie** : `strace -f -e trace=connect,sendto,sendmsg` sur
+  `/usr/bin/tessella` ouvrant une note d'un coffre de 1 000 notes, 90 s, configuration
+  neuve. 71 processus et fils suivis ; les 13 appels `connect()` visent tous des sockets
+  locaux (`AF_UNIX` : affichage X, bus D-Bus, bus d'accessibilité) ; aucun `AF_INET` ni
+  `AF_INET6`. Relevé : [docs/audit/final/telemetry-strace.txt](docs/audit/final/telemetry-strace.txt).
+- **Ouvrir un `.md` depuis Fichiers** : après installation du .deb,
+  `gio mime text/markdown` donne `org.tessella.Tessella.desktop` comme application par
+  défaut ; `gio open ".../Note 000007.md"` lance Tessella sur cette note, avec son dossier
+  dans l'explorateur. Capture : [docs/audit/final/open-from-files.png](docs/audit/final/open-from-files.png).
+- **Thème du système** : lancée avec `GTK_THEME=Adwaita:dark` et le réglage « Comme le
+  système », l'interface est sombre ; sans ce réglage, claire. Capture :
+  [docs/audit/final/system-dark-theme.png](docs/audit/final/system-dark-theme.png).
+- **Ouvrir un autre coffre** : la commande « Ouvrir un autre coffre » de la palette ouvre
+  la boîte de dialogue de dossiers de GTK
+  ([capture](docs/audit/final/open-vault-dialog.png)). Sous Xvfb, sans gestionnaire de
+  fenêtres ni gvfs, la boîte n'affiche pas le contenu des dossiers et le test n'a pas pu
+  y choisir un dossier. L'ouverture d'un dossier comme coffre elle-même est vérifiée par
+  l'argument de la ligne de commande (e2e). Statut : **NON VÉRIFIÉE** pour le choix dans
+  la boîte de dialogue.
+
+### 9.2 Retiré du README
+
+Le README n'affirme plus que ce qui est vérifié ci-dessus :
+
+- tableau de performances (remplacé par un lien vers BENCHMARK_REPORT.md, qui donne aussi
+  les objectifs non atteints) ;
+- notifications du bureau (NON VÉRIFIÉE) ;
+- « suit le thème du système » remplacé par « suit le thème clair ou sombre demandé par
+  GTK » ;
+- « ouvre les `.md` depuis Fichiers » remplacé par l'enregistrement comme application
+  pour `.md`, vérifié par `gio open`.
+
+La fonction de notification reste dans l'application (elle ne fait rien sans serveur de
+notifications) ; sa vérification sur un vrai bureau est dans ROADMAP.md, avec Wayland.

@@ -42,16 +42,16 @@ The interface is available in English and French. See [Install](#installer) and
 - **Garder** : écritures atomiques, historique des versions hors du coffre avec
   comparaison entre deux versions quelconques, Git intégré (commit, journal, diff,
   push/pull), fusion à trois voies quand un fichier change hors de l'app.
-- **Synchroniser, gratuitement** : chiffrement de bout en bout (XChaCha20-Poly1305, clé
+- **Synchroniser, gratuitement** (pas de service payant : vous hébergez le serveur) : chiffrement de bout en bout (XChaCha20-Poly1305, clé
   dérivée par Argon2id), serveur auto-hébergeable (paquet `.deb` ou Docker) ou synchro
   directe sur le réseau local ; aucune modification perdue en cas de conflit.
 - **Publier, gratuitement** : export en site statique (liens, graphe et recherche côté
   client), depuis l'app ou `tessella publish`.
 - **Étendre sans risque** : extensions isolées dans des Web Workers, sans accès au disque
   ni au réseau sauf permissions accordées coffre par coffre ; API TypeScript typée.
-- **Ubuntu** : suit le thème clair/sombre du système, ouvre les
-  `.md` depuis Fichiers, notification du bureau quand une synchro en arrière-plan échoue
-  ou laisse un conflit, liens `tessella://`.
+- **Ubuntu** : suit le thème clair ou sombre demandé par GTK, s'enregistre comme
+  application pour les fichiers `.md` (ouverture par `gio open`, le mécanisme de
+  Fichiers), liens `tessella://`.
 - **Accessibilité** : tout au clavier, rôles ARIA, testée avec axe-core (WCAG 2.1 A et AA)
   dans le vrai WebKit ; interface en français et en anglais.
 
@@ -62,24 +62,17 @@ frustrations d'utilisateurs auxquelles Tessella répond sont dans
 ## Vie privée
 
 Tessella n'envoie rien. Pas de télémétrie, pas de compte, pas de vérification de mise à
-jour. Les seules connexions réseau sont celles que vous configurez : la synchro, Git, et
+jour : lancée sur un coffre, elle n'ouvre aucune connexion réseau, seulement des sockets
+locaux (affichage, D-Bus), vérifié avec `strace`
+([relevé](docs/audit/final/telemetry-strace.txt)). Les seules connexions réseau sont celles que vous configurez : la synchro, Git, et
 les domaines que vous autorisez à une extension. Les réglages et l'historique vivent hors
 du coffre (`~/.config/tessella`, `~/.local/share/tessella`).
 
 ## Performances
 
-Les mesures, la machine, la méthode et leurs limites sont dans
-[BENCHMARK_REPORT.md](BENCHMARK_REPORT.md), avec les résultats bruts dans
-[`bench-results/`](bench-results/). Aucun chiffre n'y est estimé.
-
-En bref, sur une machine virtuelle sans GPU (4 cœurs, 16 Gio) :
-
-| | 1 000 notes | 10 000 notes | 100 000 notes |
-|---|---|---|---|
-| Démarrage à froid (note éditable) | 1,4 s | 1,9 s | 4,5 s |
-| RAM au repos, tous processus | 414 Mio | 483 Mio | 1 019 Mio |
-| Recherche, pire médiane | 2,0 ms | 2,7 ms | 15,1 ms |
-| Frappe, touche → image du caractère (médiane) | 11 ms | 11 ms | 10 ms |
+Les mesures, la machine, la méthode, les résultats bruts et les objectifs non atteints
+sont dans [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md) et [`bench-results/`](bench-results/).
+Aucune comparaison de vitesse ou de mémoire avec un autre logiciel n'a été mesurée.
 
 ## Installer
 
