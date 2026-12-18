@@ -10,7 +10,8 @@
 import type { GraphData, GraphPrefs } from "../api";
 import { t } from "../i18n";
 import { h } from "../ui/dom";
-import { type Camera, fit, FIT_LABEL_SPACE, toWorld, zoomAt } from "./camera";
+import { hideTip, tipAt } from "../ui/tooltip";
+import { type Camera, fit, FIT_LABEL_SPACE, toScreen, toWorld, zoomAt } from "./camera";
 import type { LayoutFrame } from "./engine";
 import { ALPHA_MIN, type Forces, seedPosition } from "./layout";
 import { placeLabels } from "./labels";
@@ -62,6 +63,17 @@ export function nodeLabel(id: string, kind: number): string {
   if (kind === KIND_TAG || kind === KIND_UNRESOLVED) return id;
   const name = id.slice(id.lastIndexOf("/") + 1);
   return kind === KIND_NOTE && name.toLowerCase().endsWith(".md") ? name.slice(0, -3) : name;
+}
+
+/** Longest label drawn whole, in characters: a longer one is cut, and shown whole in a tooltip. */
+export const LABEL_MAX = 30;
+
+/** A label as drawn: cut at a word boundary near LABEL_MAX, with an ellipsis. */
+export function shortLabel(label: string): string {
+  if (label.length <= LABEL_MAX) return label;
+  const cut = label.slice(0, LABEL_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space >= LABEL_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}\u2026`;
 }
 
 /** Node size in world units: grows with the square root of the number of links. */
@@ -412,6 +424,7 @@ export class GraphCanvas {
 
   destroy(): void {
     this.destroyed = true;
+    if (this.tipShown) hideTip();
     clearTimeout(this.sharpTimer);
     if (this.frame) cancelAnimationFrame(this.frame);
     this.resizeObserver?.disconnect();
@@ -543,7 +556,7 @@ export class GraphCanvas {
   private textWidth(ctx: CanvasRenderingContext2D, i: number): number {
     let w = this.labelWidths[i]!;
     if (w < 0) {
-      w = ctx.measureText(nodeLabel(this.ids[i]!, this.kinds[i]!)).width;
+      w = ctx.measureText(shortLabel(nodeLabel(this.ids[i]!, this.kinds[i]!))).width;
       this.labelWidths[i] = w;
     }
     return w;
@@ -586,7 +599,7 @@ export class GraphCanvas {
     ctx.strokeStyle = this.theme.halo;
     ctx.fillStyle = this.theme.text;
     for (const l of placed) {
-      const label = nodeLabel(this.ids[l.i]!, this.kinds[l.i]!);
+      const label = shortLabel(nodeLabel(this.ids[l.i]!, this.kinds[l.i]!));
       ctx.strokeText(label, l.x, l.y);
       ctx.fillText(label, l.x, l.y);
     }
@@ -606,7 +619,8 @@ export class GraphCanvas {
         lit.push(focus, j);
       }
     }
-    if (this.center >= 0 && states[this.center] !== NodeState.Focus) states[this.center] = focus >= 0 ? NodeState.Lit : NodeState.Focus;
+    // The open note keeps its own mark, filled with the accent, whatever is lit.
+    if (this.center >= 0) states[this.center] = NodeState.Current;
     if (this.selected >= 0 && this.selected !== focus) states[this.selected] = NodeState.Focus;
     this.renderer.setHighlight(states, Uint32Array.from(lit));
   }
@@ -627,8 +641,26 @@ export class GraphCanvas {
     this.hover = i;
     this.canvas.style.cursor = i >= 0 ? "pointer" : "";
     this.overlay.style.cursor = this.canvas.style.cursor;
+    this.showFullName(i);
     this.updateHighlight();
     this.requestDraw();
+  }
+
+  private tipShown = false;
+
+  /** A cut label is shown whole in a tooltip while its node is pointed at. */
+  private showFullName(i: number): void {
+    const label = i >= 0 ? nodeLabel(this.ids[i]!, this.kinds[i]!) : "";
+    if (label.length <= LABEL_MAX) {
+      if (this.tipShown) hideTip();
+      this.tipShown = false;
+      return;
+    }
+    const { w, h: hh } = this.box();
+    const [sx, sy] = toScreen(this.cam, w, hh, this.pos[2 * i]!, this.pos[2 * i + 1]!);
+    const r = this.el.getBoundingClientRect();
+    tipAt(label, r.left + sx, r.top + sy + this.radius[i]! * this.cam.zoom);
+    this.tipShown = true;
   }
 
   private bindEvents(): void {

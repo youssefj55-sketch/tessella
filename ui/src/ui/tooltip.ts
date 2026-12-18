@@ -46,8 +46,7 @@ export function hideTip(): void {
   if (tip) tip.hidden = true;
 }
 
-function show(el: HTMLElement): void {
-  if (!el.isConnected || !el.dataset.tip) return;
+function tipEl(): HTMLElement {
   if (!tip) {
     tip = document.createElement("div");
     tip.className = "tooltip";
@@ -55,6 +54,27 @@ function show(el: HTMLElement): void {
     tip.setAttribute("aria-hidden", "true");
     document.body.append(tip);
   }
+  return tip;
+}
+
+/** Shows a tooltip just under a point of the window, for what is drawn on a canvas. */
+export function tipAt(text: string, x: number, y: number): void {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  owner = null;
+  const el = tipEl();
+  el.textContent = text;
+  el.hidden = false;
+  const w = el.offsetWidth;
+  const hgt = el.offsetHeight;
+  const top = y + 6 + hgt > window.innerHeight - 4 ? y - hgt - 6 : y + 6;
+  el.style.left = `${Math.round(Math.max(4, Math.min(x - w / 2, window.innerWidth - w - 4)))}px`;
+  el.style.top = `${Math.round(Math.max(4, top))}px`;
+}
+
+function show(el: HTMLElement): void {
+  if (!el.isConnected || !el.dataset.tip) return;
+  tip = tipEl();
   tip.textContent = el.dataset.tip;
   if (el.dataset.tipKeys) {
     const k = document.createElement("span");

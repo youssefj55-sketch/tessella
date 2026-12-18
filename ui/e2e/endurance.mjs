@@ -81,6 +81,10 @@ const folders = ["", "Projets", "Journal", "Lectures", "Archives/2026"];
 const words = "le la un une note idée projet carnet lecture été ß 漢字 plan liste matin soir semaine travail jardin voyage café livre".split(" ");
 const phrase = (n) => Array.from({ length: n }, () => pick(words)).join(" ");
 for (const f of folders) mkdirSync(join(vA, f), { recursive: true });
+// The app is started on a note deep in the vault (as from the file manager):
+// the vault's own folder marks where the vault begins, as it does once the
+// app has opened the vault once.
+mkdirSync(join(vA, ".tessella"));
 for (let i = 0; i < 40; i++) {
   const f = folders[i % folders.length];
   const lines = [`# Note ${i}`, "", ...Array.from({ length: between(3, 30) }, () => phrase(between(3, 12))), ""];

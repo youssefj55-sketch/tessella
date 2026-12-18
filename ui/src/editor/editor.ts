@@ -23,6 +23,7 @@ import { vimMode } from "./vim";
 import { slashCompletion } from "./slash";
 import { outsideMath, plainBracketsInMath } from "./math";
 import { hiddenComments } from "./comments";
+import { findPanel } from "./findpanel";
 import { t as tr } from "../i18n";
 
 export type Mode = "live" | "source";
@@ -206,7 +207,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
       rectangularSelection(),
       crosshairCursor(),
       highlightSelectionMatches(),
-      search({ top: true }),
+      search({ top: true, createPanel: findPanel }),
       EditorView.lineWrapping,
       markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [tessellaMarkdown], addKeymap: true }),
       syntaxHighlighting(highlight),

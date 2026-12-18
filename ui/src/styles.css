@@ -2131,6 +2131,117 @@ input[type="radio"]:disabled {
   color: var(--text) !important;
 }
 
+.cm-editor.cm-editor .cm-panels-top {
+  border-bottom: var(--hairline) solid var(--sep);
+}
+
+/* Find and replace in the note (editor/findpanel.ts). */
+.find-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--ui-size);
+}
+
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.find-row[hidden] {
+  display: none;
+}
+
+.find-panel .find-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 32em;
+}
+
+.find-panel .find-field[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.find-count {
+  min-width: 7em;
+  color: var(--text-muted);
+  font-size: var(--ui-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.find-option {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.find-option[aria-pressed="true"] {
+  background: var(--bg-select);
+  color: var(--text);
+}
+
+.find-panel button.icon:last-child {
+  margin-left: auto;
+}
+
+/* CodeMirror's own colours (matching brackets, matches of the selection, search
+   matches, folded text, special characters, the drop cursor) are the palette's.
+   The doubled class outweighs CodeMirror's base theme, injected after this sheet. */
+.cm-editor.cm-editor .cm-matchingBracket {
+  background: var(--bg-select);
+  color: inherit;
+}
+
+.cm-editor.cm-editor .cm-nonmatchingBracket {
+  background: none;
+  color: inherit;
+}
+
+.cm-editor.cm-editor .cm-selectionMatch {
+  background: var(--bg-select);
+}
+
+.cm-editor.cm-editor .cm-searchMatch {
+  background: var(--mark);
+  outline: none;
+}
+
+.cm-editor.cm-editor .cm-searchMatch-selected,
+.cm-editor.cm-editor .cm-searchMatch-selected .cm-selectionMatch {
+  background: var(--mark);
+  box-shadow: 0 0 0 var(--hairline-strong) var(--accent);
+}
+
+.cm-editor.cm-editor .cm-snippetField {
+  background: var(--bg-select);
+}
+
+.cm-editor.cm-editor .cm-specialChar {
+  color: var(--text-muted);
+}
+
+.cm-editor.cm-editor .cm-foldPlaceholder {
+  background: var(--bg-select);
+  border: none;
+  color: var(--text-muted);
+}
+
+.cm-editor.cm-editor .cm-dropCursor {
+  border-left-color: var(--accent);
+}
+
+.cm-editor.cm-editor .cm-activeLineGutter {
+  background: none;
+  color: var(--text);
+}
+
+.cm-editor.cm-editor .cm-content {
+  caret-color: var(--accent);
+}
+
 /* ---------- Reading view ---------- */
 
 .reading {

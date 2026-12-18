@@ -1633,7 +1633,11 @@ export class App implements NoteHost, PanelHost {
     this.activeTab = tab;
     // The empty state goes as soon as a tab shows, or it stays behind the page.
     this.views.querySelector(":scope > .empty-view")?.remove();
-    if (tab.view instanceof GraphView && tab.view.stale) tab.view.refresh(0);
+    if (tab.view instanceof GraphView) {
+      if (tab.view.stale) tab.view.refresh(0);
+      // The graph marks the note that was open last.
+      tab.view.canvas.setCenter(this.lastNotePath);
+    } else this.lastNotePath = tab.view.path;
     for (const x of this.tabs) x.view.el.hidden = x !== tab;
     if (!tab.view.el.isConnected) this.views.append(tab.view.el);
     this.renderTabs();
@@ -1739,13 +1743,15 @@ export class App implements NoteHost, PanelHost {
   }
 
   private graphHostObj: GraphHost | null = null;
+  /** The file shown before the graph tab was brought forward: the graph marks it. */
+  private lastNotePath: string | null = null;
 
   /** What the graph tab and the local graph need from the application. */
   graphHost(): GraphHost {
     this.graphHostObj ??= {
       graphPrefs: () => ({ ...DEFAULT_GRAPH, ...(this.vaultSet?.graph ?? {}) }),
       saveGraphPrefs: (p: GraphPrefs) => this.saveGraphPrefs(p),
-      currentPath: () => this.current()?.path ?? null,
+      currentPath: () => this.current()?.path ?? this.lastNotePath,
       activate: (id, kind, newTab) => {
         if (kind === KIND_TAG) this.searchFor(`tag:${id}`);
         else if (kind === KIND_UNRESOLVED) void this.followLink(id, null, newTab);

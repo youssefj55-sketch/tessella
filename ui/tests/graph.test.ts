@@ -7,7 +7,7 @@ import { Simulation, uniqueLinks } from "../src/graph/layout";
 import { adjacency, nodeAt, step } from "../src/graph/pick";
 import { shuffledPairs, type DrawStyle, type Renderer } from "../src/graph/render";
 import { InlineRunner } from "../src/graph/runner";
-import { GraphCanvas, nodeLabel, nodeRadius, parseColor } from "../src/graph/view";
+import { GraphCanvas, LABEL_MAX, nodeLabel, nodeRadius, parseColor, shortLabel } from "../src/graph/view";
 import { setLanguage } from "../src/i18n";
 import { globalOptions, GraphView, localOptions, LocalGraphPanel, type GraphHost } from "../src/ui/graph";
 
@@ -284,6 +284,11 @@ describe("graph canvas", () => {
     expect(nodeLabel("Dir/B.md", 0)).toBe("B");
     expect(nodeLabel("Dir/pic.png", 1)).toBe("pic.png");
     expect(nodeLabel("#a/b", 3)).toBe("#a/b");
+    expect(shortLabel("Court")).toBe("Court");
+    const long = shortLabel("Compte rendu de la réunion trimestrielle avec les partenaires");
+    expect(long.length).toBeLessThanOrEqual(LABEL_MAX);
+    expect(long).toBe("Compte rendu de la réunion\u2026");
+    expect(shortLabel("x".repeat(50))).toBe(`${"x".repeat(LABEL_MAX - 1)}\u2026`);
     expect(nodeRadius(0, 4, 1)).toBeGreaterThan(nodeRadius(0, 0, 1));
     expect(nodeRadius(0, 4, 2)).toBeCloseTo(2 * nodeRadius(0, 4, 1));
     expect(parseColor("#ff0000", [0, 0, 0, 0])).toEqual([1, 0, 0, 1]);

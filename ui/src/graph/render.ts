@@ -7,7 +7,7 @@ import type { Camera } from "./camera";
 export type Rgba = [number, number, number, number];
 
 /** Per-node state (attribute): how to draw it. */
-export const NodeState = { Normal: 0, Dim: 1, Lit: 2, Focus: 3 } as const;
+export const NodeState = { Normal: 0, Dim: 1, Lit: 2, Focus: 3, Current: 4 } as const;
 
 /** What the graph view needs from a renderer (WebGL 2, or the 2D canvas fallback). */
 export interface Renderer {
@@ -87,6 +87,7 @@ void main() {
   float a = clamp(v_rpx - d + 0.5, 0.0, 1.0);
   if (a <= 0.0) discard;
   vec4 c = v_color;
+  if (v_state > 3.5) c = vec4(u_focus.rgb, 1.0);
   if (v_state > 2.5 && d > v_rpx - 2.5) c = u_focus;
   if (v_state > 0.5 && v_state < 1.5) c.a *= u_dim;
   o = vec4(c.rgb * c.a * a, c.a * a);
@@ -522,7 +523,11 @@ export class Canvas2DRenderer implements Renderer {
       ctx.arc(pos[2 * i]!, pos[2 * i + 1]!, r, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(${this.colors[4 * i]},${this.colors[4 * i + 1]},${this.colors[4 * i + 2]},${a})`;
       ctx.fill();
-      if (s === NodeState.Focus) {
+      if (s === NodeState.Current) {
+        ctx.fillStyle = rgba(style.focus, 1);
+        ctx.fill();
+      }
+      if (s === NodeState.Focus || s === NodeState.Current) {
         ctx.lineWidth = 2.5 / cam.zoom;
         ctx.strokeStyle = rgba(style.focus);
         ctx.stroke();
