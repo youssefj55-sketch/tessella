@@ -69,6 +69,9 @@ export function linkCompletion(src: CompletionSource) {
         type: "text",
       });
     }
+    // With filter off, the list keeps this array's order: notes and aliases are
+    // ranked together, so an alias that matches well is not left below a poor note match.
+    options.sort((a, b) => (b.boost ?? 0) - (a.boost ?? 0));
     return { from, options, filter: false };
   };
 }

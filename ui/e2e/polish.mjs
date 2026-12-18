@@ -29,6 +29,7 @@ const only = process.env.SHOT_ONLY ? new RegExp(process.env.SHOT_ONLY) : null;
 const axeOn = process.env.SHOT_AXE === "1";
 const axeReport = {};
 const overflow = {};
+const aliasProof = {};
 const AXE = "const done = arguments[arguments.length - 1]; axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }, resultTypes: ['violations'] }).then((r) => done(r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => { const d = n.any && n.any[0] && n.any[0].data; return n.target.join(' ') + (d && d.contrastRatio ? ' [' + d.fgColor + ' on ' + d.bgColor + ' = ' + d.contrastRatio + ']' : ''); }).slice(0, 5) }))), (e) => done({ error: String(e) }));";
 
 const base = mkdtempSync(join(tmpdir(), "tessella-polish-"));
@@ -54,12 +55,12 @@ try {
       writeFileSync(join(base, "config/tessella/settings.json"), JSON.stringify({ theme, language: "fr", recentVaults: [] }));
       const a = await openApp(app, [join(vault, "Accueil.md")], { width: w, height: h });
       let painted = false;
-      const shot = async (name) => {
+      const shot = async (name, { keepFocus = false } = {}) => {
         if (only && !only.test(name)) return;
         // The first shot of a window waits longer: X may not have drawn it yet.
         await sleep(painted ? 700 : 2500);
         painted = true;
-        await a.exec("document.activeElement?.blur?.(); document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;");
+        await a.exec("if (!arguments[0]) document.activeElement?.blur?.(); document.querySelectorAll('.notices .notice').forEach((n) => n.remove()); return true;", keepFocus);
         // Let the page repaint after the blur: the X screen is read as it stands,
         // and a window at 200 % takes longer to draw.
         await sleep(scale === 1 ? 250 : 900);
@@ -150,6 +151,8 @@ try {
         await a.keys("atlas");
         await shot("search");
         await escape();
+        // Back to the file tree, so that the next captures show the same side bar.
+        await a.exec("document.getElementById('tab-files')?.click(); return true;");
         await a.chord([KEY.CTRL], ",");
         await shot("settings");
         await escape();
@@ -176,12 +179,41 @@ try {
           await sleep(300);
         }
         // Focus mode: typing fades the frame away.
-        await a.click(".note-view:not([hidden]) .cm-line:last-child");
-        await a.keys(KEY.END ?? "\uE010", " abc");
+        // Typed at the end of the note's first paragraph, then taken out again.
+        const typeAt = async (text) => {
+          // The caret goes after the paragraph's last character through the page's own selection,
+          // since a click lands wherever the line's middle happens to be.
+          const ok = await a.exec(`const c = document.querySelector('.note-view:not([hidden]) .cm-content');
+            const l = [...c.querySelectorAll(':scope > .cm-line')].find((x) => x.textContent.startsWith("Point d'entrée"));
+            if (!l) return false;
+            const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); let t = null; while (w.nextNode()) t = w.currentNode;
+            c.focus(); const s = getSelection(); s.removeAllRanges(); const r = document.createRange(); r.setStart(t, t.length); s.addRange(r);
+            return true;`);
+          if (!ok) throw new Error("focus: first paragraph not found");
+          await a.keys(text);
+        };
+        await typeAt(" Une phrase de plus.");
         await until("focus", () => a.exec("return document.documentElement.classList.contains('focus-typing')"), 4000);
         await shot("focus");
-        await a.keys("^z");
+        await typeAt("\uE003".repeat(" Une phrase de plus.".length));
         await pointer(w / 2, h / 2);
+        // Link autocompletion offers a note's alias and writes [[Note|alias]]; the note is put back afterwards.
+        {
+          const file = join(vault, "Sans titre.md");
+          const before = readFileSync(file, "utf8");
+          await open("Sans titre.md");
+          await a.click(".note-view:not([hidden]) .cm-content");
+          await a.keys("Voir [[Hom");
+          await until("alias offered", () => a.exec("return document.querySelector('.cm-tooltip-autocomplete li[aria-selected=true]')?.textContent.includes('Home') ?? false"), 8000);
+          // The list closes when the editor loses focus, so this one keeps it.
+          await shot("alias", { keepFocus: true });
+          await a.keys(KEY.ENTER);
+          let written = "";
+          await until("alias written", () => (written = readFileSync(file, "utf8")).includes("[[Accueil|Home]]"), 8000).catch(() => undefined);
+          aliasProof[theme] = { offered: true, written: written.trim() };
+          writeFileSync(file, before);
+          await sleep(800);
+        }
         // Nothing open: the empty state.
         for (let i = 0; i < 12 && (await a.exec("return document.querySelectorAll('.tab').length")) > 0; i++) await a.keys("^w");
         await shot("nothing-open");
@@ -199,6 +231,7 @@ try {
 }
 console.log(`captures in ${out}`);
 writeFileSync(join(out, "overflow.json"), JSON.stringify(overflow, null, 2) + "\n");
+writeFileSync(join(out, "alias.json"), JSON.stringify(aliasProof, null, 2) + "\n");
 console.log(Object.keys(overflow).length ? "sideways scroll:\n" + Object.entries(overflow).map(([k, v]) => `${k}: ${v.join(" | ")}`).join("\n") : "no box scrolls sideways");
 if (axeOn) {
   writeFileSync(join(repo, "bench-results/a11y-screens.json"), JSON.stringify({ date: new Date().toISOString(), axe: "4.14.1", report: axeReport }, null, 2) + "\n");

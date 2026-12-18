@@ -2072,6 +2072,37 @@ input[type="radio"]:disabled {
   overflow: hidden;
 }
 
+/* The suggestion list uses the menus' font and rows, over CodeMirror's monospace list
+   (its own rule is scoped to the editor, hence the editor and the list's role here). */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul[role="listbox"] {
+  font-family: var(--font-ui);
+  padding: var(--space-1);
+}
+
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul[role="listbox"] > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--row);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  line-height: normal;
+}
+
+.cm-tooltip-autocomplete .cm-completionDetail {
+  margin-left: 0;
+  font-style: normal;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cm-tooltip-autocomplete .cm-completionLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+
 .cm-tooltip-autocomplete ul li[aria-selected] {
   background: var(--bg-select) !important;
   color: var(--text) !important;
