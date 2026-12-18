@@ -97,6 +97,30 @@ describe("note view", () => {
     }
   });
 
+  it("sends only the changes while the note holds the text they were made on", async () => {
+    let stale = false;
+    setInvoker(async (cmd, args = {}) => {
+      calls.push({ cmd, args });
+      if (cmd === "save_changes") return stale ? null : `h${calls.length}`;
+      if (cmd === "save") return { status: "saved", hash: "full" };
+      throw new Error(`unexpected ${cmd}`);
+    });
+    const v = new NoteView("a.md", "hello", true, "source", host(), "h0");
+    type(v, " world");
+    await v.save();
+    expect(calls[0]).toEqual({ cmd: "save_changes", args: { path: "a.md", baseHash: "h0", changes: [[5, 5, " world"]] } });
+    type(v, "!");
+    await v.save();
+    expect(calls[1]!.args).toEqual({ path: "a.md", baseHash: "h1", changes: [[11, 11, "!"]] });
+    // Changed on disk meanwhile: the whole text goes, with its base, to be merged.
+    stale = true;
+    type(v, "?");
+    await v.save();
+    expect(calls.slice(2).map((c) => c.cmd)).toEqual(["save_changes", "save"]);
+    expect(calls[3]!.args).toEqual({ path: "a.md", text: "hello world!?", base: "hello world!" });
+    v.destroy();
+  });
+
   it("keeps the text and tries again by itself while the disk is full", async () => {
     vi.useFakeTimers();
     try {
@@ -118,17 +142,17 @@ describe("note view", () => {
       const h = { ...host(), failed: (_v: NoteView, e: unknown, first: boolean, k: boolean) => void fails.push({ first, kept: k, code: String(e).slice(7, 17) }), resumed: () => void resumed++ };
       const v = new NoteView("a.md", "hello", true, "source", h);
       type(v, " world");
-      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(1100);
       expect(fails).toEqual([{ first: true, kept: true, code: "[no-space]" }]);
       expect(kept.get("a.md")).toBe("hello world");
       expect(v.dirty).toBe(true);
       // Typing goes on: the newest text is kept within a second, the vault is
       // not tried again before 2 s.
       type(v, "!");
-      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(1100);
       expect(kept.get("a.md")).toBe("hello world!");
       expect(calls.filter((c) => c.cmd === "save").length).toBe(1);
-      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(1400);
       expect(calls.filter((c) => c.cmd === "save").length).toBe(2);
       expect(fails.map((f) => f.first)).toEqual([true, false]);
       // Room again: the next try (4 s later) writes it and forgets the kept copy.

@@ -7,7 +7,7 @@ export interface OpenInfo { root: string; name: string; notes: number; files: nu
 export type FileKind = "note" | "canvas" | "base" | "image" | "audio" | "video" | "pdf" | "file";
 export interface FileInfo { path: string; kind: FileKind; size: number; mtime: number }
 export interface Listing { files: FileInfo[]; folders: string[] }
-export interface NoteData { path: string; text: string; utf8: boolean; mtime: number }
+export interface NoteData { path: string; text: string; utf8: boolean; mtime: number; hash: string }
 export type SaveOutcome =
   | { status: "saved" }
   | { status: "unchanged" }
@@ -122,6 +122,8 @@ export interface VaultSettings {
   publishDir?: string;
   bookmarks?: Bookmark[];
   snippets?: string[];
+  /** Folder of new notes; empty: the folder of the open note. */
+  newNotesFolder?: string;
 }
 
 export interface SnippetInfo { name: string; size: number; modified: number }
@@ -288,6 +290,7 @@ export function setInvoker(f: Invoker): void {
 /** Commands that change files in the vault, and the path argument they carry, if any. */
 const WRITES: Record<string, string | null> = {
   save: "path",
+  save_changes: "path",
   create_note: "path",
   create_folder: "path",
   delete: "path",
@@ -313,8 +316,14 @@ export function onWrite(f: (paths: string[] | null) => void): void {
   wrote = f;
 }
 
+/** Measurement scripts set `window.__tessellaTrace = []` to see which
+ * commands run and how long each takes; nothing is recorded otherwise. */
+type Trace = [string, number, number, number][];
 async function c<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const trace = (globalThis as { __tessellaTrace?: Trace }).__tessellaTrace;
+  const t0 = trace ? performance.now() : 0;
   const out = (await call(cmd, args)) as T;
+  if (trace) trace.push([cmd, t0, performance.now(), typeof args?.text === "string" ? args.text.length : 0]);
   if (wrote && cmd in WRITES) {
     const key = WRITES[cmd];
     const p = key ? args?.[key] : undefined;
@@ -323,7 +332,7 @@ async function c<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   return out;
 }
 
-export interface SyncConfig { server: string | null; lan: boolean; intervalSecs: number; enabled: boolean }
+export interface SyncConfig { server: string | null; lan: boolean; intervalSecs: number; enabled: boolean; keepDays: number }
 export interface SyncLastRun {
   time: number;
   ok: boolean;
@@ -333,6 +342,8 @@ export interface SyncLastRun {
   pushed: number;
   written: number;
   deleted: number;
+  /** Files moved here as another device moved them. */
+  moved: number;
   merged: string[];
   conflicts: [string, string][];
   remoteErrors: [string, string][];
@@ -383,7 +394,12 @@ export const api = {
   settingsSet: (settings: Settings) => c<Settings>("settings_set", { settings }),
   list: () => c<Listing>("list"),
   read: (path: string) => c<NoteData>("read", { path }),
-  save: (path: string, text: string, base: string | null) => c<SaveOutcome>("save", { path, text, base }),
+  /** Saves the whole text; `hash` is the BLAKE3 of what the note now holds. */
+  save: (path: string, text: string, base: string | null) => c<SaveOutcome & { hash: string }>("save", { path, text, base }),
+  /** Saves the changes made since the text whose BLAKE3 is `baseHash`
+   * (positions in UTF-16 units of that text); null when the note no longer
+   * holds that text, and nothing was written. */
+  saveChanges: (path: string, baseHash: string, changes: [number, number, string][]) => c<string | null>("save_changes", { path, baseHash, changes }),
   keepUnsaved: (path: string, text: string, base: string | null) => c<string>("keep_unsaved", { path, text, base }),
   forgetUnsaved: (path: string) => c<null>("forget_unsaved", { path }),
   restoreUnsaved: () => c<Restored[]>("restore_unsaved"),

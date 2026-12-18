@@ -54,9 +54,18 @@ pub struct AppState {
     /// A `tessella://` link given on the command line, not yet handled.
     pending_uri: Mutex<Option<String>>,
     sync: Arc<sync::Shared>,
+    /// Bumped by each save; see `settle_soon`.
+    settle_gen: Arc<AtomicU64>,
 }
 
 type Res<T> = Result<T, String>;
+
+// Commands that only read or write the vault are declared
+// `#[tauri::command(async)]`: they run on Tauri's worker threads. A plain
+// command runs on the GTK main thread, which also takes the keyboard and
+// draws the window, so saving a long note (about 100 ms for 700 KB) or
+// computing its backlinks held up the keys typed meanwhile. They share the
+// vault through `AppState::ws`, a mutex, so they still run one at a time.
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -70,7 +79,26 @@ fn with_ws<T>(
     let ws = guard
         .as_mut()
         .ok_or_else(|| "no vault is open".to_string())?;
+    ws.settle();
     f(ws).map_err(err)
+}
+
+/// After a save while typing: once no save has come for 1.5 s, index the
+/// note and keep its version (`Workspace::settle`), away from the keys.
+fn settle_soon(state: &AppState) {
+    let gen = state.settle_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    let (ws, settle_gen) = (state.ws.clone(), state.settle_gen.clone());
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        if settle_gen.load(Ordering::SeqCst) != gen {
+            return;
+        }
+        if let Ok(mut g) = ws.lock() {
+            if let Some(w) = g.as_mut() {
+                w.settle();
+            }
+        }
+    });
 }
 
 /// The vault a file belongs to: the nearest folder above it that holds a
@@ -237,25 +265,26 @@ fn save_cache_soon(app: AppHandle, root: String) {
     });
 }
 
-#[tauri::command]
-fn vault_close(state: State<AppState>) -> Res<()> {
+#[tauri::command(async)]
+fn vault_close(state: State<'_, AppState>) -> Res<()> {
     state.generation.fetch_add(1, Ordering::SeqCst);
     state.sync.wake();
-    if let Some(w) = state.ws.lock().map_err(err)?.take() {
+    if let Some(mut w) = state.ws.lock().map_err(err)?.take() {
+        w.settle();
         w.save_cache().map_err(err)?;
     }
     Ok(())
 }
 
-#[tauri::command]
-fn vault_save_cache(state: State<AppState>) -> Res<()> {
+#[tauri::command(async)]
+fn vault_save_cache(state: State<'_, AppState>) -> Res<()> {
     with_ws(&state, |w| w.save_cache())
 }
 
 /// A file passed on the command line (or by a second launch) waiting to be opened:
 /// returns (vault root, file inside it).
-#[tauri::command]
-fn take_pending_open(state: State<AppState>) -> Res<Option<(String, Option<String>)>> {
+#[tauri::command(async)]
+fn take_pending_open(state: State<'_, AppState>) -> Res<Option<(String, Option<String>)>> {
     let p = state.pending_open.lock().map_err(err)?.take();
     let known = recent_paths(&state)?;
     Ok(p.map(|p| {
@@ -287,8 +316,8 @@ fn window_theme(window: tauri::WebviewWindow, mode: String) {
 }
 
 /// The `tessella://` link this launch was started with, read against the recent vaults.
-#[tauri::command]
-fn take_pending_uri(state: State<AppState>) -> Res<Option<uri::Outcome>> {
+#[tauri::command(async)]
+fn take_pending_uri(state: State<'_, AppState>) -> Res<Option<uri::Outcome>> {
     let link = state.pending_uri.lock().map_err(err)?.take();
     let recent = recent_paths(&state)?;
     Ok(link.map(|l| uri::outcome(&l, &recent)))
@@ -328,13 +357,13 @@ fn second_launch(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
     }
 }
 
-#[tauri::command]
-fn settings_get(state: State<AppState>) -> Res<Settings> {
+#[tauri::command(async)]
+fn settings_get(state: State<'_, AppState>) -> Res<Settings> {
     Ok(state.settings.lock().map_err(err)?.clone())
 }
 
-#[tauri::command]
-fn settings_set(state: State<AppState>, settings: Settings) -> Res<Settings> {
+#[tauri::command(async)]
+fn settings_set(state: State<'_, AppState>, settings: Settings) -> Res<Settings> {
     let mut s = state.settings.lock().map_err(err)?;
     let mut new = settings.sanitized();
     new.recent_vaults = s.recent_vaults.clone();
@@ -451,36 +480,73 @@ fn stamp() -> String {
     service::conflict_stamp(tessella_core::history::now_ms())
 }
 
-#[tauri::command]
-fn list(state: State<AppState>) -> Res<Listing> {
+#[tauri::command(async)]
+fn list(state: State<'_, AppState>) -> Res<Listing> {
     with_ws(&state, |w| w.list())
 }
 
-#[tauri::command]
-fn read(state: State<AppState>, path: String) -> Res<NoteData> {
+#[tauri::command(async)]
+fn read(state: State<'_, AppState>, path: String) -> Res<NoteData> {
     with_ws(&state, |w| w.read(&path))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     text: String,
     base: Option<String>,
-) -> Res<SaveOutcome> {
+) -> Res<Saved> {
     // The error starts with why it failed, `[no-space]`, `[read-only]`,
     // `[denied]` or `[other]`, so the editor can say it plainly.
     let mut guard = state.ws.lock().map_err(err)?;
     let ws = guard
         .as_mut()
         .ok_or_else(|| "[other] no vault is open".to_string())?;
-    ws.save(&path, &text, base.as_deref())
-        .map_err(|e| format!("[{}] {e}", e.write_code()))
+    let out = ws
+        .save(&path, &text, base.as_deref())
+        .map_err(|e| format!("[{}] {e}", e.write_code()))?;
+    drop(guard);
+    settle_soon(&state);
+    let hash = match &out {
+        SaveOutcome::Merged { text } => blake3::hash(text.as_bytes()),
+        _ => blake3::hash(text.as_bytes()),
+    }
+    .to_hex()
+    .to_string();
+    Ok(Saved { outcome: out, hash })
 }
 
-#[tauri::command]
+/// What `save` did, and the BLAKE3 of the text now in the note.
+#[derive(Serialize)]
+struct Saved {
+    #[serde(flatten)]
+    outcome: SaveOutcome,
+    hash: String,
+}
+
+#[tauri::command(async)]
+fn save_changes(
+    state: State<'_, AppState>,
+    path: String,
+    base_hash: String,
+    changes: Vec<service::Change>,
+) -> Res<Option<String>> {
+    let mut guard = state.ws.lock().map_err(err)?;
+    let ws = guard
+        .as_mut()
+        .ok_or_else(|| "[other] no vault is open".to_string())?;
+    let out = ws
+        .save_changes(&path, &base_hash, &changes)
+        .map_err(|e| format!("[{}] {e}", e.write_code()))?;
+    drop(guard);
+    settle_soon(&state);
+    Ok(out)
+}
+
+#[tauri::command(async)]
 fn keep_unsaved(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     text: String,
     base: Option<String>,
@@ -488,47 +554,47 @@ fn keep_unsaved(
     with_ws(&state, |w| w.keep_unsaved(&path, &text, base.as_deref()))
 }
 
-#[tauri::command]
-fn forget_unsaved(state: State<AppState>, path: String) -> Res<()> {
+#[tauri::command(async)]
+fn forget_unsaved(state: State<'_, AppState>, path: String) -> Res<()> {
     with_ws(&state, |w| {
         w.recovery.clear(&path);
         Ok(())
     })
 }
 
-#[tauri::command]
-fn restore_unsaved(state: State<AppState>) -> Res<Vec<service::Restored>> {
+#[tauri::command(async)]
+fn restore_unsaved(state: State<'_, AppState>) -> Res<Vec<service::Restored>> {
     with_ws(&state, |w| Ok(w.restore_unsaved()))
 }
 
-#[tauri::command]
-fn unique_path(state: State<AppState>, dir: String, stem: String, ext: String) -> Res<String> {
+#[tauri::command(async)]
+fn unique_path(state: State<'_, AppState>, dir: String, stem: String, ext: String) -> Res<String> {
     with_ws(&state, |w| Ok(w.unique_path(&dir, &stem, &ext)))
 }
 
-#[tauri::command]
-fn create_note(state: State<AppState>, path: String, text: String) -> Res<()> {
+#[tauri::command(async)]
+fn create_note(state: State<'_, AppState>, path: String, text: String) -> Res<()> {
     with_ws(&state, |w| w.create_note(&path, &text))
 }
 
-#[tauri::command]
-fn create_folder(state: State<AppState>, path: String) -> Res<()> {
+#[tauri::command(async)]
+fn create_folder(state: State<'_, AppState>, path: String) -> Res<()> {
     with_ws(&state, |w| w.create_folder(&path))
 }
 
-#[tauri::command]
-fn delete(state: State<AppState>, path: String) -> Res<()> {
+#[tauri::command(async)]
+fn delete(state: State<'_, AppState>, path: String) -> Res<()> {
     with_ws(&state, |w| w.delete(&path))
 }
 
-#[tauri::command]
-fn plan_rename(state: State<AppState>, from: String, to: String) -> Res<PlanView> {
+#[tauri::command(async)]
+fn plan_rename(state: State<'_, AppState>, from: String, to: String) -> Res<PlanView> {
     with_ws(&state, |w| w.plan_rename(&from, &to))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn plan_rename_heading(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     line: usize,
     text: String,
@@ -536,9 +602,9 @@ fn plan_rename_heading(
     with_ws(&state, |w| w.plan_rename_heading(&path, line, &text))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn plan_rename_block(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     old: String,
     new: String,
@@ -566,29 +632,29 @@ fn plan_replace(
     with_ws(&state, |w| w.plan_replace(&q))
 }
 
-#[tauri::command]
-fn undo_replace(state: State<AppState>) -> Res<service::UndoReport> {
+#[tauri::command(async)]
+fn undo_replace(state: State<'_, AppState>) -> Res<service::UndoReport> {
     with_ws(&state, |w| w.undo_replace())
 }
 
-#[tauri::command]
-fn plan_merge(state: State<AppState>, from: String, into: String) -> Res<PlanView> {
+#[tauri::command(async)]
+fn plan_merge(state: State<'_, AppState>, from: String, into: String) -> Res<PlanView> {
     with_ws(&state, |w| w.plan_merge(&from, &into))
 }
 
-#[tauri::command]
-fn plan_rename_property(state: State<AppState>, old: String, new: String) -> Res<PlanView> {
+#[tauri::command(async)]
+fn plan_rename_property(state: State<'_, AppState>, old: String, new: String) -> Res<PlanView> {
     with_ws(&state, |w| w.plan_rename_property(&old, &new))
 }
 
-#[tauri::command]
-fn apply_plan(state: State<AppState>, id: u64) -> Res<Vec<String>> {
+#[tauri::command(async)]
+fn apply_plan(state: State<'_, AppState>, id: u64) -> Res<Vec<String>> {
     with_ws(&state, |w| w.apply_plan(id))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_property(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     key: String,
     value: Option<PropValue>,
@@ -596,14 +662,19 @@ fn set_property(
     with_ws(&state, |w| w.set_property(&path, &key, value))
 }
 
-#[tauri::command]
-fn rename_property_key(state: State<AppState>, path: String, old: String, new: String) -> Res<()> {
+#[tauri::command(async)]
+fn rename_property_key(
+    state: State<'_, AppState>,
+    path: String,
+    old: String,
+    new: String,
+) -> Res<()> {
     with_ws(&state, |w| w.rename_property_key(&path, &old, &new))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn search(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     query: String,
     sort: Option<Sort>,
     limit: Option<usize>,
@@ -632,9 +703,9 @@ fn notify(summary: String, body: String) {
     });
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn tql(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     query: String,
     origin: String,
     utc_offset_min: i32,
@@ -752,8 +823,8 @@ fn percent_decode(s: &str) -> Result<String, String> {
 
 /// Saves a file pasted or dropped into a note. The bytes come as the raw
 /// request body; the note and the file name as percent-encoded headers.
-#[tauri::command]
-fn attach(state: State<AppState>, request: tauri::ipc::Request<'_>) -> Res<Attached> {
+#[tauri::command(async)]
+fn attach(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> Res<Attached> {
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
         return Err("the file's bytes are missing".into());
     };
@@ -837,8 +908,8 @@ fn watch_snippets(app: AppHandle) {
 }
 
 /// The vault that is open, for a window that joins it.
-#[tauri::command]
-fn vault_info(state: State<AppState>) -> Res<Option<OpenInfo>> {
+#[tauri::command(async)]
+fn vault_info(state: State<'_, AppState>) -> Res<Option<OpenInfo>> {
     let g = state.ws.lock().map_err(err)?;
     Ok(g.as_ref().map(|w| w.info()))
 }
@@ -945,19 +1016,19 @@ fn allow_recording<R: tauri::Runtime>(w: &tauri::WebviewWindow<R>) {
 #[cfg(not(target_os = "linux"))]
 fn allow_recording<R: tauri::Runtime>(_: &tauri::WebviewWindow<R>) {}
 
-#[tauri::command]
-fn vault_settings_get(state: State<AppState>) -> Res<VaultSettings> {
+#[tauri::command(async)]
+fn vault_settings_get(state: State<'_, AppState>) -> Res<VaultSettings> {
     with_ws(&state, |w| Ok(w.vault_settings.clone()))
 }
 
-#[tauri::command]
-fn vault_settings_set(state: State<AppState>, settings: VaultSettings) -> Res<VaultSettings> {
+#[tauri::command(async)]
+fn vault_settings_set(state: State<'_, AppState>, settings: VaultSettings) -> Res<VaultSettings> {
     with_ws(&state, |w| w.set_vault_settings(settings))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn periodic_info(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     period: Period,
     date: String,
     clock: Clock,
@@ -965,9 +1036,9 @@ fn periodic_info(
     with_ws(&state, |w| w.periodic_info(period, &date, &clock))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn periodic_open(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     period: Period,
     date: String,
     answers: HashMap<String, String>,
@@ -976,9 +1047,9 @@ fn periodic_open(
     with_ws(&state, |w| w.periodic_open(period, &date, &answers, &clock))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn periodic_adjacent(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     date: String,
     dir: i32,
@@ -987,32 +1058,32 @@ fn periodic_adjacent(
     with_ws(&state, |w| w.periodic_adjacent(&path, &date, dir, &clock))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn periodic_classify(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     clock: Clock,
 ) -> Res<Option<(Period, String)>> {
     with_ws(&state, |w| Ok(w.periodic_classify(&path, &clock)))
 }
 
-#[tauri::command]
-fn calendar(state: State<AppState>, from: String, to: String, clock: Clock) -> Res<Calendar> {
+#[tauri::command(async)]
+fn calendar(state: State<'_, AppState>, from: String, to: String, clock: Clock) -> Res<Calendar> {
     with_ws(&state, |w| w.calendar(&from, &to, &clock))
 }
 
-#[tauri::command]
-fn format_preview(state: State<AppState>, format: String, clock: Clock) -> Res<String> {
+#[tauri::command(async)]
+fn format_preview(state: State<'_, AppState>, format: String, clock: Clock) -> Res<String> {
     with_ws(&state, |w| w.format_preview(&format, &clock))
 }
 
-#[tauri::command]
-fn templates_list(state: State<AppState>) -> Res<Vec<String>> {
+#[tauri::command(async)]
+fn templates_list(state: State<'_, AppState>) -> Res<Vec<String>> {
     with_ws(&state, |w| Ok(w.templates()))
 }
 
-#[tauri::command]
-fn template_prompts(state: State<AppState>, path: String) -> Res<Vec<Prompt>> {
+#[tauri::command(async)]
+fn template_prompts(state: State<'_, AppState>, path: String) -> Res<Vec<Prompt>> {
     with_ws(&state, |w| w.template_prompts(&path))
 }
 
@@ -1032,9 +1103,9 @@ fn template_insert(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_from_template(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     template: Option<String>,
     path: String,
     answers: HashMap<String, String>,
@@ -1045,9 +1116,9 @@ fn create_from_template(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn toggle_task(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     path: String,
     line: usize,
     text: String,
@@ -1058,9 +1129,9 @@ fn toggle_task(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn switcher(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     query: String,
     limit: Option<usize>,
     exact: Option<bool>,
@@ -1070,43 +1141,43 @@ fn switcher(
     })
 }
 
-#[tauri::command]
-fn backlinks(state: State<AppState>, path: String) -> Res<Vec<BacklinkHit>> {
+#[tauri::command(async)]
+fn backlinks(state: State<'_, AppState>, path: String) -> Res<Vec<BacklinkHit>> {
     with_ws(&state, |w| Ok(w.backlinks(&path)))
 }
 
-#[tauri::command]
-fn outgoing(state: State<AppState>, path: String) -> Res<Vec<OutLink>> {
+#[tauri::command(async)]
+fn outgoing(state: State<'_, AppState>, path: String) -> Res<Vec<OutLink>> {
     with_ws(&state, |w| Ok(w.outgoing(&path)))
 }
 
-#[tauri::command]
-fn unused_attachments(state: State<AppState>) -> Res<Vec<service::FileInfo>> {
+#[tauri::command(async)]
+fn unused_attachments(state: State<'_, AppState>) -> Res<Vec<service::FileInfo>> {
     with_ws(&state, |w| Ok(w.unused_attachments()))
 }
 
-#[tauri::command]
-fn unresolved_links(state: State<AppState>) -> Res<Vec<service::UnresolvedLink>> {
+#[tauri::command(async)]
+fn unresolved_links(state: State<'_, AppState>) -> Res<Vec<service::UnresolvedLink>> {
     with_ws(&state, |w| Ok(w.unresolved_links()))
 }
 
-#[tauri::command]
-fn unlinked(state: State<AppState>, path: String) -> Res<Vec<MentionHit>> {
+#[tauri::command(async)]
+fn unlinked(state: State<'_, AppState>, path: String) -> Res<Vec<MentionHit>> {
     with_ws(&state, |w| Ok(w.unlinked(&path)))
 }
 
-#[tauri::command]
-fn tags(state: State<AppState>) -> Res<Vec<TagCount>> {
+#[tauri::command(async)]
+fn tags(state: State<'_, AppState>) -> Res<Vec<TagCount>> {
     with_ws(&state, |w| Ok(w.tags()))
 }
 
-#[tauri::command]
-fn aliases(state: State<AppState>) -> Res<Vec<(String, String)>> {
+#[tauri::command(async)]
+fn aliases(state: State<'_, AppState>) -> Res<Vec<(String, String)>> {
     with_ws(&state, |w| Ok(w.aliases()))
 }
 
-#[tauri::command]
-fn properties(state: State<AppState>) -> Res<Vec<PropertyInfo>> {
+#[tauri::command(async)]
+fn properties(state: State<'_, AppState>) -> Res<Vec<PropertyInfo>> {
     with_ws(&state, |w| Ok(w.properties()))
 }
 
@@ -1122,15 +1193,20 @@ fn outline(text: String) -> Vec<service::HeadingItem> {
 
 /// Renders Markdown to sanitized HTML. Media from web servers are loaded only
 /// when the settings allow it and the caller does not refuse them (plugins do).
-#[tauri::command]
-fn render(state: State<AppState>, path: String, text: String, remote: Option<bool>) -> Res<String> {
+#[tauri::command(async)]
+fn render(
+    state: State<'_, AppState>,
+    path: String,
+    text: String,
+    remote: Option<bool>,
+) -> Res<String> {
     let allowed = state.settings.lock().map_err(err)?.remote_media && remote.unwrap_or(true);
     with_ws(&state, |w| Ok(w.render(&path, &text, allowed)))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn resolve(
-    state: State<AppState>,
+    state: State<'_, AppState>,
     target: String,
     from: String,
     markdown: Option<bool>,
@@ -1140,23 +1216,23 @@ fn resolve(
     })
 }
 
-#[tauri::command]
-fn file_url(state: State<AppState>, path: String) -> Res<String> {
+#[tauri::command(async)]
+fn file_url(state: State<'_, AppState>, path: String) -> Res<String> {
     with_ws(&state, |w| Ok(w.file_url(&path)))
 }
 
-#[tauri::command]
-fn versions(state: State<AppState>, path: String) -> Res<Vec<Version>> {
+#[tauri::command(async)]
+fn versions(state: State<'_, AppState>, path: String) -> Res<Vec<Version>> {
     with_ws(&state, |w| Ok(w.versions(&path)))
 }
 
-#[tauri::command]
-fn version_text(state: State<AppState>, path: String, hash: String) -> Res<String> {
+#[tauri::command(async)]
+fn version_text(state: State<'_, AppState>, path: String, hash: String) -> Res<String> {
     with_ws(&state, |w| w.version_text(&path, &hash))
 }
 
-#[tauri::command]
-fn restore(state: State<AppState>, path: String, hash: String) -> Res<()> {
+#[tauri::command(async)]
+fn restore(state: State<'_, AppState>, path: String, hash: String) -> Res<()> {
     with_ws(&state, |w| w.restore(&path, &hash))
 }
 
@@ -1210,8 +1286,8 @@ struct SyncIntro {
 }
 
 /// Sync's state, with what the set-up form proposes when it is off.
-#[tauri::command]
-fn sync_status(state: State<AppState>) -> Result<SyncIntro, SyncFailure> {
+#[tauri::command(async)]
+fn sync_status(state: State<'_, AppState>) -> Result<SyncIntro, SyncFailure> {
     let status = state
         .sync
         .status
@@ -1291,10 +1367,43 @@ fn sync_set_config(
     Ok(state.sync.refresh_status(false))
 }
 
-#[tauri::command]
-fn sync_now(state: State<AppState>, allow_mass_delete: Option<bool>) -> Result<(), SyncFailure> {
+#[tauri::command(async)]
+fn sync_now(
+    state: State<'_, AppState>,
+    allow_mass_delete: Option<bool>,
+) -> Result<(), SyncFailure> {
     state.sync.sync_now(allow_mass_delete.unwrap_or(false));
     Ok(())
+}
+
+/// Measurement aid: with TESSELLA_MAIN_PROBE=<file>, every stall of the GTK
+/// main thread longer than 12 ms is appended to <file> as "<unix ms> <ms>".
+/// Keys reach the page through this thread, so a stall delays typing.
+fn main_loop_probe() {
+    let Some(file) = std::env::var_os("TESSELLA_MAIN_PROBE") else {
+        return;
+    };
+    let mut last = std::time::Instant::now();
+    gtk::glib::timeout_add_local(Duration::from_millis(4), move || {
+        let now = std::time::Instant::now();
+        let gap = now.duration_since(last).as_millis();
+        last = now;
+        if gap > 12 {
+            use std::io::Write;
+            let at = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&file)
+            {
+                let _ = writeln!(f, "{} {gap}", at - gap);
+            }
+        }
+        gtk::glib::ControlFlow::Continue
+    });
 }
 
 fn plugins(state: &AppState) -> Res<plugins::Plugins> {
@@ -1303,43 +1412,43 @@ fn plugins(state: &AppState) -> Res<plugins::Plugins> {
     Ok(plugins::Plugins::new(&data, &root))
 }
 
-#[tauri::command]
-fn plugins_list(state: State<AppState>) -> Res<Vec<plugins::PluginInfo>> {
+#[tauri::command(async)]
+fn plugins_list(state: State<'_, AppState>) -> Res<Vec<plugins::PluginInfo>> {
     Ok(plugins(&state)?.list())
 }
 
-#[tauri::command]
-fn plugin_install(state: State<AppState>, path: String) -> Res<plugins::Manifest> {
+#[tauri::command(async)]
+fn plugin_install(state: State<'_, AppState>, path: String) -> Res<plugins::Manifest> {
     plugins(&state)?.install(Path::new(&path)).map_err(err)
 }
 
-#[tauri::command]
-fn plugin_enable(state: State<AppState>, id: String, permissions: Vec<String>) -> Res<()> {
+#[tauri::command(async)]
+fn plugin_enable(state: State<'_, AppState>, id: String, permissions: Vec<String>) -> Res<()> {
     plugins(&state)?.enable(&id, &permissions).map_err(err)
 }
 
-#[tauri::command]
-fn plugin_disable(state: State<AppState>, id: String) -> Res<()> {
+#[tauri::command(async)]
+fn plugin_disable(state: State<'_, AppState>, id: String) -> Res<()> {
     plugins(&state)?.disable(&id).map_err(err)
 }
 
-#[tauri::command]
-fn plugin_uninstall(state: State<AppState>, id: String) -> Res<()> {
+#[tauri::command(async)]
+fn plugin_uninstall(state: State<'_, AppState>, id: String) -> Res<()> {
     plugins(&state)?.uninstall(&id).map_err(err)
 }
 
-#[tauri::command]
-fn plugin_script(state: State<AppState>, id: String) -> Res<String> {
+#[tauri::command(async)]
+fn plugin_script(state: State<'_, AppState>, id: String) -> Res<String> {
     plugins(&state)?.script(&id).map_err(err)
 }
 
-#[tauri::command]
-fn plugin_data_get(state: State<AppState>, id: String) -> Res<Option<serde_json::Value>> {
+#[tauri::command(async)]
+fn plugin_data_get(state: State<'_, AppState>, id: String) -> Res<Option<serde_json::Value>> {
     plugins(&state)?.data_get(&id).map_err(err)
 }
 
-#[tauri::command]
-fn plugin_data_set(state: State<AppState>, id: String, value: serde_json::Value) -> Res<()> {
+#[tauri::command(async)]
+fn plugin_data_set(state: State<'_, AppState>, id: String, value: serde_json::Value) -> Res<()> {
     plugins(&state)?.data_set(&id, &value).map_err(err)
 }
 
@@ -1546,9 +1655,11 @@ pub fn run() {
                 allow_recording(&main);
             }
             watch_snippets(app.handle().clone());
+            main_loop_probe();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            save_changes,
             keep_unsaved,
             forget_unsaved,
             restore_unsaved,
@@ -1659,8 +1770,9 @@ pub fn run() {
                     tauri_plugin_single_instance::destroy(window.app_handle());
                 }
                 let state = window.state::<AppState>();
-                if let Ok(g) = state.ws.lock() {
-                    if let Some(w) = g.as_ref() {
+                if let Ok(mut g) = state.ws.lock() {
+                    if let Some(w) = g.as_mut() {
+                        w.settle();
                         let _ = w.save_cache();
                     }
                 };

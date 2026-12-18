@@ -285,6 +285,15 @@ try {
       });
     }, true);
     return true;`);
+  if (process.env.BENCH_IPC) {
+    // Which commands the page sends to the Rust side while typing, and when:
+    // to tell slow keys that wait on a command from the others.
+    await exec(`
+      window.__ipc = []; window.__keys = [];
+      document.addEventListener("keydown", (e) => window.__keys.push(e.timeStamp), true);
+      window.__tessellaTrace = window.__ipc;
+      return true;`);
+  }
   if (process.env.BENCH_DIAG) {
     if (process.env.BENCH_MODE === "blank") await exec("document.activeElement.blur(); const d = document.createElement('div'); d.tabIndex = 0; document.body.append(d); d.focus(); return true;");
     else if (process.env.BENCH_MODE) await exec("[...document.querySelectorAll('.note-view:not([hidden]) button, .view-header button')].find((b) => b.textContent === arguments[0])?.click(); return true;", process.env.BENCH_MODE);
@@ -332,13 +341,23 @@ try {
   }
   const sample = "the quick brown fox jumps over the lazy dog ";
   // About ten characters a second, like a fast typist: each key is measured alone.
-  for (let i = 0; i < keystrokes; i += 50) {
-    const chunk = [...sample.repeat(3)].slice(0, Math.min(50, keystrokes - i));
-    await actions(chunk.flatMap((ch) => [{ type: "keyDown", value: ch }, { type: "keyUp", value: ch }, { type: "pause", duration: 100 }]));
-  }
+  if (process.env.BENCH_XDOTOOL) {
+    // Keys from the X server (XTEST), as a keyboard sends them, in place of
+    // WebDriver's automation: to tell the app's cost from the test tool's.
+    const pid = execFileSync("pgrep", ["-n", "-x", "tessella"], { encoding: "utf8" }).trim();
+    const win = execFileSync("xdotool", ["search", "--onlyvisible", "--pid", pid], { encoding: "utf8" }).trim().split("\n").pop();
+    execFileSync("xdotool", ["windowfocus", "--sync", win]);
+    await sleep(300);
+    const all = sample.repeat(Math.ceil(keystrokes / sample.length)).slice(0, keystrokes);
+    execFileSync("xdotool", ["type", "--delay", "100", all], { timeout: (keystrokes / 5 + 60) * 1000 });
+  } else
+    for (let i = 0; i < keystrokes; i += 50) {
+      const chunk = [...sample.repeat(3)].slice(0, Math.min(50, keystrokes - i));
+      await actions(chunk.flatMap((ch) => [{ type: "keyDown", value: ch }, { type: "keyUp", value: ch }, { type: "pause", duration: 100 }]));
+    }
   await sleep(500);
   const lat = await exec("return window.__lat");
-  result.typingMs = { ...stats(lat), keystrokes: lat.length, method: `keydown event timeStamp to the second requestAnimationFrame, in the page; keys sent by WebDriver at 10 per second into a ${longLines}-line note` };
+  result.typingMs = { ...stats(lat), keystrokes: lat.length, method: `keydown event timeStamp to the second requestAnimationFrame, in the page; keys sent by ${process.env.BENCH_XDOTOOL ? "xdotool (XTEST)" : "WebDriver"} at 10 per second into a ${longLines}-line note` };
   result.typingRaw = lat.map((x) => Math.round(x * 100) / 100);
   console.log("typing:", result.typingMs);
   // The frame that runs right after the key: the browser draws the character
@@ -346,6 +365,12 @@ try {
   const firstFrame = (await exec("return window.__parts")).map((p) => p[1]);
   result.typingFirstFrameMs = { ...stats(firstFrame), keystrokes: firstFrame.length, method: "keydown event timeStamp to the first requestAnimationFrame after it, same keys" };
   console.log("typing, first frame:", result.typingFirstFrameMs);
+  if (process.env.BENCH_IPC) {
+    result.ipc = await exec("return window.__ipc");
+    result.keys = await exec("return window.__keys");
+    result.parts = await exec("return window.__parts");
+    result.timeOrigin = await exec("return performance.timeOrigin");
+  }
   // Scrolling the same long note: the page moves 40 px a frame for 300
   // frames, and each frame's interval is kept. 16.7 ms is a frame at 60 Hz.
   await exec(`

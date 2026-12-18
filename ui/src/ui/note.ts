@@ -1,7 +1,10 @@
 // One open note: the editor (live preview or source), the reading view, and
 // saving. Saving sends the text the editor started from ("base"), so the Rust
-// side can merge if another program changed the file meanwhile.
+// side can merge if another program changed the file meanwhile. While the
+// file still holds the base, only the changes made since are sent: typing in
+// a long note then never builds or sends the whole text.
 
+import type { ChangeSet, Text } from "@codemirror/state";
 import { api, type PropValue, type SaveOutcome } from "../api";
 import { fileDrops } from "../editor/attach";
 import { blockHost } from "../editor/blockpreview";
@@ -22,6 +25,22 @@ import { slashCommands, type SlashCommand } from "../editor/slash";
 
 /** Longest time typed text may stay only in memory while typing goes on. */
 const MAX_UNSAVED_MS = 1000;
+/** Resolves just after the next frame is drawn, or after 50 ms when no frame
+ * comes (a hidden window draws none). */
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const go = (): void => {
+      if (!done) {
+        done = true;
+        resolve();
+      }
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 50);
+  });
+}
+
 /** A failed save is tried again after 2 s, then twice as long each time, 30 s at most. */
 const RETRY_FIRST_MS = 2000;
 const RETRY_MAX_MS = 30000;
@@ -60,7 +79,14 @@ export class NoteView {
   editor: Editor;
   private reading: HTMLElement;
   private editorHost: HTMLElement;
-  private base: string;
+  /** The text on disk as far as this view knows: what it was opened with or
+   * last saved (a CodeMirror document, so keeping it copies nothing). */
+  private baseDoc: Text;
+  private baseString: string | null;
+  /** BLAKE3 of `baseDoc` as the Rust side computed it, when known. */
+  private baseHash: string | null;
+  /** The edits made since `baseDoc`, or null when there are none. */
+  private pending: ChangeSet | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** When the oldest edit not yet on disk was made. */
   private dirtySince: number | null = null;
@@ -82,8 +108,10 @@ export class NoteView {
     utf8: boolean,
     mode: ViewMode,
     private host: NoteHost,
+    hash: string | null = null,
   ) {
-    this.base = text;
+    this.baseString = text;
+    this.baseHash = hash;
     this.utf8 = utf8;
     this.mode = mode;
     this.editorHost = h("div", { class: "editor-host" });
@@ -114,6 +142,7 @@ export class NoteView {
       host,
       (tr) => {
         if (tr.annotation(remoteChange)) return;
+        this.pending = this.pending ? this.pending.compose(tr.changes) : tr.changes;
         this.dirty = true;
         this.schedule();
         host.changed(this);
@@ -134,6 +163,7 @@ export class NoteView {
         ),
       ],
     );
+    this.baseDoc = this.editor.view.state.doc;
     this.reading.addEventListener("click", (e) => this.onReadingClick(e));
     this.reading.addEventListener("auxclick", (e) => this.onReadingClick(e));
     this.applyMode();
@@ -204,7 +234,28 @@ export class NoteView {
     // vault), but the vault itself is tried again only at `retryAt`.
     const wait = Math.max(0, Math.min(this.host.editorSettings().autosaveMs, this.dirtySince + MAX_UNSAVED_MS - now));
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.save(), wait);
+    this.timer = setTimeout(() => void this.autosave(), wait);
+  }
+
+  /** A save that typing asked for. It starts right after a frame is drawn:
+   * its own work (joining a long note into one string and sending it) then
+   * falls in the gap between two keys, not between a key and the frame that
+   * shows it. */
+  private async autosave(): Promise<void> {
+    this.timer = null;
+    await afterPaint();
+    await this.save();
+  }
+
+  /** The text this view last read from or wrote to the note. */
+  private base(): string {
+    return (this.baseString ??= this.baseDoc.toString());
+  }
+
+  private setBase(doc: Text, hash: string | null, text: string | null = null): void {
+    this.baseDoc = doc;
+    this.baseString = text;
+    this.baseHash = hash;
   }
 
   /** Saves now if there are unsaved edits; resolves when written. */
@@ -215,19 +266,29 @@ export class NoteView {
     }
     while (this.saving) await this.saving;
     if (!this.dirty || !this.utf8) return;
-    const text = this.text();
     if (this.failures > 0 && Date.now() < this.retryAt) {
       // Waiting to try the vault again: keep the newest text, and come back.
       this.dirtySince = null;
-      await this.keep(text);
+      await this.keep();
       this.retryLater();
       return;
     }
+    const doc = this.editor.view.state.doc;
+    const sent = this.pending;
+    this.pending = null;
     this.dirty = false;
     this.dirtySince = null;
     this.saving = (async () => {
       try {
-        const out = await api.save(this.path, text, this.base);
+        let out: (SaveOutcome & { hash: string }) | null = null;
+        if (sent && this.baseHash) {
+          const changes: [number, number, string][] = [];
+          sent.iterChanges((fromA, toA, _fromB, _toB, inserted) => void changes.push([fromA, toA, inserted.toString()]));
+          const hash = await api.saveChanges(this.path, this.baseHash, changes);
+          if (hash) out = { status: "saved", hash };
+        }
+        // No base known, or the file changed meanwhile: the whole text, merged.
+        out ??= await api.save(this.path, doc.toString(), this.base());
         const after = this.failures > 0;
         this.failures = 0;
         if (this.kept && !this.dirty) {
@@ -236,24 +297,28 @@ export class NoteView {
         }
         if (after) this.host.resumed?.(this);
         if (out.status === "merged") {
-          if (this.text() === text) {
+          if (this.editor.view.state.doc === doc) {
             this.editor.setText(out.text);
-            this.base = out.text;
+            this.setBase(this.editor.view.state.doc, out.hash, out.text);
+            this.pending = null;
           } else {
-            // Typed while saving: keep the old base so the next save merges again.
-            this.base = text;
+            // Typed while saving: keep what was sent as the base (the file
+            // holds the merge of it), so that the next save merges again.
+            this.setBase(doc, null);
             this.dirty = true;
             this.schedule();
           }
         } else {
-          this.base = text;
+          this.setBase(doc, out.hash);
         }
         this.host.saved(this, out);
       } catch (e) {
+        // The edits sent are still to be saved, before those made since.
+        if (sent) this.pending = this.pending ? sent.compose(this.pending) : sent;
         this.dirty = true;
         this.failures++;
         this.retryAt = Date.now() + Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** (this.failures - 1));
-        const kept = await this.keep(this.text());
+        const kept = await this.keep();
         this.host.failed(this, e, this.failures === 1, kept);
         this.retryLater();
       } finally {
@@ -268,7 +333,7 @@ export class NoteView {
    * cannot be saved. Resolves to whether that worked. */
   async keep(text = this.text()): Promise<boolean> {
     try {
-      await api.keepUnsaved(this.path, text, this.base);
+      await api.keepUnsaved(this.path, text, this.base());
       this.kept = true;
       return true;
     } catch {
@@ -285,19 +350,25 @@ export class NoteView {
   private retryLater(): void {
     if (this.timer) clearTimeout(this.timer);
     const wait = Math.max(0, Math.min(MAX_UNSAVED_MS, this.retryAt - Date.now()));
-    this.timer = setTimeout(() => void this.save(), wait);
+    this.timer = setTimeout(() => void this.autosave(), wait);
   }
 
   /** The file changed on disk. Unsaved edits are merged by the next save. */
   async reload(): Promise<void> {
     const data = await api.read(this.path);
-    if (data.text === this.base) return;
+    if (data.text === this.base()) {
+      this.baseHash = data.hash;
+      return;
+    }
     if (this.dirty) {
+      // The changes no longer apply to the file: the next save merges.
+      this.baseHash = null;
       await this.save();
       return;
     }
-    this.base = data.text;
     this.editor.setText(data.text);
+    this.setBase(this.editor.view.state.doc, data.hash, data.text);
+    this.pending = null;
     if (this.mode === "reading") void this.renderReading();
   }
 

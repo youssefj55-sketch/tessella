@@ -704,8 +704,8 @@ export class App implements NoteHost, PanelHost {
     if (this.lastSaveState !== t("status.editing")) {
       this.lastSaveState = t("status.editing");
       const el = this.status.querySelector(".save-state");
-      if (el) el.textContent = this.lastSaveState;
-      else this.updateStatus(this.lastSaveState);
+      if (!el) this.updateStatus(this.lastSaveState);
+      else if (el.textContent !== this.lastSaveState) el.textContent = this.lastSaveState;
     }
     if (this.countTimer) clearTimeout(this.countTimer);
     this.countTimer = setTimeout(() => {
@@ -743,9 +743,9 @@ export class App implements NoteHost, PanelHost {
     const typing = view === this.current() && this.countTimer !== null;
     if (view === this.current()) {
       if (typing) {
+        // Shown at the pause (the count timer): changing the status bar's
+        // text now would make the page lay out again just before the next key.
         this.lastSaveState = t("status.saved");
-        const el = this.status.querySelector(".save-state");
-        if (el) el.textContent = this.lastSaveState;
         this.refreshPanelsAfterPause();
       } else {
         this.updateStatus(t("status.saved"));
@@ -1371,6 +1371,9 @@ export class App implements NoteHost, PanelHost {
 
   private renderTabs(): void {
     clear(this.tabBar);
+    // Two tabs with the same name: each shows its folder after the name.
+    const names = new Map<string, number>();
+    for (const tab of this.tabs) names.set(viewTitle(tab.view), (names.get(viewTitle(tab.view)) ?? 0) + 1);
     for (const tab of this.tabs) {
       const selected = tab === this.activeTab;
       // A pointer target only: a control inside a tab is a nested control for
@@ -1380,7 +1383,7 @@ export class App implements NoteHost, PanelHost {
         e.stopPropagation();
         void this.closeTab(tab);
       });
-      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), "aria-keyshortcuts": "Delete", tabindex: selected ? "0" : "-1", title: tab.view instanceof GraphView ? viewTitle(tab.view) : tab.view.path }, h("span", { class: "tab-title" }, viewTitle(tab.view)), tab.view instanceof GraphView ? null : typeBadge(tab.view.path), close);
+      const btn = h("div", { role: "tab", class: "tab", "aria-selected": String(selected), "aria-keyshortcuts": "Delete", tabindex: selected ? "0" : "-1", title: tab.view instanceof GraphView ? viewTitle(tab.view) : tab.view.path }, h("span", { class: "tab-title" }, viewTitle(tab.view)), tab.view instanceof GraphView ? null : typeBadge(tab.view.path), !(tab.view instanceof GraphView) && (names.get(viewTitle(tab.view)) ?? 0) > 1 ? h("span", { class: "tab-folder" }, dirname(tab.view.path) || t("tabs.root")) : null, close);
       btn.addEventListener("click", () => this.activate(tab));
       btn.addEventListener("auxclick", (e) => {
         if (e.button === 1) void this.closeTab(tab);
@@ -1549,7 +1552,7 @@ export class App implements NoteHost, PanelHost {
       await this.reloadListing();
     }
     const data = await api.read(path);
-    return new NoteView(path, data.text, data.utf8, this.lastMode, this);
+    return new NoteView(path, data.text, data.utf8, this.lastMode, this, data.hash);
   }
 
   // ---------- Second pane ----------
@@ -2099,7 +2102,7 @@ export class App implements NoteHost, PanelHost {
 
   async newCanvas(folder?: string): Promise<void> {
     if (!this.info) return;
-    const dir = folder ?? dirname(this.activeTab?.view.path ?? "");
+    const dir = folder ?? (this.vaultSet?.newNotesFolder || dirname(this.activeTab?.view.path ?? ""));
     const path = await api.uniquePath(dir, t("canvas.untitled"), "canvas");
     await api.createNote(path, '{\n\t"nodes":[],\n\t"edges":[]\n}\n');
     await this.reloadListing();
