@@ -5,7 +5,10 @@
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 
-export const W = "http://127.0.0.1:4444";
+// WD_PORT picks another port, so that two scripts (each with its own display
+// and session bus) can run at once; the native driver gets the next port.
+const PORT = Number(process.env.WD_PORT || 4444);
+export const W = `http://127.0.0.1:${PORT}`;
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecc";
 export const KEY = {
   CTRL: "",
@@ -71,7 +74,7 @@ export async function startDriver(env) {
   // that script's display and session bus: refuse to share it.
   const taken = await fetch(`${W}/status`).then(() => true, () => false);
   if (taken) throw new Error(`${W} is already in use by another WebDriver: run one script at a time`);
-  const driver = spawn("tauri-driver", ["--native-driver", "/usr/bin/WebKitWebDriver"], { env, stdio: ["ignore", "inherit", "inherit"] });
+  const driver = spawn("tauri-driver", ["--port", String(PORT), "--native-port", String(PORT + 1), "--native-driver", "/usr/bin/WebKitWebDriver"], { env, stdio: ["ignore", "inherit", "inherit"] });
   await until("tauri-driver", async () => (await fetch(`${W}/status`)).ok, 15000);
   return { stop: () => driver.kill() };
 }

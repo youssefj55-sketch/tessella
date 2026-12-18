@@ -2,7 +2,7 @@
 // glue between the views and the Rust side.
 
 import { countText } from "./ui/count";
-import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Bookmark, type Settings, type SwitchItem, type SyncStatus, type UriOutcome, type VaultSettings } from "./api";
+import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Restored, writeError, type Bookmark, type Settings, type SwitchItem, type SyncStatus, type UriOutcome, type VaultSettings } from "./api";
 import { LinkNames } from "./editor/linknames";
 import * as commands from "./commands";
 import { rank, setExactMatch } from "./fuzzy";
@@ -13,7 +13,7 @@ import { Explorer } from "./ui/explorer";
 import { openMenu, type MenuItem } from "./ui/menu";
 import { splitter } from "./ui/splitter";
 import { icon, iconButton, type IconName } from "./ui/icons";
-import { announce, closeModal, confirm, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
+import { announce, closeModal, confirm, errorText, isModalOpen, notice, pick, prompt, show } from "./ui/modal";
 import { NoteView, type NoteHost, type ViewMode } from "./ui/note";
 import { GitPanel, reportSync } from "./ui/git";
 import type { PdfHost, PdfView } from "./pdf/view";
@@ -772,9 +772,34 @@ export class App implements NoteHost, PanelHost {
     await this.onExternalChange([path]);
   }
 
-  failed(view: NoteView, e: unknown): void {
-    notice(t("save.failed", { name: basename(view.path), error: String(e) }), "error", 10000);
+  failed(view: NoteView, e: unknown, first: boolean, kept: boolean): void {
+    if (first) {
+      const { code, message } = writeError(e);
+      const name = basename(view.path);
+      const why =
+        code === "no-space" ? t("save.noSpace", { name }) : code === "read-only" ? t("save.readOnly", { name }) : code === "denied" ? t("save.denied", { name }) : t("save.failed", { name, error: errorText(message) });
+      notice(`${why} ${kept ? t("save.kept") : t("save.notKept")}`, "error", 15000);
+    }
     if (view === this.current()) this.updateStatus(t("status.failed"));
+  }
+
+  /** Writes back text that an earlier session could not save (disk full,
+   * read-only…) and kept outside the vault. */
+  private async restoreUnsaved(): Promise<void> {
+    const done = await api.restoreUnsaved().catch(() => [] as Restored[]);
+    if (!done.length) return;
+    const ok = done.filter((r) => r.outcome);
+    const bad = done.filter((r) => !r.outcome);
+    if (ok.length) {
+      notice(t("recovery.restored", { names: ok.map((r) => basename(r.path)).join(", ") }), "info", 12000);
+      await this.onExternalChange(ok.map((r) => r.path));
+      if (ok.some((r) => r.outcome?.status === "conflict-copy")) this.scheduleListing();
+    }
+    if (bad.length) notice(t("recovery.stillKept", { names: bad.map((r) => basename(r.path)).join(", ") }), "error", 15000);
+  }
+
+  resumed(view: NoteView): void {
+    notice(t("save.resumed", { name: basename(view.path) }));
   }
 
   // ---------- Vault ----------
@@ -892,6 +917,7 @@ export class App implements NoteHost, PanelHost {
     this.buildLayout();
     await this.reloadListing();
     announce(t("vault.opened", { name: info.name, n: info.notes, ms: info.ms.toFixed(0) }));
+    void this.restoreUnsaved();
     const saved = this.loadWorkspace();
     if (file) await this.open(file);
     else if (saved.length) for (const p of saved) await this.open(p, { newTab: true, focus: false });
@@ -1130,9 +1156,10 @@ export class App implements NoteHost, PanelHost {
         try {
           await tab.view.reload();
         } catch {
-          // Deleted or moved by another program: keep the text open; saving recreates it.
-          notice(t("note.goneOnDisk", { name: basename(tab.view.path) }), "error", 8000);
-          tab.view.dirty = true;
+          // Deleted or moved by another program: keep the text open, and kept
+          // outside the vault too; saving recreates it.
+          const kept = await tab.view.lost();
+          notice(`${t("note.goneOnDisk", { name: basename(tab.view.path) })}${kept ? "" : ` ${t("save.notKept")}`}`, "error", 8000);
         }
       }
     }
@@ -1619,6 +1646,12 @@ export class App implements NoteHost, PanelHost {
 
   async closeTab(tab: Tab): Promise<void> {
     if (tab.view instanceof NoteView || tab.view instanceof CanvasView) await tab.view.save();
+    if (tab.view instanceof NoteView && tab.view.dirty) {
+      // Still not saved (disk full, read-only…): closing loses nothing, the
+      // text is kept and written back when the vault opens again, but say so.
+      const name = basename(tab.view.path);
+      if (!(await confirm(t("close.unsaved.title", { name }), t("close.unsaved.body", { name }), t("close.unsaved.ok")))) return;
+    }
     const i = this.tabs.indexOf(tab);
     this.tabs.splice(i, 1);
     tab.view.destroy();

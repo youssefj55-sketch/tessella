@@ -97,6 +97,66 @@ describe("note view", () => {
     }
   });
 
+  it("keeps the text and tries again by itself while the disk is full", async () => {
+    vi.useFakeTimers();
+    try {
+      let full = true;
+      const kept = new Map<string, string>();
+      setInvoker(async (cmd, args = {}) => {
+        calls.push({ cmd, args });
+        if (cmd === "save") {
+          if (full) throw new Error("[no-space] I/O error: No space left on device (os error 28)");
+          disk.set(args.path as string, args.text as string);
+          return { status: "saved" };
+        }
+        if (cmd === "keep_unsaved") return void kept.set(args.path as string, args.text as string);
+        if (cmd === "forget_unsaved") return void kept.delete(args.path as string);
+        throw new Error(`unexpected ${cmd}`);
+      });
+      const fails: { first: boolean; kept: boolean; code: string }[] = [];
+      let resumed = 0;
+      const h = { ...host(), failed: (_v: NoteView, e: unknown, first: boolean, k: boolean) => void fails.push({ first, kept: k, code: String(e).slice(7, 17) }), resumed: () => void resumed++ };
+      const v = new NoteView("a.md", "hello", true, "source", h);
+      type(v, " world");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fails).toEqual([{ first: true, kept: true, code: "[no-space]" }]);
+      expect(kept.get("a.md")).toBe("hello world");
+      expect(v.dirty).toBe(true);
+      // Typing goes on: the newest text is kept within a second, the vault is
+      // not tried again before 2 s.
+      type(v, "!");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(kept.get("a.md")).toBe("hello world!");
+      expect(calls.filter((c) => c.cmd === "save").length).toBe(1);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(calls.filter((c) => c.cmd === "save").length).toBe(2);
+      expect(fails.map((f) => f.first)).toEqual([true, false]);
+      // Room again: the next try (4 s later) writes it and forgets the kept copy.
+      full = false;
+      await vi.advanceTimersByTimeAsync(4500);
+      expect(disk.get("a.md")).toBe("hello world!");
+      expect(kept.has("a.md")).toBe(false);
+      expect(v.dirty).toBe(false);
+      expect(resumed).toBe(1);
+      v.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the text of a note deleted while it is open", async () => {
+    const kept = new Map<string, string>();
+    setInvoker(async (cmd, args = {}) => {
+      if (cmd === "keep_unsaved") return void kept.set(args.path as string, args.text as string);
+      throw new Error(`unexpected ${cmd}`);
+    });
+    const v = new NoteView("a.md", "hello", true, "source", host());
+    expect(await v.lost()).toBe(true);
+    expect(kept.get("a.md")).toBe("hello");
+    expect(v.dirty).toBe(true);
+    v.destroy();
+  });
+
   it("takes the merged text from the Rust side", async () => {
     const v = new NoteView("a.md", "hello", true, "source", host());
     type(v, " world");

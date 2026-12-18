@@ -468,7 +468,37 @@ fn save(
     text: String,
     base: Option<String>,
 ) -> Res<SaveOutcome> {
-    with_ws(&state, |w| w.save(&path, &text, base.as_deref()))
+    // The error starts with why it failed, `[no-space]`, `[read-only]`,
+    // `[denied]` or `[other]`, so the editor can say it plainly.
+    let mut guard = state.ws.lock().map_err(err)?;
+    let ws = guard
+        .as_mut()
+        .ok_or_else(|| "[other] no vault is open".to_string())?;
+    ws.save(&path, &text, base.as_deref())
+        .map_err(|e| format!("[{}] {e}", e.write_code()))
+}
+
+#[tauri::command]
+fn keep_unsaved(
+    state: State<AppState>,
+    path: String,
+    text: String,
+    base: Option<String>,
+) -> Res<String> {
+    with_ws(&state, |w| w.keep_unsaved(&path, &text, base.as_deref()))
+}
+
+#[tauri::command]
+fn forget_unsaved(state: State<AppState>, path: String) -> Res<()> {
+    with_ws(&state, |w| {
+        w.recovery.clear(&path);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn restore_unsaved(state: State<AppState>) -> Res<Vec<service::Restored>> {
+    with_ws(&state, |w| Ok(w.restore_unsaved()))
 }
 
 #[tauri::command]
@@ -1519,6 +1549,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            keep_unsaved,
+            forget_unsaved,
+            restore_unsaved,
             vault_open,
             tql,
             toggle_task,

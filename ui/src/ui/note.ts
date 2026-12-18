@@ -22,6 +22,9 @@ import { slashCommands, type SlashCommand } from "../editor/slash";
 
 /** Longest time typed text may stay only in memory while typing goes on. */
 const MAX_UNSAVED_MS = 1000;
+/** A failed save is tried again after 2 s, then twice as long each time, 30 s at most. */
+const RETRY_FIRST_MS = 2000;
+const RETRY_MAX_MS = 30000;
 
 export type ViewMode = Mode | "reading";
 
@@ -33,7 +36,11 @@ export interface NoteHost extends PreviewHost, CompletionSource {
   slashCommands?(): SlashCommand[];
   changed(view: NoteView): void;
   saved(view: NoteView, outcome: SaveOutcome): void;
-  failed(view: NoteView, error: unknown): void;
+  /** A save failed. `first` is true for the first failure of a run of them;
+   * `kept` tells whether the text is kept outside the vault meanwhile. */
+  failed(view: NoteView, error: unknown, first: boolean, kept: boolean): void;
+  /** A save worked again after failing. */
+  resumed?(view: NoteView): void;
   openHref(href: string, newTab: boolean): void;
   /** Opens a note at a 0-based line. */
   openPath(path: string, line: number | null, newTab: boolean): void;
@@ -58,6 +65,11 @@ export class NoteView {
   /** When the oldest edit not yet on disk was made. */
   private dirtySince: number | null = null;
   private saving: Promise<void> | null = null;
+  /** Saves that failed in a row; the next real try waits until `retryAt`. */
+  private failures = 0;
+  private retryAt = 0;
+  /** The text is kept outside the vault (a save failed or the file vanished). */
+  private kept = false;
   private renderSeq = 0;
   dirty = false;
   mode: ViewMode;
@@ -188,6 +200,8 @@ export class NoteView {
   private schedule(): void {
     const now = Date.now();
     if (this.dirtySince === null) this.dirtySince = now;
+    // After a failed save the text is still kept within a second (outside the
+    // vault), but the vault itself is tried again only at `retryAt`.
     const wait = Math.max(0, Math.min(this.host.editorSettings().autosaveMs, this.dirtySince + MAX_UNSAVED_MS - now));
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.save(), wait);
@@ -202,11 +216,25 @@ export class NoteView {
     while (this.saving) await this.saving;
     if (!this.dirty || !this.utf8) return;
     const text = this.text();
+    if (this.failures > 0 && Date.now() < this.retryAt) {
+      // Waiting to try the vault again: keep the newest text, and come back.
+      this.dirtySince = null;
+      await this.keep(text);
+      this.retryLater();
+      return;
+    }
     this.dirty = false;
     this.dirtySince = null;
     this.saving = (async () => {
       try {
         const out = await api.save(this.path, text, this.base);
+        const after = this.failures > 0;
+        this.failures = 0;
+        if (this.kept && !this.dirty) {
+          this.kept = false;
+          await api.forgetUnsaved(this.path).catch(() => undefined);
+        }
+        if (after) this.host.resumed?.(this);
         if (out.status === "merged") {
           if (this.text() === text) {
             this.editor.setText(out.text);
@@ -223,13 +251,41 @@ export class NoteView {
         this.host.saved(this, out);
       } catch (e) {
         this.dirty = true;
-        this.host.failed(this, e);
+        this.failures++;
+        this.retryAt = Date.now() + Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** (this.failures - 1));
+        const kept = await this.keep(this.text());
+        this.host.failed(this, e, this.failures === 1, kept);
+        this.retryLater();
       } finally {
         this.saving = null;
       }
     })();
     await this.saving;
     if (this.mode === "reading") void this.renderReading();
+  }
+
+  /** Keeps `text` outside the vault, so that it survives a crash while it
+   * cannot be saved. Resolves to whether that worked. */
+  async keep(text = this.text()): Promise<boolean> {
+    try {
+      await api.keepUnsaved(this.path, text, this.base);
+      this.kept = true;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The file is gone from disk (deleted or moved by another program). */
+  async lost(): Promise<boolean> {
+    this.dirty = true;
+    return this.keep();
+  }
+
+  private retryLater(): void {
+    if (this.timer) clearTimeout(this.timer);
+    const wait = Math.max(0, Math.min(MAX_UNSAVED_MS, this.retryAt - Date.now()));
+    this.timer = setTimeout(() => void this.save(), wait);
   }
 
   /** The file changed on disk. Unsaved edits are merged by the next save. */

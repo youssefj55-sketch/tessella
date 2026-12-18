@@ -12,6 +12,7 @@ use tessella_core::parse::{self, LinkKind};
 use tessella_core::periodic::{Date, Lang, Period, Time};
 use tessella_core::props::{PropKind, PropValue};
 use tessella_core::query::{self, SearchResult, SortOrder};
+use tessella_core::recovery::{self, Recovery};
 use tessella_core::refactor::{self, Plan};
 use tessella_core::render::{self, RenderOptions, Resolver};
 use tessella_core::template::{self, Prompt};
@@ -230,6 +231,14 @@ impl From<Sort> for SortOrder {
     }
 }
 
+/// What became of text kept from an earlier session (`restore_unsaved`).
+#[derive(Debug, Serialize)]
+pub struct Restored {
+    pub path: String,
+    pub outcome: Option<SaveOutcome>,
+    pub error: Option<String>,
+}
+
 pub struct Workspace {
     pub index: Index,
     pub history: History,
@@ -246,6 +255,8 @@ pub struct Workspace {
     /// The index on disk is missing or behind: built from scratch, or files
     /// changed since it was saved. See `save_cache_if_stale`.
     cache_stale: bool,
+    /// Text that could not be written to its note, kept until it is.
+    pub recovery: Recovery,
 }
 
 fn hex_hash(b: &[u8]) -> String {
@@ -329,6 +340,9 @@ impl Workspace {
         let _ = vault.cleanup_temp_files();
         // Settings of the vault live in the user's config folder; when the
         // caller chose where the cache goes (tests), they go beside it.
+        let cache_dir_for_tests = cache_file
+            .as_ref()
+            .and_then(|c| c.parent().map(Path::to_path_buf));
         let vault_settings_file = match &cache_file {
             Some(c) => c.parent().map(|d| d.join("vault-settings.json")),
             None => VaultSettings::default_file(vault.root()),
@@ -384,6 +398,10 @@ impl Workspace {
         }
         let cache_stale = !stats.from_cache || stats.added + stats.changed + stats.removed > 0;
         let history = History::open(&history_dir)?;
+        let recovery = match cache_dir_for_tests {
+            Some(d) => Recovery::in_dirs(vec![d.join("recovery")]),
+            None => Recovery::for_vault(index.vault.root()),
+        };
         let root_s = index.vault.root().to_string_lossy().to_string();
         let info = OpenInfo {
             name: index
@@ -411,9 +429,48 @@ impl Workspace {
                 vault_settings,
                 vault_settings_file,
                 cache_stale,
+                recovery,
             },
             info,
         ))
+    }
+
+    /// Keeps `text`, which could not be written to `path`, outside the vault.
+    /// Returns where it went, for the message shown.
+    pub fn keep_unsaved(&self, path: &str, text: &str, base: Option<&str>) -> Result<String> {
+        let e = recovery::Entry {
+            path: path.to_string(),
+            text: text.to_string(),
+            base: base.unwrap_or_default().to_string(),
+            time: history::now_ms(),
+        };
+        Ok(self.recovery.put(&e)?.to_string_lossy().into_owned())
+    }
+
+    /// Writes back the text kept by `keep_unsaved` in an earlier session,
+    /// merged with what the file holds now. An entry that still cannot be
+    /// written stays kept.
+    pub fn restore_unsaved(&mut self) -> Vec<Restored> {
+        let mut out = Vec::new();
+        for e in self.recovery.list() {
+            let base = (!e.base.is_empty()).then_some(e.base.as_str());
+            match self.save(&e.path, &e.text, base) {
+                Ok(outcome) => {
+                    self.recovery.clear(&e.path);
+                    out.push(Restored {
+                        path: e.path,
+                        outcome: Some(outcome),
+                        error: None,
+                    });
+                }
+                Err(err) => out.push(Restored {
+                    path: e.path,
+                    outcome: None,
+                    error: Some(format!("[{}] {err}", err.write_code())),
+                }),
+            }
+        }
+        out
     }
 
     pub fn save_cache(&self) -> Result<()> {
@@ -483,8 +540,13 @@ impl Workspace {
         }
         self.own.note(path, data);
         self.index.vault.write_atomic(path, data)?;
-        self.history.record(path, data, reason)?;
-        self.index.upsert_file(path)?;
+        // The note is on disk: a history or index failure (their disk may be
+        // the full one) must not report the save as failed, or the editor
+        // would keep retrying a write that already happened.
+        let _ = self.history.record(path, data, reason);
+        if self.index.upsert_file(path).is_err() {
+            self.cache_stale = true;
+        }
         Ok(())
     }
 
@@ -511,7 +573,7 @@ impl Workspace {
             return Ok(SaveOutcome::Saved);
         }
         let theirs = String::from_utf8_lossy(&disk).into_owned();
-        self.history.record(path, &disk, Reason::External)?;
+        let _ = self.history.record(path, &disk, Reason::External);
         match merge::merge3(base.unwrap_or_default(), text, &theirs) {
             MergeResult::Clean(merged) => {
                 self.write(path, merged.as_bytes(), Reason::Merge)?;
@@ -1797,6 +1859,32 @@ mod tests {
         let rows: Vec<_> = r.groups[0].rows.iter().map(|r| r.path.as_str()).collect();
         assert_eq!(rows, vec!["b.md", "a.md"]);
         assert!(w.tql("LIST WHERE (", "a.md", 0).is_err());
+    }
+
+    #[test]
+    fn unsaved_text_is_kept_and_merged_back() {
+        let (d, _s, mut w) = ws(&[("n.md", "a\nb\nc\nd\ne\n"), ("gone.md", "x\n")]);
+        let base = "a\nb\nc\nd\ne\n";
+        w.keep_unsaved("n.md", "A\nb\nc\nd\ne\n", Some(base))
+            .unwrap();
+        w.keep_unsaved("gone.md", "x\ny\n", Some("x\n")).unwrap();
+        // Meanwhile another edit on another line, and the other note deleted.
+        fs::write(d.path().join("n.md"), "a\nb\nc\nd\nE\n").unwrap();
+        fs::remove_file(d.path().join("gone.md")).unwrap();
+        let mut r = w.restore_unsaved();
+        r.sort_by(|a, b| a.path.cmp(&b.path));
+        assert_eq!(r.len(), 2);
+        assert!(r.iter().all(|x| x.error.is_none()));
+        assert_eq!(
+            fs::read_to_string(d.path().join("n.md")).unwrap(),
+            "A\nb\nc\nd\nE\n"
+        );
+        assert_eq!(
+            fs::read_to_string(d.path().join("gone.md")).unwrap(),
+            "x\ny\n"
+        );
+        assert!(w.recovery.list().is_empty());
+        assert!(w.restore_unsaved().is_empty());
     }
 
     #[test]

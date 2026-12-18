@@ -24,6 +24,7 @@ pub mod propedit;
 pub mod props;
 pub mod publish;
 pub mod query;
+pub mod recovery;
 pub mod refactor;
 pub mod render;
 pub mod template;

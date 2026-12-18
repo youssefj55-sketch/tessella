@@ -13,6 +13,16 @@ export type SaveOutcome =
   | { status: "unchanged" }
   | { status: "merged"; text: string }
   | { status: "conflict-copy"; copy: string };
+/** Text kept from an earlier session that could not be saved then, and what
+ * became of it when it was written back. */
+export interface Restored { path: string; outcome: SaveOutcome | null; error: string | null }
+/** Why a write failed, from the `[code]` that starts the error of `save`. */
+export type WriteCode = "no-space" | "read-only" | "denied" | "other";
+export function writeError(e: unknown): { code: WriteCode; message: string } {
+  const s = e instanceof Error ? e.message : String(e);
+  const m = /^\[(no-space|read-only|denied|other)\] ?([\s\S]*)$/.exec(s);
+  return m ? { code: m[1] as WriteCode, message: m[2] ?? "" } : { code: "other", message: s };
+}
 export interface Skipped { path: string; line: number; reason: string }
 export interface ReplaceSample { line: number; before: string; after: string }
 export interface PlanFile { path: string; new_path: string; changes: number; samples?: ReplaceSample[] }
@@ -374,6 +384,9 @@ export const api = {
   list: () => c<Listing>("list"),
   read: (path: string) => c<NoteData>("read", { path }),
   save: (path: string, text: string, base: string | null) => c<SaveOutcome>("save", { path, text, base }),
+  keepUnsaved: (path: string, text: string, base: string | null) => c<string>("keep_unsaved", { path, text, base }),
+  forgetUnsaved: (path: string) => c<null>("forget_unsaved", { path }),
+  restoreUnsaved: () => c<Restored[]>("restore_unsaved"),
   uniquePath: (dir: string, stem: string, ext: string) => c<string>("unique_path", { dir, stem, ext }),
   createNote: (path: string, text: string) => c<null>("create_note", { path, text }),
   createFolder: (path: string) => c<null>("create_folder", { path }),
