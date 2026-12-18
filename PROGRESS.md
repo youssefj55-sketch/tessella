@@ -936,10 +936,9 @@ le détail et les preuves sont dans REALITY_CHECK.md (section 9) et BENCHMARK_RE
   (`f823084`) : les alias passaient sous les notes mal assorties dans les suggestions de
   lien, et la liste était en police à chasse fixe. Paquet 0.1.2 construit et installé :
   58/58 e2e, 7/7 parcours, 50/50 démarrages à froid, 22 écrans × 2 thèmes. Paquets
-  amd64 réussis sur Ubuntu 24.04 et 26.04 vierges ; arm64 en émulation seulement
-  (construit au commit `f138875`, avant la correction des alias).
+  amd64 et arm64 0.1.2 réussis sur Ubuntu 24.04 et 26.04 vierges (arm64 en émulation
+  seulement).
 
 Reste ouvert (ROADMAP.md, « Après le 18 déc. 2026 ») : objectifs de démarrage, RAM,
 frappe et graphe ; Wayland ; notifications sur un vrai bureau ; choix d'un dossier dans
-la boîte « Ouvrir un autre coffre » ; mesures sur vrai matériel arm64 ; paquet arm64 à
-reconstruire avec la correction des alias.
+la boîte « Ouvrir un autre coffre » ; mesures sur vrai matériel arm64.

@@ -551,8 +551,9 @@ plus aucun fichier du paquet sur le disque. lintian : aucune erreur, aucun avert
 |---|---|---|
 | amd64, 0.1.0 → 0.1.2 | réussi ([journal](docs/audit/final/container-24.04-0.1.2.log)) | réussi ([journal](docs/audit/final/container-26.04-0.1.2.log)) |
 | amd64, 0.1.0 → 0.1.1 (17-18 déc.) | réussi ([journal](docs/audit/final/container-24.04.log)) | réussi ([journal](docs/audit/final/container-26.04.log)) |
-| arm64 émulé (qemu), 0.1.0 → 0.1.1 | réussi ([journal](docs/audit/final/container-24.04-arm64.log)) | ARM64_2604 |
+| arm64 émulé (qemu), 0.1.1 → 0.1.2 | réussi ([journal](docs/audit/final/container-24.04-arm64-0.1.2.log)) | réussi ([journal](docs/audit/final/container-26.04-arm64-0.1.2.log)) |
+| arm64 émulé (qemu), 0.1.0 → 0.1.1 | réussi ([journal](docs/audit/final/container-24.04-arm64.log)) | réussi ([journal](docs/audit/final/container-26.04-arm64.log)) |
 
-Les paquets arm64 ont été construits par compilation croisée au commit `f138875`, avant
-la correction des suggestions d'alias (`f823084`, interface seulement). arm64 n'a été
-essayé qu'en émulation : aucune mesure de performance sur du vrai matériel arm64.
+Le paquet arm64 0.1.2 est construit par compilation croisée au commit `f823084`.
+arm64 n'a été essayé qu'en émulation : aucune mesure de performance sur du vrai matériel
+arm64.

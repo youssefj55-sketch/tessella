@@ -1,0 +1,22 @@
+
+== System: Ubuntu 26.04.1 LTS (arm64)
+
+== Install
+Status: install ok installed
+Version: 0.1.1
+tessella 0.1.0
+Usage: tessella [OPTION]... [FILE|FOLDER|LINK]
+desktop entry, MIME type, icons and manual page in place
+
+== Launch on a vault (virtual screen)
+     0x200001 "tessella": ("tessella" "Tessella")  10x10+10+10  +10+10
+window shown, vault opened, vault files unchanged
+
+== Upgrade
+Version: 0.1.2
+tessella 0.1.0
+
+== Remove
+no file left behind
+
+== PASS on Ubuntu 26.04.1 LTS
