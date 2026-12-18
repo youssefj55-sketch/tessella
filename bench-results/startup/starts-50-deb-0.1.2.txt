@@ -1,0 +1,129 @@
+# 50 démarrages à froid de /usr/bin/tessella installé depuis target/deb/tessella_0.1.2_amd64.deb
+# paquet SHA-256 83e25e01e20fa26476bdafefba313bad7719c1b7b1eb7d2b3b59be259f93b069, commit f823084, 2026-12-18T12:01:48Z
+# commande : dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" node ui/e2e/starts.mjs /usr/bin/tessella 50
+# pendant ce passage, un conteneur arm64 émulé (qemu) occupait la machine : les durées sont plus longues que le 17 déc., le nombre de blocages est le point mesuré
+dbus-daemon[17303]: [session uid=0 pid=17303] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=0 pid=17327 comm="/usr/bin/tessella /tmp/tessella-starts-IX0IUn/vaul")
+dbus-daemon[17303]: [session uid=0 pid=17303] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[17336]: org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.2' (uid=0 pid=17327 comm="/usr/bin/tessella /tmp/tessella-starts-IX0IUn/vaul")
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.portal.Documents' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.4' (uid=0 pid=17347 comm="/usr/libexec/xdg-document-portal")
+dbus-daemon[17303]: [session uid=0 pid=17303] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[17303]: [session uid=0 pid=17303] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.794: The preferred method to match portal implementations to desktop environments is to use the portals.conf(5) configuration file
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17363): Gtk-WARNING **: 11:57:51.812: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.851: Failed to create RealtimeKit proxy: Could not connect: No such file or directory
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.851: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17368): Gtk-WARNING **: 11:57:51.868: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.870: Failed to create file chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.870: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17370): Gtk-WARNING **: 11:57:51.883: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.884: Failed to create app chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.884: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17372): Gtk-WARNING **: 11:57:51.895: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.897: Failed to create print proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.897: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17374): Gtk-WARNING **: 11:57:51.907: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.909: Failed to create notification proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.909: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17376): Gtk-WARNING **: 11:57:51.919: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.921: Failed to create inhibit proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.921: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17378): Gtk-WARNING **: 11:57:51.932: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.934: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.934: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17380): Gtk-WARNING **: 11:57:51.945: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17382): Gtk-WARNING **: 11:57:51.957: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.959: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.959: No skeleton to export
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.980: Failed connect to PipeWire: Couldn't connect to PipeWire
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17385): Gtk-WARNING **: 11:57:51.990: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.992: Failed to create account proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:51.992: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17387): Gtk-WARNING **: 11:57:52.002: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:52.004: Failed to create email proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:52.004: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=17341 comm="/usr/libexec/xdg-desktop-portal")
+(xdg-desktop-portal-gtk:17389): Gtk-WARNING **: 11:57:52.014: cannot open display: 
+dbus-daemon[17303]: [session uid=0 pid=17303] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:52.016: Failed to create dynamic_launcher proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+(/usr/libexec/xdg-desktop-portal:17341): xdg-desktop-portal-WARNING **: 11:57:52.016: No skeleton to export
+dbus-daemon[17303]: [session uid=0 pid=17303] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[17336]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=0 pid=17327 comm="/usr/bin/tessella /tmp/tessella-starts-IX0IUn/vaul")
+dbus-daemon[17336]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+start 1: ok 3516 ms 
+start 2: ok 2027 ms 
+start 3: ok 1878 ms 
+start 4: ok 1912 ms 
+start 5: ok 1836 ms 
+start 6: ok 1922 ms 
+start 7: ok 1954 ms 
+start 8: ok 1919 ms 
+start 9: ok 2154 ms 
+start 10: ok 1793 ms 
+start 11: ok 1984 ms 
+start 12: ok 1977 ms 
+start 13: ok 1914 ms 
+start 14: ok 1925 ms 
+start 15: ok 1823 ms 
+start 16: ok 1938 ms 
+start 17: ok 1830 ms 
+start 18: ok 1978 ms 
+start 19: ok 1782 ms 
+start 20: ok 1862 ms 
+start 21: ok 1885 ms 
+start 22: ok 1763 ms 
+start 23: ok 1830 ms 
+start 24: ok 1930 ms 
+start 25: ok 1805 ms 
+start 26: ok 1771 ms 
+start 27: ok 1818 ms 
+start 28: ok 1789 ms 
+start 29: ok 1849 ms 
+start 30: ok 1830 ms 
+start 31: ok 1825 ms 
+start 32: ok 1801 ms 
+start 33: ok 1773 ms 
+start 34: ok 1850 ms 
+start 35: ok 1794 ms 
+start 36: ok 1780 ms 
+start 37: ok 1796 ms 
+start 38: ok 1792 ms 
+start 39: ok 1753 ms 
+start 40: ok 1835 ms 
+start 41: ok 1818 ms 
+start 42: ok 1766 ms 
+start 43: ok 1898 ms 
+start 44: ok 1890 ms 
+start 45: ok 1853 ms 
+start 46: ok 1831 ms 
+start 47: ok 1829 ms 
+start 48: ok 1888 ms 
+start 49: ok 1879 ms 
+start 50: ok 1961 ms 
+{"app":"/usr/bin/tessella","starts":50,"viaDriver":false,"kill":false,"failed":0,"medianMs":1849,"p95Ms":2027,"maxMs":3516,"failures":[]}

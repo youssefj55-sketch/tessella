@@ -921,3 +921,25 @@ Point de reprise (dans cet ordre) :
    24.04 et 26.04 vierges (installation, mise à jour, purge), lintian.
 3. Captures finales sombre et clair (`ui/e2e/polish.mjs`, plans hover, focus et
    nothing-open ajoutés, pas encore lancés), PROGRESS.md, rapport final.
+
+## Liste du 17 déc. : terminée (18 déc. 2026)
+
+Reprise le 18 déc. à 10 h 44 sur le mot de l'utilisateur. Les neuf points sont faits ;
+le détail et les preuves sont dans REALITY_CHECK.md (section 9) et BENCHMARK_REPORT.md.
+
+- Point 8 : recherche sur 100 000 notes, pire médiane 28 ms (objectif < 50 ms atteint) ;
+  graphe mesuré à 10 000 et 100 000 nœuds (60 i/s non atteint sans GPU) ; démarrage,
+  RAM et frappe non atteints, avec les planchers de WebKitGTK mesurés. README réduit aux
+  faits vérifiés.
+- Point 9 : télémétrie (aucune connexion réseau), ouverture depuis Fichiers par
+  `gio open`, thème GTK, ROADMAP.md. Défaut trouvé pendant les captures et corrigé
+  (`f823084`) : les alias passaient sous les notes mal assorties dans les suggestions de
+  lien, et la liste était en police à chasse fixe. Paquet 0.1.2 construit et installé :
+  58/58 e2e, 7/7 parcours, 50/50 démarrages à froid, 22 écrans × 2 thèmes. Paquets
+  amd64 réussis sur Ubuntu 24.04 et 26.04 vierges ; arm64 en émulation seulement
+  (construit au commit `f138875`, avant la correction des alias).
+
+Reste ouvert (ROADMAP.md, « Après le 18 déc. 2026 ») : objectifs de démarrage, RAM,
+frappe et graphe ; Wayland ; notifications sur un vrai bureau ; choix d'un dossier dans
+la boîte « Ouvrir un autre coffre » ; mesures sur vrai matériel arm64 ; paquet arm64 à
+reconstruire avec la correction des alias.

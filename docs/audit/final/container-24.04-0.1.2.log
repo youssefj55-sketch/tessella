@@ -1,0 +1,26 @@
+
+== System: Ubuntu 24.04.5 LTS (amd64)
+debconf: delaying package configuration, since apt-utils is not installed
+
+== Install
+debconf: delaying package configuration, since apt-utils is not installed
+Status: install ok installed
+Version: 0.1.0
+tessella 0.1.0
+Usage: tessella [OPTION]... [FILE|FOLDER|LINK]
+desktop entry, MIME type, icons and manual page in place
+
+== Launch on a vault (virtual screen)
+     0x200003 "Tessella": ("tessella" "Tessella")  1200x800+0+0  +0+0
+     0x200001 "tessella": ("tessella" "Tessella")  10x10+10+10  +10+10
+window shown, vault opened, vault files unchanged
+
+== Upgrade
+debconf: delaying package configuration, since apt-utils is not installed
+Version: 0.1.2
+tessella 0.1.0
+
+== Remove
+no file left behind
+
+== PASS on Ubuntu 24.04.5 LTS

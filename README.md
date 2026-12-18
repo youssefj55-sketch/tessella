@@ -80,12 +80,15 @@ Il n'y a pas encore de dépôt APT public : le paquet se construit localement (v
 ci-dessous), puis :
 
 ```sh
-sudo apt install ./target/deb/tessella_0.1.0_amd64.deb
+sudo apt install ./target/deb/tessella_0.1.2_amd64.deb
 ```
 
 Le paquet vise Ubuntu 24.04 et 26.04, en amd64 et arm64. Il installe le binaire, l'entrée
 de bureau, les icônes, la page de manuel (`man tessella`) et la fiche AppStream, sans
 script de maintenance ; `sudo apt purge tessella` ne laisse rien derrière lui.
+Installation, mise à jour et désinstallation ont été essayées sur Ubuntu 24.04 et 26.04
+vierges, en amd64, et en arm64 émulé seulement (journaux et détails :
+[REALITY_CHECK.md, section 9.3](REALITY_CHECK.md)).
 
 Le script [`packaging/apt-repo.sh`](packaging/apt-repo.sh) produit un dépôt APT signé
 avec la clé que vous lui donnez (voir [packaging/README.md](packaging/README.md)).

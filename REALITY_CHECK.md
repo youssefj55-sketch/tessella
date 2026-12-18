@@ -384,6 +384,12 @@ de chaque fonction **à la fin du travail**, vérifié sur le paquet
 `target/deb/tessella_0.1.0_amd64.deb` installé par `apt install` dans `/usr/bin/tessella`
 (Ubuntu 24.04.5, 4 cœurs, 16 Gio, sans GPU, X11 virtuel Xvfb).
 
+Le 18 déc., un défaut vu en faisant les captures (un alias bien assorti passait sous une
+note mal assortie dans les suggestions de lien) a été corrigé au commit `f823084`. Le
+paquet `target/deb/tessella_0.1.2_amd64.deb` (SHA-256 `83e25e01e20fa264…`) a alors été
+installé, et les preuves de la liste ci-dessous refaites sur lui (section 9.3). Les
+statuts restent les mêmes.
+
 Preuves, toutes produites sur ce binaire installé :
 
 - **e2e** : `node ui/e2e/run.mjs /usr/bin/tessella`, 58 tests. Journal :
@@ -413,7 +419,7 @@ Preuves, toutes produites sur ce binaire installé :
 | Nouvelle note (Ctrl+N, palette) | RÉELLE | e2e : new note (Ctrl+N)…, Ctrl+K: one bar… (défaut 1 corrigé) | — |
 | Chercher (plein texte, opérateurs, requête expliquée) | RÉELLE | e2e : search finds text… ; parcours 6 | — |
 | Suivre un lien, revenir | RÉELLE | e2e : clicking a wikilink… | — |
-| Suggestion de liens à la frappe de `[[`, alias compris | RÉELLE | e2e : typing [[ suggests notes and aliases… (insère `[[Accueil\|Home]]`) | — |
+| Suggestion de liens à la frappe de `[[`, alias compris | RÉELLE (18 déc.) | e2e : typing [[ suggests notes and aliases… ; capture `alias` (sombre et clair) : « Home → Accueil » en tête pour `[[Hom`, Entrée écrit `[[Accueil\|Home]]` dans le fichier ([alias.json](docs/audit/final/shots/alias.json)) ; test `ui/tests/complete.test.ts` | Jusqu'au 18 déc., les alias étaient listés après toutes les notes, même mal assorties : corrigé (`f823084`) |
 | Alias | RÉELLE | même test ; e2e : a link shows the note's name… | — |
 | Lien affiché par le nom de la note, chemin en infobulle | RÉELLE | e2e : a link shows the note's name, its path in the tooltip, the file unchanged | — |
 | Rétroliens, mentions non liées | RÉELLE | e2e : backlinks and unlinked mentions… | — |
@@ -475,6 +481,8 @@ Preuves, toutes produites sur ce binaire installé :
 | Notifications du bureau | NON VÉRIFIÉE | test Rust contre un faux serveur `org.freedesktop.Notifications` | Pas de session de bureau réelle ; retiré du README |
 | Aucune télémétrie | RÉELLE | 9.1 | — |
 | Ouvrir un autre coffre (boîte de dialogue) | NON VÉRIFIÉE | 9.1 | La boîte de dialogue s'ouvre ; le choix d'un dossier n'a pas pu être piloté sous Xvfb |
+| Paquet .deb amd64 : installer, mettre à jour, désinstaller | RÉELLE | 9.3 : Ubuntu 24.04.5 et 26.04.1 vierges (conteneurs), lintian sans erreur ni avertissement | — |
+| Paquet .deb arm64 : installer, mettre à jour, désinstaller | RÉELLE en émulation | 9.3 : Ubuntu 24.04.5 et 26.04.1 vierges, arm64 émulé par qemu | Aucun essai ni aucune mesure de performance sur du vrai matériel arm64 |
 | Ouvrir un dossier comme coffre (ligne de commande, argument) | RÉELLE | e2e : opens the vault from a file argument | — |
 | Suivre le thème clair ou sombre du système | RÉELLE | 9.1 | Testé avec le réglage de GTK ; le réglage de GNOME par le portail n'a pas été testé (pas de session GNOME) |
 
@@ -516,3 +524,35 @@ Le README n'affirme plus que ce qui est vérifié ci-dessus :
 
 La fonction de notification reste dans l'application (elle ne fait rien sans serveur de
 notifications) ; sa vérification sur un vrai bureau est dans ROADMAP.md, avec Wayland.
+
+### 9.3 Paquets et preuves refaites sur 0.1.2 (18 déc. 2026)
+
+Sur `/usr/bin/tessella` installé depuis `tessella_0.1.2_amd64.deb` (commit `f823084`) :
+
+- **e2e** : 58 tests sur 58 au premier passage
+  ([journal](docs/audit/final/e2e-deb-0.1.2.log)).
+- **parcours** : 7 sur 7 ([résultats](docs/audit/final/journeys-deb-0.1.2.json),
+  [journal](docs/audit/final/journeys-deb-0.1.2.log)).
+- **démarrages** : 50 démarrages à froid consécutifs, 50 réussis, aucun blocage
+  ([relevé](bench-results/startup/starts-50-deb-0.1.2.txt)). Un conteneur arm64 émulé
+  tournait en même temps : les durées (médiane 1 849 ms) ne servent pas de mesure de
+  vitesse ; celle-ci est dans BENCHMARK_REPORT.md.
+- **captures** : 22 écrans en sombre et en clair, même note, aucun menu resté ouvert sauf
+  la capture `menu` elle-même ([docs/audit/final/shots/](docs/audit/final/shots/)) ;
+  aucune boîte ne défile de côté ([overflow.json](docs/audit/final/shots/overflow.json)).
+
+Installation, mise à jour et désinstallation, chacune dans un conteneur Ubuntu vierge
+(`packaging/test-deb-container.sh`) : installation par `apt install`, vérification de
+l'entrée de bureau, du type MIME, des icônes et de la page de manuel, lancement sur un
+coffre sous Xvfb, coffre inchangé, mise à jour vers la version suivante, `apt purge`,
+plus aucun fichier du paquet sur le disque. lintian : aucune erreur, aucun avertissement.
+
+| Paquet | Ubuntu 24.04.5 | Ubuntu 26.04.1 |
+|---|---|---|
+| amd64, 0.1.0 → 0.1.2 | réussi ([journal](docs/audit/final/container-24.04-0.1.2.log)) | réussi ([journal](docs/audit/final/container-26.04-0.1.2.log)) |
+| amd64, 0.1.0 → 0.1.1 (17-18 déc.) | réussi ([journal](docs/audit/final/container-24.04.log)) | réussi ([journal](docs/audit/final/container-26.04.log)) |
+| arm64 émulé (qemu), 0.1.0 → 0.1.1 | réussi ([journal](docs/audit/final/container-24.04-arm64.log)) | ARM64_2604 |
+
+Les paquets arm64 ont été construits par compilation croisée au commit `f138875`, avant
+la correction des suggestions d'alias (`f823084`, interface seulement). arm64 n'a été
+essayé qu'en émulation : aucune mesure de performance sur du vrai matériel arm64.
