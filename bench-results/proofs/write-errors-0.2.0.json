@@ -1,0 +1,64 @@
+{
+  "app": "/usr/bin/tessella",
+  "date": "2026-12-18T17:11:30.426Z",
+  "results": [
+    {
+      "name": "disk full (ENOSPC)",
+      "ok": true,
+      "ms": 7426,
+      "details": {
+        "message": "Journal is not saved: the disk is full. Your text stays open and is kept outside the vault; Tessella tries again by itself.",
+        "keptIn": "runtime",
+        "failedForMs": 5517,
+        "savedAfterMendMs": 806
+      }
+    },
+    {
+      "name": "read-only file system (EROFS)",
+      "ok": true,
+      "ms": 7212,
+      "details": {
+        "message": "Journal is not saved: its folder is read-only. Your text stays open and is kept outside the vault; Tessella tries again by itself.",
+        "keptIn": "data",
+        "failedForMs": 5452,
+        "savedAfterMendMs": 907
+      }
+    },
+    {
+      "name": "permission refused (EACCES)",
+      "ok": true,
+      "ms": 7124,
+      "details": {
+        "message": "Journal is not saved: permission to write it was refused. Your text stays open and is kept outside the vault; Tessella tries again by itself.",
+        "keptIn": "data",
+        "failedForMs": 5347,
+        "savedAfterMendMs": 906
+      }
+    },
+    {
+      "name": "note deleted while it is edited",
+      "ok": true,
+      "ms": 2432,
+      "details": {
+        "keptIn": "data",
+        "writtenBack": true
+      }
+    },
+    {
+      "name": "app killed while the disk is full, started again with room",
+      "ok": true,
+      "ms": 2676,
+      "details": {
+        "message": "Text that could not be saved last time was written back: Journal"
+      }
+    },
+    {
+      "name": "the other note was never touched",
+      "ok": true,
+      "ms": 0,
+      "details": {
+        "sha256": "e8e79605b6fb4e49c601479a99676728b349e8e71f39e9c4fc33f59f3be00d63"
+      }
+    }
+  ]
+}

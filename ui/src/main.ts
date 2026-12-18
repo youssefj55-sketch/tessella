@@ -6,9 +6,9 @@ import { App, type Platform } from "./app";
 import { installTooltips } from "./ui/tooltip";
 
 const platform: Platform = {
-  async pickFolder(title) {
+  async pickFolder(title, defaultPath) {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const dir = await open({ directory: true, multiple: false, title });
+    const dir = await open({ directory: true, multiple: false, title, ...(defaultPath ? { defaultPath } : {}) });
     return typeof dir === "string" ? dir : null;
   },
   async pickSaveFile(title, name, ext) {

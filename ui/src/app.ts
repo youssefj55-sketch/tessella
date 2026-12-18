@@ -43,7 +43,7 @@ import { divider, MirrorView } from "./ui/mirror";
 import { bookmark, BookmarksPanel, moveInBookmarks, renameHeadingInBookmarks, toggleBookmark } from "./ui/bookmarks";
 
 export interface Platform {
-  pickFolder(title: string): Promise<string | null>;
+  pickFolder(title: string, defaultPath?: string): Promise<string | null>;
   /** Asks where to save a new file (`name` proposed, `ext` without the dot). Absent in tests. */
   pickSaveFile?(title: string, name: string, ext: string): Promise<string | null>;
   openUrl(url: string): Promise<void>;
@@ -896,7 +896,10 @@ export class App implements NoteHost, PanelHost {
   }
 
   async chooseVault(): Promise<void> {
-    const dir = await this.platform.pickFolder(t("welcome.open"));
+    // Start in the folder that holds the open vault (or the last one), so the
+    // dialog shows real folders rather than an empty "Recent" list.
+    const near = this.info?.root ?? this.settings.recentVaults[0]?.path;
+    const dir = await this.platform.pickFolder(t("welcome.open"), near ? dirname(near) || near : undefined);
     if (!dir) return;
     try {
       await this.openVault(dir);
