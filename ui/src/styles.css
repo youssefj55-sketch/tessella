@@ -1677,7 +1677,7 @@ button.empty-find kbd {
 }
 
 /* The hint of an empty note: quiet, and never taken for text. */
-.cm-placeholder {
+.cm-editor.cm-editor .cm-placeholder {
   color: var(--text-muted);
   pointer-events: none;
 }
@@ -3297,7 +3297,8 @@ button:disabled:hover {
   border: none;
   background: none;
   color: var(--text-muted);
-  font-family: var(--font-mono);
+  display: inline-flex;
+  padding: var(--space-1);
   cursor: pointer;
   opacity: 0;
   /* Above the drawn block, which comes after it and may scroll or zoom. */

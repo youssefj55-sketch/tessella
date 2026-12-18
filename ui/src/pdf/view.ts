@@ -10,6 +10,7 @@ import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy } fr
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { t } from "../i18n";
 import { clear, h } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { addHighlight, companionPath, type Highlight, locate, newCompanion, normalize, parseHighlights, removeHighlight } from "./annotations";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -52,8 +53,8 @@ export class PdfView {
     private url: string,
     private host: PdfHost,
   ) {
-    const out = h("button", { type: "button", class: "icon", "aria-label": t("pdf.zoomOut"), title: t("pdf.zoomOut") }, "−");
-    const inn = h("button", { type: "button", class: "icon", "aria-label": t("pdf.zoomIn"), title: t("pdf.zoomIn") }, "+");
+    const out = h("button", { type: "button", class: "icon", "aria-label": t("pdf.zoomOut"), title: t("pdf.zoomOut") }, icon("zoomOut"));
+    const inn = h("button", { type: "button", class: "icon", "aria-label": t("pdf.zoomIn"), title: t("pdf.zoomIn") }, icon("zoomIn"));
     out.addEventListener("click", () => void this.setZoom(-1));
     inn.addEventListener("click", () => void this.setZoom(1));
     this.markButton.disabled = true;

@@ -3,6 +3,7 @@
 
 import { t } from "../i18n";
 import { h } from "./dom";
+import { icon, type IconName } from "./icons";
 
 export const MIN_SCALE = 0.25;
 export const MAX_SCALE = 8;
@@ -39,14 +40,14 @@ export function zoomable(content: Element, label: string): HTMLElement {
     const r = frame.getBoundingClientRect();
     apply(zoomAt(s, factor, r.width / 2, r.height / 2));
   };
-  const btn = (text: string, name: string, run: () => void) => h("button", { type: "button", class: "icon", title: name, "aria-label": name, onclick: run }, text);
+  const btn = (glyph: IconName, name: string, run: () => void) => h("button", { type: "button", class: "icon", title: name, "aria-label": name, onclick: run }, icon(glyph));
   const bar = h(
     "div",
     { class: "zoom-bar" },
-    btn("−", t("zoom.out"), () => centre(1 / 1.25)),
+    btn("zoomOut", t("zoom.out"), () => centre(1 / 1.25)),
     level,
-    btn("+", t("zoom.in"), () => centre(1.25)),
-    btn("⟲", t("zoom.reset"), () => apply({ scale: 1, x: 0, y: 0 })),
+    btn("zoomIn", t("zoom.in"), () => centre(1.25)),
+    btn("fit", t("zoom.reset"), () => apply({ scale: 1, x: 0, y: 0 })),
   );
   frame.addEventListener(
     "wheel",

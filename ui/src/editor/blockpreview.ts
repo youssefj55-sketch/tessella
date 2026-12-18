@@ -5,6 +5,7 @@
 import { type EditorState, Facet, type Range, StateField, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { t } from "../i18n";
+import { icon } from "../ui/icons";
 import { toggleTaskLine } from "../ui/tql";
 import { mapBlocks, structureKept } from "./blockmap";
 
@@ -136,7 +137,7 @@ class BlockWidget extends WidgetType {
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "cm-query-edit";
-    edit.textContent = "</>";
+    edit.append(icon("source", 14));
     edit.title = t("tql.edit");
     edit.setAttribute("aria-label", t("tql.edit"));
     const body = document.createElement("div");

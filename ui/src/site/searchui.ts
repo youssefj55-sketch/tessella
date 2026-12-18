@@ -4,6 +4,7 @@
 import { loadScript, siteRoot } from "./load";
 import { prepare, search, shardFile, shardKey, snippet, terms, wordHits, type Doc, type WordShard } from "./text";
 import { strings } from "./strings";
+import { icon } from "../ui/icons";
 
 let docs: Doc[] | null = null;
 const wordCache = new Map<string, Set<number>>();
@@ -62,7 +63,8 @@ export function setupSearch(): void {
   input.setAttribute("aria-controls", "search-results");
   input.setAttribute("aria-autocomplete", "list");
   input.autocomplete = "off";
-  const close = el("button", "search-close", "×");
+  const close = el("button", "search-close");
+  close.append(icon("close"));
   close.type = "button";
   close.setAttribute("aria-label", s.searchClose);
   const status = el("p", "search-status");
