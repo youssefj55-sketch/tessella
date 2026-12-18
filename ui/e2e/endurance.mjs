@@ -22,7 +22,7 @@
 //   timeout 30000 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" \
 //     node ui/e2e/endurance.mjs [path/to/tessella] [out-dir]
 //
-// DURATION_MIN (default 480) sets the length; WD_PORT another WebDriver port;
+// DURATION_MIN (default 480) sets the length (touch OUT/STOP to end sooner); WD_PORT another WebDriver port;
 // SYNC_SERVER the tessella-sync-server binary; SEED the random seed.
 
 import { execFileSync, spawn } from "node:child_process";
@@ -353,7 +353,9 @@ try {
     [6, "sync-a", syncNowA],
   ];
   const total = ops.reduce((s, o) => s + o[0], 0);
-  while (Date.now() - t0 < durationMs) {
+  // A file named STOP in the output folder ends the run early, through the
+  // same final sync and comparison as a run that reached its length.
+  while (Date.now() - t0 < durationMs && !existsSync(join(out, "STOP"))) {
     if (Date.now() >= nextKill) {
       await killA();
       counts["kill-a"] = (counts["kill-a"] ?? 0) + 1;

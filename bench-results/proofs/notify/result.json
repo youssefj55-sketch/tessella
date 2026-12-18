@@ -1,0 +1,42 @@
+{
+  "app": "/home/user/tessella/target/release/tessella",
+  "checks": {
+    "real daemon owns the name": {
+      "ok": true,
+      "serverInformation": "('Notification Daemon', 'GNOME', '3.20.0', '1.2')",
+      "ownerPid": 6551,
+      "ownerCmd": "/usr/lib/notification-daemon/notification-daemon"
+    },
+    "first sync sends nothing": {
+      "ok": true,
+      "calls": 0
+    },
+    "focused: no notification": {
+      "ok": true,
+      "hasFocus": true,
+      "state": "Last sync failed Dec 18, 2026, 6:03 PM",
+      "calls": 0
+    },
+    "unfocused: one notification, answered by the daemon": {
+      "ok": true,
+      "hasFocus": false,
+      "calls": 1,
+      "appName": "Tessella",
+      "strings": [
+        "Tessella",
+        "org.tessella.Tessella",
+        "Tessella could not sync this vault",
+        "http://127.0.0.1:26062: io: Connection refused (os error 111)",
+        "urgency",
+        "desktop-entry",
+        "org.tessella.Tessella"
+      ],
+      "replyId": 1,
+      "popupWindows": 1
+    },
+    "popup on screen": {
+      "ok": true,
+      "popupWindows": 1
+    }
+  }
+}

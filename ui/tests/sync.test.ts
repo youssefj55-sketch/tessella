@@ -89,6 +89,23 @@ describe("sync panel", () => {
     expect(p.el.querySelector("textarea")!.value).toBe("TSL1-abc");
   });
 
+  it("keeps a status pushed while the set-up call was answering", async () => {
+    let p: SyncPanel | null = null;
+    const done = on(run());
+    ({ p } = panel(off, (cmd) => {
+      if (cmd !== "sync_create") return null;
+      // The first cycle finishes before the set-up call's answer arrives.
+      p!.update(done);
+      return on(null);
+    }));
+    await p.refresh();
+    button(p.el, "Set up sync for this vault").click();
+    p.el.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await tick();
+    expect(p.el.textContent).not.toContain("Not synced yet");
+    expect(p.el.textContent).toContain("Synced");
+  });
+
   it("explains a failed join in the user's language and keeps the form", async () => {
     const { p, calls } = panel(off, (cmd) => (cmd === "sync_join" ? { code: "wrong_passphrase", message: "wrong passphrase" } : null));
     setLanguage("fr");

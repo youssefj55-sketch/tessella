@@ -60,6 +60,8 @@ export class SyncPanel implements Panel {
   private intro: SyncIntro | null = null;
   private busy = false;
   private seq = 0;
+  /** Statuses pushed by the sync thread so far. */
+  private pushes = 0;
   constructor(
     private host: PanelHost,
     private beforeSync: () => Promise<void>,
@@ -71,6 +73,7 @@ export class SyncPanel implements Panel {
 
   /** A status pushed by the sync thread. */
   update(status: SyncStatus): void {
+    this.pushes++;
     if (this.intro) this.intro.status = status;
     if (this.mode === "status" && this.el.isConnected) this.render();
   }
@@ -145,10 +148,13 @@ export class SyncPanel implements Panel {
       ok.disabled = true;
       ok.textContent = t("sync.working");
       error.hidden = true;
+      const pushes = this.pushes;
       void run()
         .then((status) => {
           this.mode = "status";
-          if (this.intro) this.intro.status = status;
+          // The first cycle starts while the set-up call returns: a status
+          // pushed meanwhile is newer than the one this call answers with.
+          if (this.intro && (pushes === this.pushes || !this.intro.status.configured)) this.intro.status = status;
           this.render();
         })
         .catch((err: unknown) => {
