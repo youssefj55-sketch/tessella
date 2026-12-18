@@ -1,15 +1,15 @@
 {
-  "date": "2026-12-18T16:39:05.738Z",
+  "date": "2026-12-18T16:45:53.916Z",
   "results": [
     {
       "name": "opens the vault from a file argument",
       "ok": true,
-      "ms": 486
+      "ms": 494
     },
     {
       "name": "git: create a repository, commit, and synchronise with another clone",
       "ok": true,
-      "ms": 2867
+      "ms": 2960
     }
   ]
 }

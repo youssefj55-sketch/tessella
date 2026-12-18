@@ -2111,7 +2111,7 @@ export class App implements NoteHost, PanelHost {
 
   async newNote(folder?: string): Promise<void> {
     if (!this.info) return;
-    const dir = folder ?? dirname(this.activeTab?.view.path ?? "");
+    const dir = folder ?? (this.vaultSet?.newNotesFolder || dirname(this.activeTab?.view.path ?? ""));
     const path = await api.uniquePath(dir, t("note.untitled"), "md");
     await api.createNote(path, "");
     await this.reloadListing();
