@@ -1,0 +1,114 @@
+{
+  "app": "/home/user/tessella/target/release/tessella",
+  "parts": {
+    "mutter": {
+      "starts on Wayland, with no X display": {
+        "ok": true,
+        "pid": "3818"
+      },
+      "pointer reaches the page": {
+        "ok": true,
+        "compositorToPage": [
+          0,
+          0
+        ]
+      },
+      "typing through the compositor": {
+        "ok": true,
+        "tail": " ligne.Ecrit sous Wayland : ca marche (100 %), ou ? [[lien]]"
+      },
+      "palette opens with Ctrl+K and closes with Escape": {
+        "ok": true
+      },
+      "right-click menu opens and closes": {
+        "ok": true,
+        "items": 7
+      },
+      "drag and drop a note onto a folder": {
+        "ok": true,
+        "events": [
+          "dragstart",
+          "dragenter",
+          "dragenter",
+          "dragover",
+          "dragenter",
+          "dragenter",
+          "dragenter",
+          "dragenter",
+          "dragenter",
+          "dragenter",
+          "drop"
+        ]
+      },
+      "copy in the app, read by wl-paste": {
+        "ok": true,
+        "got": "copie-wayland-42"
+      },
+      "wl-copy, then paste in the app": {
+        "ok": true,
+        "tail": "liencopie-wayland-42texte venu de wl-copy : déjà été, ça, où"
+      },
+      "second window opens on the same vault": {
+        "ok": true,
+        "windows": 2
+      },
+      "what was typed is on disk": {
+        "ok": true
+      },
+      "compositorLog": [
+        "Window manager warning: Failed to set environment variable WAYLAND_DISPLAY for gnome-session: GDBus.Error:org.freedesktop.DBus.Error.NameHasNoOwner: Name \"org.gnome.SessionManager\" does not exist",
+        "(mutter:3782): libmutter-CRITICAL **: 17:52:00.420: meta_window_set_stack_position_no_sync: assertion 'window->stack_position >= 0' failed",
+        "(mutter:3782): libmutter-CRITICAL **: 17:52:00.434: meta_window_set_stack_position_no_sync: assertion 'window->stack_position >= 0' failed"
+      ]
+    },
+    "weston 200 %": {
+      "page at 200 % (devicePixelRatio 2)": {
+        "ok": true,
+        "dpr": 2,
+        "overflowX": false,
+        "overflowY": false,
+        "inner": [
+          1280,
+          800
+        ],
+        "over": [
+          "wc wc-close",
+          "wc wc-minimize",
+          "wc wc-maximize"
+        ]
+      },
+      "nothing wider or taller than the window": {
+        "ok": true,
+        "dpr": 2,
+        "overflowX": false,
+        "overflowY": false,
+        "inner": [
+          1280,
+          800
+        ],
+        "over": [
+          "wc wc-close",
+          "wc wc-minimize",
+          "wc wc-maximize"
+        ]
+      },
+      "graph drawn at full density": {
+        "ok": true,
+        "graph": [
+          {
+            "css": 968,
+            "px": 1936,
+            "cls": "graph-gl"
+          },
+          {
+            "css": 968,
+            "px": 1936,
+            "cls": "graph-labels"
+          }
+        ]
+      }
+    }
+  },
+  "ok": true,
+  "failed": []
+}
