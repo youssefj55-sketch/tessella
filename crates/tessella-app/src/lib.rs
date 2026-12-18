@@ -298,7 +298,7 @@ fn take_pending_open(state: State<'_, AppState>) -> Res<Option<(String, Option<S
 /// Only a fixed set of labels is accepted.
 #[tauri::command]
 fn bench_mark(label: String) {
-    if std::env::var_os("TESSELLA_BENCH").as_deref() != Some(std::ffi::OsStr::new("1")) {
+    if !bench_on() {
         return;
     }
     if matches!(label.as_str(), "editable") {
@@ -307,6 +307,45 @@ fn bench_mark(label: String) {
         let _ = writeln!(out, "tessella-bench {label} {}", now_ms());
         let _ = out.flush();
     }
+}
+
+fn bench_on() -> bool {
+    std::env::var_os("TESSELLA_BENCH").as_deref() == Some(std::ffi::OsStr::new("1"))
+}
+
+/// For scripts/bench/user-machine.sh: with `TESSELLA_BENCH=1` and
+/// `TESSELLA_BENCH_RUN=user`, the page runs its own measurements (typing in
+/// the open note, the graph) and hands them to `bench_report`. Nothing
+/// otherwise.
+#[tauri::command]
+fn bench_run() -> Option<String> {
+    if !bench_on() {
+        return None;
+    }
+    match std::env::var("TESSELLA_BENCH_RUN").as_deref() {
+        Ok("user") => Some("user".into()),
+        _ => None,
+    }
+}
+
+/// Prints the page's measurements as one line `tessella-bench-report <json>`
+/// on standard output (with `TESSELLA_BENCH=1` only). The text must be a JSON
+/// object; anything else is dropped.
+#[tauri::command]
+fn bench_report(json: String) {
+    if !bench_on() || json.len() > 1_000_000 {
+        return;
+    }
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else {
+        return;
+    };
+    if !v.is_object() {
+        return;
+    }
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "tessella-bench-report {v}");
+    let _ = out.flush();
 }
 
 /// Gives the window frame the light or dark variant of the app's theme.
@@ -1689,6 +1728,8 @@ pub fn run() {
             take_pending_uri,
             window_theme,
             bench_mark,
+            bench_run,
+            bench_report,
             audio_arm,
             export_pdf,
             settings_get,

@@ -1,0 +1,133 @@
+{
+  "tool": "scripts/bench/user-machine.sh 1",
+  "date": "2026-12-18T17:46:04+00:00",
+  "system": {
+    "x_display": ":103",
+    "os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.18.44-fc-v2836",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": "4",
+    "mem_kib": "16473144",
+    "text_scaling": "1.0",
+    "pkg_tessella": "0.2.0",
+    "pkg_libwebkit2gtk-4.1-0": "2.52.6-0ubuntu0.24.04.2",
+    "pkg_libgtk-3-0t64": "3.24.41-4ubuntu1.3",
+    "pkg_libgl1-mesa-dri": "25.2.8-0ubuntu0.24.04.5",
+    "pkg_mesa-vulkan-drivers": "25.2.8-0ubuntu0.24.04.5",
+    "gpus": []
+  },
+  "vault": {
+    "notes": 1000,
+    "longNoteLines": 10000,
+    "links": 6137
+  },
+  "startupMs": {
+    "runs": [
+      2573,
+      1713
+    ],
+    "first": 2573,
+    "medianOfOthers": 1713,
+    "method": "launch to the first note on screen and editable (two frames after its editor exists); the first run builds the index, the others reuse it; files are in the system's cache after the first run"
+  },
+  "memory": {
+    "atRest": {
+      "mib": 442.7,
+      "processes": [
+        {
+          "name": "tessella",
+          "pssMiB": 106.4
+        },
+        {
+          "name": "WebKitWebProces",
+          "pssMiB": 322.2
+        },
+        {
+          "name": "WebKitNetworkPr",
+          "pssMiB": 14.2
+        }
+      ]
+    },
+    "afterTypingAndGraph": {
+      "mib": 541.8,
+      "processes": [
+        {
+          "name": "tessella",
+          "pssMiB": 119.3
+        },
+        {
+          "name": "WebKitWebProces",
+          "pssMiB": 408.2
+        },
+        {
+          "name": "WebKitNetworkPr",
+          "pssMiB": 14.3
+        }
+      ]
+    },
+    "method": "PSS of the app and the processes it started, 10 s after the long note opened, then 5 s after the graph measurements"
+  },
+  "inApp": {
+    "graph": {
+      "camera": {
+        "drawP50": 8,
+        "drawP95": 14,
+        "fps": 25.76907710747103,
+        "frames": 129,
+        "glP50": 8,
+        "intervalP95": 51,
+        "labelsP50": 0.999999999992724,
+        "lineScale": 0.35,
+        "seconds": 5.006
+      },
+      "gl": {
+        "renderer": "Apple GPU",
+        "version": "WebGL 2.0"
+      },
+      "moving": {
+        "drawP50": 9,
+        "drawP95": 13,
+        "fps": 24.55089820359285,
+        "frames": 123,
+        "glP50": 8,
+        "intervalP95": 53,
+        "labelsP50": 1,
+        "lineScale": 0.35,
+        "seconds": 5.009999999999993
+      },
+      "openMs": 715,
+      "renderer": "webgl2",
+      "size": {
+        "links": 6862,
+        "nodes": 1002
+      }
+    },
+    "typing": {
+      "firstFrameMs": {
+        "max": 48,
+        "mean": 17.4,
+        "n": 300,
+        "p50": 15,
+        "p95": 34,
+        "p99": 39
+      },
+      "keystrokes": 300,
+      "lines": 10001,
+      "method": "insertText in the editor, 10 per second, mid-note; insert to the second requestAnimationFrame (firstFrameMs: to the first)",
+      "ms": {
+        "max": 153,
+        "mean": 45.3,
+        "n": 300,
+        "p50": 42,
+        "p95": 68,
+        "p99": 78
+      }
+    },
+    "userAgent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+    "window": {
+      "devicePixelRatio": 1,
+      "height": 800,
+      "width": 1200
+    }
+  }
+}

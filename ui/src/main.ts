@@ -80,7 +80,7 @@ async function boot(): Promise<void> {
   const settings = await api.settingsGet();
   const app = new App(root, settings, platform);
   await app.start();
-  void markEditable();
+  void markEditable().then(async () => (await import("./benchrun")).benchRun());
 }
 
 /**

@@ -389,6 +389,8 @@ export const api = {
   windowTheme: (mode: "light" | "dark") => c<null>("window_theme", { mode }).then(() => undefined),
   takePendingUri: () => c<UriOutcome | null>("take_pending_uri"),
   benchMark: (label: string) => c<null>("bench_mark", { label }),
+  benchRun: () => c<string | null>("bench_run"),
+  benchReport: (json: string) => c<null>("bench_report", { json }),
   takePendingOpen: () => c<[string, string | null] | null>("take_pending_open"),
   settingsGet: () => c<Settings>("settings_get"),
   settingsSet: (settings: Settings) => c<Settings>("settings_set", { settings }),
