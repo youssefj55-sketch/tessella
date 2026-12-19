@@ -112,16 +112,37 @@ class InlineEmbedWidget extends WidgetType {
   }
 }
 
+/**
+ * Whether the line holds words besides the picture at from..to (its list
+ * marker, task box or quote marks aside): a picture among words would make
+ * the whole line as tall as itself.
+ */
+export function wordsAround(doc: { lineAt(pos: number): { from: number; text: string } }, from: number, to: number): boolean {
+  const line = doc.lineAt(from);
+  const rest = line.text.slice(0, from - line.from) + line.text.slice(to - line.from);
+  return rest
+    .replace(/^\s*(?:>\s*)*/, "")
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/, "")
+    .trim().length > 0;
+}
+
 class ImageWidget extends WidgetType {
-  constructor(readonly src: string, readonly alt: string, readonly vault: boolean, readonly width: number | null) {
+  constructor(
+    readonly src: string,
+    readonly alt: string,
+    readonly vault: boolean,
+    readonly width: number | null,
+    /** The line has words around the picture: it goes under them, on a row of its own. */
+    readonly inText = false,
+  ) {
     super();
   }
   override eq(o: ImageWidget): boolean {
-    return o.src === this.src && o.alt === this.alt && o.width === this.width;
+    return o.src === this.src && o.alt === this.alt && o.width === this.width && o.inText === this.inText;
   }
   toDOM(view: EditorView): HTMLElement {
     const img = document.createElement("img");
-    img.className = "cm-image";
+    img.className = this.inText ? "cm-image cm-image-in-text" : "cm-image";
     img.alt = this.alt;
     if (this.width) img.width = this.width;
     const host = view.state.facet(previewHost);
@@ -360,7 +381,7 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
             if (name === "Embed" && state.field(blockPreview, false) && isEmbedLine(doc.lineAt(node.from).text)) return false;
             if (name === "Embed" && IMAGE_EXT.test(target)) {
               const width = alias && /^\d+(x\d+)?$/.test(alias) ? parseInt(alias, 10) : null;
-              out.push(Decoration.replace({ widget: new ImageWidget(target, alias ?? target, true, width) }).range(node.from, node.to));
+              out.push(Decoration.replace({ widget: new ImageWidget(target, alias ?? target, true, width, wordsAround(doc, node.from, node.to)) }).range(node.from, node.to));
             } else if (name === "Embed" && target && state.facet(blockHost)) {
               out.push(Decoration.replace({ widget: new InlineEmbedWidget(doc.sliceString(node.from, node.to)) }).range(node.from, node.to));
             } else {
@@ -388,7 +409,7 @@ export function buildDecorations(state: EditorState, ranges: readonly { from: nu
               const remote = /^https?:/i.test(href);
               if (!remote || host?.remoteMedia()) {
                 const target = remote ? href : decodeURIComponent(href);
-                out.push(Decoration.replace({ widget: new ImageWidget(target, doc.sliceString(textFrom, textTo), !remote, null) }).range(node.from, node.to));
+                out.push(Decoration.replace({ widget: new ImageWidget(target, doc.sliceString(textFrom, textTo), !remote, null, wordsAround(doc, node.from, node.to)) }).range(node.from, node.to));
               }
               return false;
             }

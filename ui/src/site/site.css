@@ -159,8 +159,10 @@ button {
 .callout[data-callout="success"], .callout[data-callout="check"], .callout[data-callout="done"], .callout[data-callout="tip"] { border-color: #2e9b5a; background: color-mix(in srgb, #2e9b5a 10%, transparent); }
 .callout-title { font-weight: 600; }
 .callout-title[role="button"] { cursor: pointer; }
-.callout-title[role="button"]::before { content: "▾"; display: inline-block; margin-right: 6px; transition: transform 0.1s; }
-.callout.is-collapsed > .callout-title[role="button"]::before { transform: rotate(-90deg); }
+/* A chevron drawn with two borders (no glyph): down when open, right when folded. */
+.callout-title[role="button"]::before { content: ""; display: inline-block; width: 0.4em; height: 0.4em; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; margin: 0 0.6em 0.15em 0.1em; transform: rotate(45deg); transition: transform 0.1s; }
+.callout.is-collapsed > .callout-title[role="button"]::before { transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .callout-title[role="button"]::before { transition: none; } }
 .callout.is-collapsed > .callout-content { display: none; }
 .tql-error { color: var(--danger); border: 1px solid currentColor; border-radius: var(--radius); padding: 6px 10px; }
 .tql-group { margin: 1em 0 0.3em; }

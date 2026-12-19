@@ -51,7 +51,7 @@ export class GitPanel implements Panel {
     const where = repo.upstream
       ? t("git.tracking", { branch: repo.branch ?? t("git.detached"), upstream: repo.upstream })
       : t("git.localOnly", { branch: repo.branch ?? t("git.detached") });
-    const counts = repo.upstream && (repo.ahead || repo.behind) ? ` · ↑${repo.ahead} ↓${repo.behind}` : "";
+    const counts = repo.upstream && (repo.ahead || repo.behind) ? ` · ${t("git.aheadBehind", { ahead: repo.ahead, behind: repo.behind })}` : "";
     this.el.append(h("p", { class: "git-branch" }, where + counts));
 
     const msg = h("textarea", { rows: "2", placeholder: t("git.messagePlaceholder"), "aria-label": t("git.message") });

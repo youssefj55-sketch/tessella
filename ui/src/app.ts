@@ -115,6 +115,27 @@ interface Tab {
  * A side bar: one row of icon tabs for its main panels, then a "…" menu for the
  * others. A panel picked from the menu shows its name at the top.
  */
+/**
+ * A file found by the quick switcher or the palette, drawn the same in both:
+ * its icon, its name (a note's without ".md", another file's without its
+ * extension, which goes in a badge as in the file list), then its folder in
+ * grey, or for an alias the note it stands for.
+ */
+function fileHit(label: string, path: string, positions: number[], alias: boolean): HTMLElement {
+  const folder = alias ? null : dirname(path);
+  const note = /\.md$/i.test(path);
+  const name = alias ? label : note ? basename(label).replace(/\.md$/i, "") : shownName(label);
+  const skip = alias ? 0 : label.length - basename(label).length;
+  return h(
+    "span",
+    { class: "bar-item" },
+    icon(note ? "note" : /^(png|jpe?g|gif|webp|svg|bmp|avif)$/.test(extension(path)) ? "image" : "document"),
+    h("span", { class: "bar-label" }, highlighted(name, positions.map((p) => p - skip).filter((p) => p >= 0 && p < name.length))),
+    note ? null : typeBadge(path),
+    folder ? h("span", { class: "bar-path" }, folder) : alias ? h("span", { class: "bar-path" }, `→ ${path.replace(/\.md$/, "")}`) : null,
+  );
+}
+
 class Sidebar {
   readonly el: HTMLElement;
   /** The border to drag between this bar and the editor. */
@@ -2346,10 +2367,7 @@ export class App implements NoteHost, PanelHost {
       placeholder: t("switcher.placeholder"),
       footer: document.createTextNode(t("modal.footer")),
       items: async (q) => (q.trim() ? api.switcher(q, 50) : this.recentItems()),
-      render: (item) => {
-        const label = item.is_alias ? item.label : item.label.replace(/\.md$/, "");
-        return h("span", {}, highlighted(label, item.positions), item.is_alias ? h("span", { class: "muted" }, ` → ${item.path.replace(/\.md$/, "")}`) : null);
-      },
+      render: (item) => fileHit(item.label, item.path, item.positions, item.is_alias),
       empty: (q) => t("switcher.create", { name: q }),
       choose: (item, q, mod) => {
         if (item) void this.open(item.path, { newTab: mod });
@@ -2397,19 +2415,7 @@ export class App implements NoteHost, PanelHost {
       render: (item) => {
         if (item.kind === "command") return h("span", { class: "bar-item" }, icon("command"), h("span", { class: "bar-label" }, item.c.name()));
         if (item.kind === "create") return h("span", { class: "bar-item" }, icon("plus"), h("span", { class: "bar-label" }, t("palette.create", { name: item.name })));
-        const folder = item.alias ? null : dirname(item.path);
-        // A file that is not a note: its name without the extension, its type in a badge.
-        const note = /\.md$/i.test(item.path);
-        const name = item.alias ? item.label : note ? basename(item.label) : shownName(item.label);
-        const skip = item.alias ? 0 : item.label.length - basename(item.label).length;
-        return h(
-          "span",
-          { class: "bar-item" },
-          icon(note ? "note" : /^(png|jpe?g|gif|webp|svg|bmp|avif)$/.test(extension(item.path)) ? "image" : "document"),
-          h("span", { class: "bar-label" }, highlighted(name, item.positions.map((p) => p - skip).filter((p) => p >= 0 && p < name.length))),
-          note ? null : typeBadge(item.path),
-          folder ? h("span", { class: "bar-path" }, folder) : item.alias ? h("span", { class: "bar-path" }, `→ ${item.path.replace(/\.md$/, "")}`) : null,
-        );
+        return fileHit(item.label, item.path, item.positions, !!item.alias);
       },
       hint: (item) => (item.kind === "command" && commands.keysOf(item.c)[0] ? commands.keyLabel(commands.keysOf(item.c)[0]!) : null),
       empty: () => t("palette.nothing"),

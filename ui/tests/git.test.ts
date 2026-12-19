@@ -57,7 +57,7 @@ describe("git panel", () => {
   it("lists changes, opens a changed note and shows recent commits", async () => {
     const { p, opened } = panel({ available: true, repo });
     await p.refresh();
-    expect(p.el.querySelector(".git-branch")!.textContent).toBe("Branch main, follows origin/main · ↑1 ↓0");
+    expect(p.el.querySelector(".git-branch")!.textContent).toBe("Branch main, follows origin/main · 1 to send, 0 to receive");
     const lines = [...p.el.querySelectorAll<HTMLButtonElement>(".result-line")];
     expect(lines.map((b) => b.textContent)).toEqual(["M a.md", "R b.md → c.md", "D gone.md"]);
     expect(lines[2]!.disabled).toBe(true);
