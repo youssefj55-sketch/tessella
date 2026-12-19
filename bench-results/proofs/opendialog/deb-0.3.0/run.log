@@ -1,0 +1,210 @@
+dbus-daemon[4054]: [session uid=0 pid=4054] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.gtk.vfs.Daemon' requested by ':1.0' (uid=0 pid=4077 comm="mutter --x11 --replace --sm-disable")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.gtk.vfs.Daemon'
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.gtk.vfs.UDisks2VolumeMonitor' requested by ':1.6' (uid=0 pid=4159 comm="gio mount -l")
+
+(process:4164): GVFS-UDisks2-WARNING **: 19:08:40.652: Failed to connect to UDisks: Could not connect: No such file or directory
+
+(process:4164): GVFS-RemoteVolumeMonitorDaemon-WARNING **: 19:08:40.652: monitor says it's not supported
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.gtk.vfs.UDisks2VolumeMonitor'
+
+(process:4164): GVFS-RemoteVolumeMonitorDaemon-WARNING **: 19:08:40.656: monitor says it's not supported
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.gtk.vfs.GoaVolumeMonitor' requested by ':1.6' (uid=0 pid=4159 comm="gio mount -l")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.gtk.vfs.GoaVolumeMonitor'
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.gtk.vfs.GPhoto2VolumeMonitor' requested by ':1.6' (uid=0 pid=4159 comm="gio mount -l")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.gtk.vfs.GPhoto2VolumeMonitor'
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.gtk.vfs.MTPVolumeMonitor' requested by ':1.6' (uid=0 pid=4159 comm="gio mount -l")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.gtk.vfs.MTPVolumeMonitor'
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.gtk.vfs.AfcVolumeMonitor' requested by ':1.6' (uid=0 pid=4159 comm="gio mount -l")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.gtk.vfs.AfcVolumeMonitor'
+
+(gio mount:4159): GVFS-RemoteVolumeMonitor-WARNING **: 19:08:40.656: remote volume monitor with dbus name org.gtk.vfs.UDisks2VolumeMonitor is not supported
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.a11y.Bus' requested by ':1.14' (uid=0 pid=4213 comm="/usr/bin/tessella /tmp/tessella-opendialog-vASVys/")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[4224]: org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.16' (uid=0 pid=4213 comm="/usr/bin/tessella /tmp/tessella-opendialog-vASVys/")
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.portal.Documents' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.18' (uid=0 pid=4235 comm="/usr/libexec/xdg-document-portal")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.516: Choosing gtk.portal for org.freedesktop.impl.portal.Lockdown as a last-resort fallback
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.516: The preferred method to match portal implementations to desktop environments is to use the portals.conf(5) configuration file
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4253): Gtk-WARNING **: 19:08:41.527: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.539: Failed to create RealtimeKit proxy: Could not connect: No such file or directory
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.539: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.539: Choosing gtk.portal for org.freedesktop.impl.portal.FileChooser as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4258): Gtk-WARNING **: 19:08:41.548: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.549: Failed to create file chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.549: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.549: Choosing gtk.portal for org.freedesktop.impl.portal.AppChooser as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4260): Gtk-WARNING **: 19:08:41.559: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.561: Failed to create app chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.561: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.561: Choosing gtk.portal for org.freedesktop.impl.portal.Print as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4262): Gtk-WARNING **: 19:08:41.572: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.573: Failed to create print proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.573: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.573: Choosing gtk.portal for org.freedesktop.impl.portal.Notification as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4264): Gtk-WARNING **: 19:08:41.582: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.584: Failed to create notification proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.584: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.584: Choosing gtk.portal for org.freedesktop.impl.portal.Inhibit as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4266): Gtk-WARNING **: 19:08:41.593: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.595: Failed to create inhibit proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.595: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.595: Choosing gtk.portal for org.freedesktop.impl.portal.Access as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4268): Gtk-WARNING **: 19:08:41.603: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.605: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.605: No skeleton to export
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4270): Gtk-WARNING **: 19:08:41.614: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4272): Gtk-WARNING **: 19:08:41.625: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.626: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.626: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.628: Failed connect to PipeWire: Couldn't connect to PipeWire
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.628: Choosing gtk.portal for org.freedesktop.impl.portal.Account as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4275): Gtk-WARNING **: 19:08:41.637: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.638: Failed to create account proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.638: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.638: Choosing gtk.portal for org.freedesktop.impl.portal.Email as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4277): Gtk-WARNING **: 19:08:41.646: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.648: Failed to create email proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.648: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.648: Choosing gtk.portal for org.freedesktop.impl.portal.DynamicLauncher as a last-resort fallback
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=0 pid=4229 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:4279): Gtk-WARNING **: 19:08:41.657: cannot open display: 
+dbus-daemon[4054]: [session uid=0 pid=4054] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.658: Failed to create dynamic_launcher proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:4229): xdg-desktop-portal-WARNING **: 19:08:41.658: No skeleton to export
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[4224]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=0 pid=4213 comm="/usr/bin/tessella /tmp/tessella-opendialog-vASVys/")
+dbus-daemon[4224]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(process:4164): GVFS-RemoteVolumeMonitorDaemon-WARNING **: 19:08:42.977: monitor says it's not supported
+
+(tessella:4213): GVFS-RemoteVolumeMonitor-WARNING **: 19:08:42.978: remote volume monitor with dbus name org.gtk.vfs.UDisks2VolumeMonitor is not supported
+
+(tessella:4213): GVFS-WARNING **: 19:08:43.002: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-opendialog-vASVys/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:4213): GVFS-WARNING **: 19:08:43.005: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-opendialog-vASVys/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:4213): GVFS-WARNING **: 19:08:43.077: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-opendialog-vASVys/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+** (process:4375): WARNING **: 19:08:43.090: Error initializing Avahi: Daemon not running
+
+** (process:4368): WARNING **: 19:08:43.091: Couldn't create directory monitor on dns-sd://local/. Error: Automount failed: Unable to initialize avahi
+
+** (process:4380): WARNING **: 19:08:43.108: Failed to spawn the wsdd daemon: Failed to execute child process ?wsdd? (No such file or directory)
+
+** (process:4368): WARNING **: 19:08:43.114: Couldn't create directory monitor on wsdd:///. Error: Automount failed: Failed to spawn the underlying wsdd daemon.
+dbus-daemon[4054]: [session uid=0 pid=4054] Activating service name='ca.desrt.dconf' requested by ':1.16' (uid=0 pid=4213 comm="/usr/bin/tessella /tmp/tessella-opendialog-vASVys/")
+dbus-daemon[4054]: [session uid=0 pid=4054] Successfully activated service 'ca.desrt.dconf'
+
+(tessella:4213): GVFS-WARNING **: 19:08:43.131: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-opendialog-vASVys/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:4213): GVFS-WARNING **: 19:08:43.132: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-opendialog-vASVys/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:4213): GVFS-WARNING **: 19:08:43.132: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-opendialog-vASVys/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:4213): GVFS-WARNING **: 19:08:43.133: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-opendialog-vASVys/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+{
+  "app": "/usr/bin/tessella",
+  "wm": "_NET_WM_NAME(UTF8_STRING) = \"Mutter\"",
+  "gvfs": {
+    "daemonOnThisSessionBus": true,
+    "owner": "(uint32 4134,)",
+    "volumes": "(none)"
+  },
+  "dialog": {
+    "window": "10485887",
+    "title": "Open a folder as a vault",
+    "class": "WM_CLASS(STRING) = \"tessella\", \"Tessella\"",
+    "type": "_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_DIALOG",
+    "transientFor": "WM_TRANSIENT_FOR:  not found."
+  },
+  "after": {
+    "title": "Tessella",
+    "files": [
+      "Bienvenue"
+    ]
+  },
+  "recentVaults": [
+    "/tmp/tessella-opendialog-vASVys/Second coffre",
+    "/tmp/tessella-opendialog-vASVys/Premier coffre"
+  ],
+  "ok": true
+}
+A connection to the bus can't be made
+A connection to the bus can't be made
+A connection to the bus can't be made

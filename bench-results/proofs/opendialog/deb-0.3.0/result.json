@@ -1,0 +1,27 @@
+{
+  "app": "/usr/bin/tessella",
+  "wm": "_NET_WM_NAME(UTF8_STRING) = \"Mutter\"",
+  "gvfs": {
+    "daemonOnThisSessionBus": true,
+    "owner": "(uint32 4134,)",
+    "volumes": "(none)"
+  },
+  "dialog": {
+    "window": "10485887",
+    "title": "Open a folder as a vault",
+    "class": "WM_CLASS(STRING) = \"tessella\", \"Tessella\"",
+    "type": "_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_DIALOG",
+    "transientFor": "WM_TRANSIENT_FOR:  not found."
+  },
+  "after": {
+    "title": "Tessella",
+    "files": [
+      "Bienvenue"
+    ]
+  },
+  "recentVaults": [
+    "/tmp/tessella-opendialog-vASVys/Second coffre",
+    "/tmp/tessella-opendialog-vASVys/Premier coffre"
+  ],
+  "ok": true
+}

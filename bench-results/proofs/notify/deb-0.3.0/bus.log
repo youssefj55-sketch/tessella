@@ -1,0 +1,1275 @@
+signal time=1797707333.541955 sender=org.freedesktop.DBus -> destination=:1.13 serial=2 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameAcquired
+   string ":1.13"
+signal time=1797707333.541980 sender=org.freedesktop.DBus -> destination=:1.13 serial=4 path=/org/freedesktop/DBus; interface=org.freedesktop.DBus; member=NameLost
+   string ":1.13"
+method return time=1797707334.304367 sender=org.freedesktop.DBus -> destination=:1.14 serial=1 reply_serial=1
+   string ":1.14"
+method return time=1797707334.304749 sender=:1.6 -> destination=:1.14 serial=9 reply_serial=2
+   string "unix:path=/root/.cache/at-spi/bus,guid=f0b881aea5c7f8384783eee66b26d645"
+method return time=1797707334.306644 sender=org.freedesktop.DBus -> destination=:1.15 serial=1 reply_serial=1
+   string ":1.15"
+method return time=1797707334.307439 sender=org.freedesktop.DBus -> destination=:1.15 serial=3 reply_serial=2
+method return time=1797707334.307758 sender=org.freedesktop.DBus -> destination=:1.15 serial=5 reply_serial=4
+method return time=1797707334.307808 sender=org.freedesktop.DBus -> destination=:1.15 serial=6 reply_serial=5
+method return time=1797707334.308202 sender=org.freedesktop.DBus -> destination=:1.15 serial=8 reply_serial=7
+method return time=1797707334.308260 sender=org.freedesktop.DBus -> destination=:1.15 serial=9 reply_serial=8
+method return time=1797707334.308364 sender=org.freedesktop.DBus -> destination=:1.15 serial=11 reply_serial=10
+method return time=1797707334.308406 sender=org.freedesktop.DBus -> destination=:1.15 serial=12 reply_serial=11
+method return time=1797707334.316116 sender=org.freedesktop.DBus -> destination=:1.16 serial=1 reply_serial=1
+   string ":1.16"
+method return time=1797707334.316703 sender=org.freedesktop.DBus -> destination=:1.16 serial=3 reply_serial=2
+method return time=1797707334.317073 sender=org.freedesktop.DBus -> destination=:1.16 serial=4 reply_serial=3
+method return time=1797707334.317099 sender=org.freedesktop.DBus -> destination=:1.16 serial=6 reply_serial=5
+method return time=1797707334.317103 sender=org.freedesktop.DBus -> destination=:1.16 serial=7 reply_serial=6
+method return time=1797707334.322437 sender=org.freedesktop.DBus -> destination=:1.17 serial=1 reply_serial=1
+   string ":1.17"
+method return time=1797707334.323036 sender=org.freedesktop.DBus -> destination=:1.17 serial=3 reply_serial=2
+method return time=1797707334.323046 sender=org.freedesktop.DBus -> destination=:1.17 serial=5 reply_serial=4
+method return time=1797707334.323049 sender=org.freedesktop.DBus -> destination=:1.17 serial=6 reply_serial=5
+method return time=1797707334.327930 sender=org.freedesktop.DBus -> destination=:1.18 serial=1 reply_serial=1
+   string ":1.18"
+method return time=1797707334.328612 sender=org.freedesktop.DBus -> destination=:1.17 serial=7 reply_serial=6
+   uint32 1
+method return time=1797707334.328840 sender=org.freedesktop.DBus -> destination=:1.18 serial=4 reply_serial=2
+   uint32 1
+method return time=1797707334.329170 sender=org.freedesktop.DBus -> destination=:1.17 serial=8 reply_serial=7
+   string ":1.18"
+method return time=1797707334.329813 sender=:1.18 -> destination=:1.17 serial=3 reply_serial=8
+   array [
+      dict entry(
+         string "version"
+         variant             uint32 2
+      )
+   ]
+method return time=1797707334.330446 sender=org.freedesktop.DBus -> destination=:1.17 serial=9 reply_serial=9
+method return time=1797707334.330521 sender=org.freedesktop.DBus -> destination=:1.16 serial=8 reply_serial=7
+   uint32 1
+method return time=1797707334.330529 sender=org.freedesktop.DBus -> destination=:1.17 serial=11 reply_serial=10
+   uint32 1
+method return time=1797707334.331397 sender=org.freedesktop.DBus -> destination=:1.16 serial=9 reply_serial=8
+   string ":1.17"
+method return time=1797707334.333440 sender=:1.17 -> destination=:1.16 serial=11 reply_serial=9
+   array [
+      dict entry(
+         string "version"
+         variant             uint32 4
+      )
+   ]
+method return time=1797707334.333990 sender=:1.17 -> destination=:1.16 serial=12 reply_serial=10
+   array of bytes "/root/.cache/doc" + \0
+method return time=1797707334.334488 sender=org.freedesktop.DBus -> destination=:1.16 serial=10 reply_serial=11
+method return time=1797707334.334521 sender=org.freedesktop.DBus -> destination=:1.16 serial=11 reply_serial=12
+   string ":1.18"
+method return time=1797707334.334527 sender=org.freedesktop.DBus -> destination=:1.16 serial=12 reply_serial=13
+method return time=1797707334.334560 sender=org.freedesktop.DBus -> destination=:1.16 serial=13 reply_serial=14
+method return time=1797707334.334598 sender=org.freedesktop.DBus -> destination=:1.16 serial=14 reply_serial=15
+   uint32 2
+method return time=1797707334.335113 sender=org.freedesktop.DBus -> destination=:1.16 serial=15 reply_serial=16
+   string ":1.18"
+method return time=1797707334.335589 sender=:1.18 -> destination=:1.16 serial=4 reply_serial=17
+   array [
+      dict entry(
+         string "version"
+         variant             uint32 2
+      )
+   ]
+method return time=1797707334.336046 sender=org.freedesktop.DBus -> destination=:1.16 serial=16 reply_serial=18
+method return time=1797707334.336296 sender=org.freedesktop.DBus -> destination=:1.16 serial=18 reply_serial=20
+method return time=1797707334.336311 sender=org.freedesktop.DBus -> destination=:1.16 serial=19 reply_serial=21
+method return time=1797707334.349129 sender=org.freedesktop.DBus -> destination=:1.16 serial=21 reply_serial=23
+method return time=1797707334.349147 sender=org.freedesktop.DBus -> destination=:1.16 serial=22 reply_serial=24
+method return time=1797707334.349152 sender=org.freedesktop.DBus -> destination=:1.16 serial=23 reply_serial=25
+method return time=1797707334.359433 sender=org.freedesktop.DBus -> destination=:1.16 serial=24 reply_serial=26
+method return time=1797707334.359449 sender=org.freedesktop.DBus -> destination=:1.16 serial=25 reply_serial=27
+method return time=1797707334.359528 sender=org.freedesktop.DBus -> destination=:1.16 serial=26 reply_serial=28
+method return time=1797707334.359587 sender=org.freedesktop.DBus -> destination=:1.16 serial=27 reply_serial=29
+method return time=1797707334.359726 sender=org.freedesktop.DBus -> destination=:1.16 serial=28 reply_serial=30
+method return time=1797707334.359860 sender=org.freedesktop.DBus -> destination=:1.16 serial=29 reply_serial=31
+method return time=1797707334.359866 sender=org.freedesktop.DBus -> destination=:1.16 serial=30 reply_serial=32
+method return time=1797707334.359914 sender=org.freedesktop.DBus -> destination=:1.16 serial=31 reply_serial=33
+method return time=1797707334.360059 sender=org.freedesktop.DBus -> destination=:1.16 serial=32 reply_serial=34
+method return time=1797707334.360112 sender=org.freedesktop.DBus -> destination=:1.16 serial=33 reply_serial=35
+method return time=1797707334.362201 sender=org.freedesktop.DBus -> destination=:1.16 serial=34 reply_serial=36
+method return time=1797707334.362400 sender=org.freedesktop.DBus -> destination=:1.16 serial=36 reply_serial=38
+method return time=1797707334.362407 sender=org.freedesktop.DBus -> destination=:1.16 serial=37 reply_serial=39
+method return time=1797707334.363166 sender=org.freedesktop.DBus -> destination=:1.16 serial=39 reply_serial=41
+method return time=1797707334.363335 sender=org.freedesktop.DBus -> destination=:1.16 serial=41 reply_serial=43
+method return time=1797707334.363350 sender=org.freedesktop.DBus -> destination=:1.16 serial=42 reply_serial=44
+method return time=1797707334.373645 sender=org.freedesktop.DBus -> destination=:1.19 serial=1 reply_serial=1
+   string ":1.19"
+method return time=1797707334.373861 sender=org.freedesktop.DBus -> destination=:1.19 serial=3 reply_serial=2
+method return time=1797707334.374216 sender=org.freedesktop.DBus -> destination=:1.19 serial=4 reply_serial=3
+method return time=1797707334.374223 sender=org.freedesktop.DBus -> destination=:1.19 serial=5 reply_serial=4
+   uint32 2
+method return time=1797707334.374229 sender=org.freedesktop.DBus -> destination=:1.19 serial=6 reply_serial=5
+method return time=1797707334.374231 sender=org.freedesktop.DBus -> destination=:1.19 serial=7 reply_serial=6
+method return time=1797707334.374243 sender=org.freedesktop.DBus -> destination=:1.19 serial=8 reply_serial=7
+method return time=1797707334.374246 sender=org.freedesktop.DBus -> destination=:1.19 serial=9 reply_serial=8
+method return time=1797707334.374254 sender=org.freedesktop.DBus -> destination=:1.19 serial=10 reply_serial=9
+method return time=1797707334.374319 sender=org.freedesktop.DBus -> destination=:1.19 serial=11 reply_serial=10
+method return time=1797707334.374355 sender=org.freedesktop.DBus -> destination=:1.19 serial=12 reply_serial=11
+method return time=1797707334.374358 sender=org.freedesktop.DBus -> destination=:1.19 serial=13 reply_serial=12
+method return time=1797707334.374360 sender=org.freedesktop.DBus -> destination=:1.19 serial=14 reply_serial=13
+method return time=1797707334.374694 sender=org.freedesktop.DBus -> destination=:1.19 serial=15 reply_serial=14
+   string ":1.1"
+method return time=1797707334.375648 sender=:1.1 -> destination=:1.19 serial=6 reply_serial=15
+   array [
+      struct {
+         string "ftps"
+         string "ftps"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "localtest"
+         string "localtest"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftpis"
+         string "ftpis"
+         array [
+         ]
+         int32 990
+         boolean true
+      }
+      struct {
+         string "archive"
+         string "archive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "burn"
+         string "burn"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "gphoto2"
+         string "gphoto2"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "davs+sd"
+         string "davs+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav+sd"
+         string "dav+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "http"
+         string "http"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "admin"
+         string "admin"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "cdda"
+         string "cdda"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftp"
+         string "ftp"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "mtp"
+         string "mtp"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "network"
+         string "network"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-share"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-volume"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "davs"
+         string "davs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav"
+         string "dav"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "nfs"
+         string "nfs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "google-drive"
+         string "google-drive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "onedrive"
+         string "onedrive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "wsdd"
+         string "wsdd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afc"
+         string "afc"
+         array [
+         ]
+         int32 1
+         boolean false
+      }
+      struct {
+         string "computer"
+         string "computer"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "trash"
+         string "trash"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-server"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "sftp"
+         string "sftp"
+         array [
+            string "ssh"
+         ]
+         int32 22
+         boolean true
+      }
+      struct {
+         string "recent"
+         string "recent"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dns-sd"
+         string "dns-sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-server"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-network"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+   ]
+method return time=1797707334.376739 sender=org.freedesktop.DBus -> destination=:1.19 serial=16 reply_serial=16
+method return time=1797707334.377024 sender=org.freedesktop.DBus -> destination=:1.16 serial=44 reply_serial=46
+method return time=1797707334.377077 sender=org.freedesktop.DBus -> destination=:1.16 serial=45 reply_serial=47
+method return time=1797707334.377100 sender=org.freedesktop.DBus -> destination=:1.16 serial=46 reply_serial=48
+method return time=1797707334.377210 sender=org.freedesktop.DBus -> destination=:1.16 serial=47 reply_serial=49
+method return time=1797707334.377258 sender=org.freedesktop.DBus -> destination=:1.16 serial=49 reply_serial=51
+method return time=1797707334.377401 sender=org.freedesktop.DBus -> destination=:1.16 serial=50 reply_serial=52
+method return time=1797707334.390482 sender=org.freedesktop.DBus -> destination=:1.16 serial=52 reply_serial=54
+method return time=1797707334.390505 sender=org.freedesktop.DBus -> destination=:1.16 serial=53 reply_serial=55
+method return time=1797707334.390508 sender=org.freedesktop.DBus -> destination=:1.16 serial=54 reply_serial=56
+method return time=1797707334.390684 sender=org.freedesktop.DBus -> destination=:1.16 serial=55 reply_serial=57
+method return time=1797707334.390760 sender=org.freedesktop.DBus -> destination=:1.16 serial=57 reply_serial=59
+method return time=1797707334.390783 sender=org.freedesktop.DBus -> destination=:1.16 serial=58 reply_serial=60
+method return time=1797707334.403698 sender=org.freedesktop.DBus -> destination=:1.16 serial=60 reply_serial=62
+method return time=1797707334.403727 sender=org.freedesktop.DBus -> destination=:1.16 serial=61 reply_serial=63
+method return time=1797707334.403730 sender=org.freedesktop.DBus -> destination=:1.16 serial=62 reply_serial=64
+method return time=1797707334.404101 sender=org.freedesktop.DBus -> destination=:1.16 serial=63 reply_serial=65
+method return time=1797707334.404127 sender=org.freedesktop.DBus -> destination=:1.16 serial=65 reply_serial=67
+method return time=1797707334.404130 sender=org.freedesktop.DBus -> destination=:1.16 serial=66 reply_serial=68
+method return time=1797707334.416194 sender=org.freedesktop.DBus -> destination=:1.16 serial=68 reply_serial=70
+method return time=1797707334.416221 sender=org.freedesktop.DBus -> destination=:1.16 serial=69 reply_serial=71
+method return time=1797707334.416224 sender=org.freedesktop.DBus -> destination=:1.16 serial=70 reply_serial=72
+method return time=1797707334.416489 sender=org.freedesktop.DBus -> destination=:1.16 serial=71 reply_serial=73
+method return time=1797707334.416570 sender=org.freedesktop.DBus -> destination=:1.16 serial=73 reply_serial=75
+method return time=1797707334.416574 sender=org.freedesktop.DBus -> destination=:1.16 serial=74 reply_serial=76
+method return time=1797707334.428863 sender=org.freedesktop.DBus -> destination=:1.16 serial=76 reply_serial=78
+method return time=1797707334.428880 sender=org.freedesktop.DBus -> destination=:1.16 serial=77 reply_serial=79
+method return time=1797707334.428882 sender=org.freedesktop.DBus -> destination=:1.16 serial=78 reply_serial=80
+method return time=1797707334.428935 sender=org.freedesktop.DBus -> destination=:1.16 serial=79 reply_serial=81
+method return time=1797707334.429003 sender=org.freedesktop.DBus -> destination=:1.16 serial=81 reply_serial=83
+method return time=1797707334.429116 sender=org.freedesktop.DBus -> destination=:1.16 serial=82 reply_serial=84
+method return time=1797707334.440515 sender=org.freedesktop.DBus -> destination=:1.16 serial=84 reply_serial=86
+method return time=1797707334.440544 sender=org.freedesktop.DBus -> destination=:1.16 serial=85 reply_serial=87
+method return time=1797707334.440547 sender=org.freedesktop.DBus -> destination=:1.16 serial=86 reply_serial=88
+method return time=1797707334.440550 sender=org.freedesktop.DBus -> destination=:1.16 serial=87 reply_serial=89
+method return time=1797707334.440711 sender=org.freedesktop.DBus -> destination=:1.16 serial=89 reply_serial=91
+method return time=1797707334.440725 sender=org.freedesktop.DBus -> destination=:1.16 serial=90 reply_serial=92
+method return time=1797707334.451177 sender=org.freedesktop.DBus -> destination=:1.16 serial=92 reply_serial=94
+method return time=1797707334.451201 sender=org.freedesktop.DBus -> destination=:1.16 serial=93 reply_serial=95
+method return time=1797707334.451205 sender=org.freedesktop.DBus -> destination=:1.16 serial=94 reply_serial=96
+method return time=1797707334.451207 sender=org.freedesktop.DBus -> destination=:1.16 serial=95 reply_serial=97
+method return time=1797707334.451268 sender=org.freedesktop.DBus -> destination=:1.16 serial=97 reply_serial=99
+method return time=1797707334.451299 sender=org.freedesktop.DBus -> destination=:1.16 serial=98 reply_serial=100
+method return time=1797707334.461666 sender=org.freedesktop.DBus -> destination=:1.16 serial=100 reply_serial=102
+method return time=1797707334.461691 sender=org.freedesktop.DBus -> destination=:1.16 serial=101 reply_serial=103
+method return time=1797707334.461695 sender=org.freedesktop.DBus -> destination=:1.16 serial=102 reply_serial=104
+method return time=1797707334.465133 sender=org.freedesktop.DBus -> destination=:1.16 serial=103 reply_serial=105
+method return time=1797707334.465158 sender=org.freedesktop.DBus -> destination=:1.16 serial=105 reply_serial=107
+method return time=1797707334.465170 sender=org.freedesktop.DBus -> destination=:1.16 serial=106 reply_serial=108
+method return time=1797707334.478205 sender=org.freedesktop.DBus -> destination=:1.16 serial=108 reply_serial=110
+method return time=1797707334.478220 sender=org.freedesktop.DBus -> destination=:1.16 serial=109 reply_serial=111
+method return time=1797707334.478230 sender=org.freedesktop.DBus -> destination=:1.16 serial=110 reply_serial=112
+method return time=1797707334.478393 sender=org.freedesktop.DBus -> destination=:1.16 serial=111 reply_serial=113
+method return time=1797707334.478418 sender=org.freedesktop.DBus -> destination=:1.16 serial=113 reply_serial=115
+method return time=1797707334.478555 sender=org.freedesktop.DBus -> destination=:1.16 serial=114 reply_serial=116
+method return time=1797707334.491505 sender=org.freedesktop.DBus -> destination=:1.16 serial=116 reply_serial=118
+method return time=1797707334.491531 sender=org.freedesktop.DBus -> destination=:1.16 serial=117 reply_serial=119
+method return time=1797707334.491535 sender=org.freedesktop.DBus -> destination=:1.16 serial=118 reply_serial=120
+method return time=1797707334.491537 sender=org.freedesktop.DBus -> destination=:1.16 serial=119 reply_serial=121
+method return time=1797707334.491553 sender=org.freedesktop.DBus -> destination=:1.16 serial=121 reply_serial=123
+method return time=1797707334.491555 sender=org.freedesktop.DBus -> destination=:1.16 serial=122 reply_serial=124
+method return time=1797707334.504099 sender=org.freedesktop.DBus -> destination=:1.16 serial=124 reply_serial=126
+method return time=1797707334.504126 sender=org.freedesktop.DBus -> destination=:1.16 serial=125 reply_serial=127
+method return time=1797707334.504129 sender=org.freedesktop.DBus -> destination=:1.16 serial=126 reply_serial=128
+method return time=1797707334.504215 sender=org.freedesktop.DBus -> destination=:1.15 serial=13 reply_serial=12
+   uint32 1
+method return time=1797707334.504221 sender=org.freedesktop.DBus -> destination=:1.16 serial=128 reply_serial=129
+   uint32 1
+method return time=1797707334.504885 sender=org.freedesktop.DBus -> destination=:1.15 serial=14 reply_serial=13
+   string ":1.16"
+method return time=1797707334.506138 sender=org.freedesktop.DBus -> destination=:1.20 serial=1 reply_serial=1
+   string ":1.20"
+method return time=1797707334.506281 sender=org.freedesktop.DBus -> destination=:1.20 serial=3 reply_serial=2
+method return time=1797707334.507379 sender=org.freedesktop.DBus -> destination=:1.21 serial=1 reply_serial=1
+   string ":1.21"
+method return time=1797707334.507458 sender=org.freedesktop.DBus -> destination=:1.21 serial=3 reply_serial=2
+method return time=1797707334.507573 sender=org.freedesktop.DBus -> destination=:1.21 serial=4 reply_serial=3
+method return time=1797707334.507701 sender=org.freedesktop.DBus -> destination=:1.21 serial=6 reply_serial=4
+   uint32 1
+method return time=1797707334.511107 sender=org.freedesktop.DBus -> destination=:1.15 serial=15 reply_serial=15
+method return time=1797707334.511134 sender=org.freedesktop.DBus -> destination=:1.15 serial=16 reply_serial=16
+   uint32 2
+method return time=1797707334.511247 sender=org.freedesktop.DBus -> destination=:1.15 serial=17 reply_serial=17
+   string ":1.1"
+method return time=1797707334.512082 sender=:1.1 -> destination=:1.15 serial=7 reply_serial=18
+   array [
+      struct {
+         string "ftps"
+         string "ftps"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "localtest"
+         string "localtest"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftpis"
+         string "ftpis"
+         array [
+         ]
+         int32 990
+         boolean true
+      }
+      struct {
+         string "archive"
+         string "archive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "burn"
+         string "burn"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "gphoto2"
+         string "gphoto2"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "davs+sd"
+         string "davs+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav+sd"
+         string "dav+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "http"
+         string "http"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "admin"
+         string "admin"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "cdda"
+         string "cdda"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftp"
+         string "ftp"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "mtp"
+         string "mtp"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "network"
+         string "network"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-share"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-volume"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "davs"
+         string "davs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav"
+         string "dav"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "nfs"
+         string "nfs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "google-drive"
+         string "google-drive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "onedrive"
+         string "onedrive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "wsdd"
+         string "wsdd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afc"
+         string "afc"
+         array [
+         ]
+         int32 1
+         boolean false
+      }
+      struct {
+         string "computer"
+         string "computer"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "trash"
+         string "trash"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-server"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "sftp"
+         string "sftp"
+         array [
+            string "ssh"
+         ]
+         int32 22
+         boolean true
+      }
+      struct {
+         string "recent"
+         string "recent"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dns-sd"
+         string "dns-sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-server"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-network"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+   ]
+method return time=1797707334.512666 sender=org.freedesktop.DBus -> destination=:1.15 serial=18 reply_serial=19
+method return time=1797707334.534252 sender=org.freedesktop.DBus -> destination=:1.22 serial=1 reply_serial=1
+   string ":1.22"
+method return time=1797707334.539555 sender=:1.6 -> destination=:1.3 serial=10 reply_serial=8
+   string "unix:path=/root/.cache/at-spi/bus,guid=f0b881aea5c7f8384783eee66b26d645"
+method return time=1797707334.557959 sender=org.freedesktop.DBus -> destination=:1.15 serial=19 reply_serial=20
+method return time=1797707334.557976 sender=org.freedesktop.DBus -> destination=:1.15 serial=20 reply_serial=21
+method return time=1797707334.557979 sender=org.freedesktop.DBus -> destination=:1.15 serial=21 reply_serial=22
+method return time=1797707334.557992 sender=org.freedesktop.DBus -> destination=:1.15 serial=22 reply_serial=23
+method return time=1797707334.557995 sender=org.freedesktop.DBus -> destination=:1.15 serial=23 reply_serial=24
+method return time=1797707334.558003 sender=org.freedesktop.DBus -> destination=:1.15 serial=24 reply_serial=25
+method return time=1797707334.563107 sender=org.freedesktop.DBus -> destination=:1.15 serial=25 reply_serial=26
+method return time=1797707334.563119 sender=org.freedesktop.DBus -> destination=:1.15 serial=26 reply_serial=27
+method return time=1797707334.563123 sender=org.freedesktop.DBus -> destination=:1.15 serial=27 reply_serial=28
+method return time=1797707334.563126 sender=org.freedesktop.DBus -> destination=:1.15 serial=28 reply_serial=29
+method return time=1797707334.567287 sender=org.freedesktop.DBus -> destination=:1.15 serial=29 reply_serial=30
+method return time=1797707334.567302 sender=org.freedesktop.DBus -> destination=:1.15 serial=30 reply_serial=31
+   string ":1.17"
+method return time=1797707334.576085 sender=:1.6 -> destination=:1.15 serial=11 reply_serial=32
+   string "unix:path=/root/.cache/at-spi/bus,guid=f0b881aea5c7f8384783eee66b26d645"
+method return time=1797707334.651278 sender=org.freedesktop.DBus -> destination=:1.23 serial=1 reply_serial=1
+   string ":1.23"
+method return time=1797707334.651985 sender=org.freedesktop.DBus -> destination=:1.23 serial=3 reply_serial=2
+method return time=1797707334.651998 sender=org.freedesktop.DBus -> destination=:1.23 serial=4 reply_serial=3
+   uint32 2
+method return time=1797707334.652476 sender=org.freedesktop.DBus -> destination=:1.23 serial=5 reply_serial=4
+   string ":1.1"
+method return time=1797707334.653125 sender=:1.1 -> destination=:1.23 serial=8 reply_serial=5
+   array [
+      struct {
+         string "ftps"
+         string "ftps"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "localtest"
+         string "localtest"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftpis"
+         string "ftpis"
+         array [
+         ]
+         int32 990
+         boolean true
+      }
+      struct {
+         string "archive"
+         string "archive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "burn"
+         string "burn"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "gphoto2"
+         string "gphoto2"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "davs+sd"
+         string "davs+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav+sd"
+         string "dav+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "http"
+         string "http"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "admin"
+         string "admin"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "cdda"
+         string "cdda"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftp"
+         string "ftp"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "mtp"
+         string "mtp"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "network"
+         string "network"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-share"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-volume"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "davs"
+         string "davs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav"
+         string "dav"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "nfs"
+         string "nfs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "google-drive"
+         string "google-drive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "onedrive"
+         string "onedrive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "wsdd"
+         string "wsdd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afc"
+         string "afc"
+         array [
+         ]
+         int32 1
+         boolean false
+      }
+      struct {
+         string "computer"
+         string "computer"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "trash"
+         string "trash"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-server"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "sftp"
+         string "sftp"
+         array [
+            string "ssh"
+         ]
+         int32 22
+         boolean true
+      }
+      struct {
+         string "recent"
+         string "recent"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dns-sd"
+         string "dns-sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-server"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-network"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+   ]
+method return time=1797707334.653855 sender=org.freedesktop.DBus -> destination=:1.23 serial=6 reply_serial=6
+method return time=1797707334.766686 sender=org.freedesktop.DBus -> destination=:1.24 serial=1 reply_serial=1
+   string ":1.24"
+method return time=1797707334.767074 sender=org.freedesktop.DBus -> destination=:1.24 serial=3 reply_serial=2
+method return time=1797707334.767150 sender=org.freedesktop.DBus -> destination=:1.24 serial=4 reply_serial=3
+method return time=1797707334.767153 sender=org.freedesktop.DBus -> destination=:1.24 serial=5 reply_serial=4
+method return time=1797707334.767155 sender=org.freedesktop.DBus -> destination=:1.24 serial=6 reply_serial=5
+method return time=1797707334.767208 sender=org.freedesktop.DBus -> destination=:1.24 serial=7 reply_serial=6
+method return time=1797707334.767212 sender=org.freedesktop.DBus -> destination=:1.24 serial=8 reply_serial=7
+method return time=1797707334.767454 sender=org.freedesktop.DBus -> destination=:1.24 serial=9 reply_serial=8
+method return time=1797707334.767496 sender=org.freedesktop.DBus -> destination=:1.24 serial=10 reply_serial=9
+method return time=1797707334.767538 sender=org.freedesktop.DBus -> destination=:1.24 serial=11 reply_serial=10
+method return time=1797707334.767555 sender=org.freedesktop.DBus -> destination=:1.24 serial=12 reply_serial=11
+method return time=1797707334.771258 sender=org.freedesktop.DBus -> destination=:1.24 serial=13 reply_serial=12
+method return time=1797707334.771340 sender=org.freedesktop.DBus -> destination=:1.24 serial=14 reply_serial=13
+   uint32 2
+method return time=1797707334.771508 sender=org.freedesktop.DBus -> destination=:1.24 serial=15 reply_serial=14
+   string ":1.1"
+method return time=1797707334.772160 sender=:1.1 -> destination=:1.24 serial=9 reply_serial=15
+   array [
+      struct {
+         string "ftps"
+         string "ftps"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "localtest"
+         string "localtest"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftpis"
+         string "ftpis"
+         array [
+         ]
+         int32 990
+         boolean true
+      }
+      struct {
+         string "archive"
+         string "archive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "burn"
+         string "burn"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "gphoto2"
+         string "gphoto2"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "davs+sd"
+         string "davs+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav+sd"
+         string "dav+sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "http"
+         string "http"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "admin"
+         string "admin"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "cdda"
+         string "cdda"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "ftp"
+         string "ftp"
+         array [
+         ]
+         int32 21
+         boolean true
+      }
+      struct {
+         string "mtp"
+         string "mtp"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "network"
+         string "network"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-share"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-volume"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "davs"
+         string "davs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dav"
+         string "dav"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "nfs"
+         string "nfs"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "google-drive"
+         string "google-drive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "onedrive"
+         string "onedrive"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "wsdd"
+         string "wsdd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afc"
+         string "afc"
+         array [
+         ]
+         int32 1
+         boolean false
+      }
+      struct {
+         string "computer"
+         string "computer"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "trash"
+         string "trash"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "afp-server"
+         string "afp"
+         array [
+         ]
+         int32 548
+         boolean true
+      }
+      struct {
+         string "sftp"
+         string "sftp"
+         array [
+            string "ssh"
+         ]
+         int32 22
+         boolean true
+      }
+      struct {
+         string "recent"
+         string "recent"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "dns-sd"
+         string "dns-sd"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-server"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+      struct {
+         string "smb-network"
+         string "smb"
+         array [
+         ]
+         int32 0
+         boolean false
+      }
+   ]
+method return time=1797707334.772652 sender=org.freedesktop.DBus -> destination=:1.24 serial=16 reply_serial=16
+method return time=1797707341.605291 sender=org.freedesktop.DBus -> destination=:1.25 serial=1 reply_serial=5
+   string ":1.25"
+method call time=1797707341.605501 sender=:1.25 -> destination=org.freedesktop.Notifications serial=6 path=/org/freedesktop/Notifications; interface=org.freedesktop.Notifications; member=Notify
+   string "Tessella"
+   uint32 0
+   string "org.tessella.Tessella"
+   string "Tessella could not sync this vault"
+   string "http://127.0.0.1:31533: io: Connection refused (os error 111)"
+   array [
+   ]
+   array [
+      dict entry(
+         string "urgency"
+         variant             byte 1
+      )
+      dict entry(
+         string "desktop-entry"
+         variant             string "org.tessella.Tessella"
+      )
+   ]
+   int32 -1
+method return time=1797707341.606295 sender=:1.7 -> destination=:1.25 serial=12 reply_serial=6
+   uint32 1

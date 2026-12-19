@@ -1,0 +1,12 @@
+tessella 0.3.0, 4c4c8316dd4b1d78… /usr/bin/tessella, 2026-12-19T19:04:07Z
+e2e: exit 0
+journeys: exit 0
+daily: exit 0
+opendialog: exit 0
+notify: exit 0
+nautilus: exit 0
+wayland: exit 0
+colors: exit 0
+a11y: exit 0
+final-shots: exit 0
+write-errors: exit 0

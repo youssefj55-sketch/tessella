@@ -1,0 +1,3 @@
+4194311 WM_CLASS:  not found. _NET_WM_PID:  not found.  :: mutter guard window
+8388612 WM_CLASS(STRING) = "org.gnome.Nautilus", "org.gnome.Nautilus" _NET_WM_PID(CARDINAL) = 4844  :: Search for “Liste”
+10485763 WM_CLASS(STRING) = "tessella", "Tessella" _NET_WM_PID(CARDINAL) = 5164  :: Tessella

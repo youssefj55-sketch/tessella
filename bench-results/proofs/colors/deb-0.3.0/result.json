@@ -1,0 +1,56 @@
+{
+  "app": "/usr/bin/tessella",
+  "at": "2026-12-19T19:09:53.653Z",
+  "ok": true,
+  "outside": [],
+  "missing": [],
+  "literal": [],
+  "results": [
+    {
+      "theme": "light",
+      "states": [
+        {
+          "state": "matching bracket",
+          "marks": 2,
+          "allowed": 40,
+          "outside": []
+        },
+        {
+          "state": "selection matches",
+          "marks": 2,
+          "allowed": 40,
+          "outside": []
+        },
+        {
+          "state": "search matches",
+          "marks": 3,
+          "allowed": 40,
+          "outside": []
+        }
+      ]
+    },
+    {
+      "theme": "dark",
+      "states": [
+        {
+          "state": "matching bracket",
+          "marks": 2,
+          "allowed": 42,
+          "outside": []
+        },
+        {
+          "state": "selection matches",
+          "marks": 2,
+          "allowed": 42,
+          "outside": []
+        },
+        {
+          "state": "search matches",
+          "marks": 3,
+          "allowed": 42,
+          "outside": []
+        }
+      ]
+    }
+  ]
+}

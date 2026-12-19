@@ -1,0 +1,231 @@
+dbus-daemon[2031]: [session uid=0 pid=2031] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=0 pid=2063 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/br")
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[2074]: org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.2' (uid=0 pid=2063 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/br")
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.gtk.vfs.Daemon' requested by ':1.4' (uid=0 pid=2061 comm="/usr/bin/WebKitWebDriver --port=4445 --host=127.0.")
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.portal.Documents' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.6' (uid=0 pid=2089 comm="/usr/libexec/xdg-document-portal")
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.gtk.vfs.Daemon'
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.353: Choosing gtk.portal for org.freedesktop.impl.portal.Lockdown as a last-resort fallback
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.353: The preferred method to match portal implementations to desktop environments is to use the portals.conf(5) configuration file
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2112): Gtk-WARNING **: 19:06:19.365: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.380: Failed to create RealtimeKit proxy: Could not connect: No such file or directory
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.380: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.380: Choosing gtk.portal for org.freedesktop.impl.portal.FileChooser as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2116): Gtk-WARNING **: 19:06:19.391: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.392: Failed to create file chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.392: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.392: Choosing gtk.portal for org.freedesktop.impl.portal.AppChooser as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2118): Gtk-WARNING **: 19:06:19.403: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.405: Failed to create app chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.405: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.405: Choosing gtk.portal for org.freedesktop.impl.portal.Print as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2120): Gtk-WARNING **: 19:06:19.416: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.418: Failed to create print proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.418: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.418: Choosing gtk.portal for org.freedesktop.impl.portal.Notification as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2122): Gtk-WARNING **: 19:06:19.428: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.430: Failed to create notification proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.430: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.430: Choosing gtk.portal for org.freedesktop.impl.portal.Inhibit as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2124): Gtk-WARNING **: 19:06:19.441: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.443: Failed to create inhibit proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.443: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.443: Choosing gtk.portal for org.freedesktop.impl.portal.Access as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2126): Gtk-WARNING **: 19:06:19.453: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.455: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.455: No skeleton to export
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2128): Gtk-WARNING **: 19:06:19.465: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2130): Gtk-WARNING **: 19:06:19.477: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.478: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.478: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.481: Failed connect to PipeWire: Couldn't connect to PipeWire
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.481: Choosing gtk.portal for org.freedesktop.impl.portal.Account as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2133): Gtk-WARNING **: 19:06:19.492: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.493: Failed to create account proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.493: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.493: Choosing gtk.portal for org.freedesktop.impl.portal.Email as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2135): Gtk-WARNING **: 19:06:19.503: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.505: Failed to create email proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.505: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.505: Choosing gtk.portal for org.freedesktop.impl.portal.DynamicLauncher as a last-resort fallback
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.3' (uid=0 pid=2079 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:2137): Gtk-WARNING **: 19:06:19.515: cannot open display: 
+dbus-daemon[2031]: [session uid=0 pid=2031] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.517: Failed to create dynamic_launcher proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:2079): xdg-desktop-portal-WARNING **: 19:06:19.517: No skeleton to export
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[2074]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=0 pid=2063 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/br")
+dbus-daemon[2074]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  ok   1. open and browse a rich Obsidian vault without changing a file (19500 ms)
+       {"files":19,"opened":15,"changed":0,"sha256":"3f829ae4d4541289"}
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  ok   2. write, link, rename and move notes: every link still works (8245 ms)
+       {"unresolvedBefore":2,"newlyBroken":0,"notes":12}
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  ok   3. kill the app during typing, start again, find the text (34636 ms)
+       {"trials":[{"typed":288,"kept":217,"lostChars":71,"lostMs":511},{"typed":336,"kept":317,"lostChars":19,"lostMs":155},{"typed":368,"kept":285,"lostChars":83,"lostMs":772},{"typed":368,"kept":326,"lostChars":42,"lostMs":469},{"typed":392,"kept":373,"lostChars":19,"lostMs":235}],"maxLostChars":83,"maxLostMs":772}
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  ok   4. edit the same note here and in another program: no version lost (8721 ms)
+       {"cases":["different lines: merged","same line: kept both, copy Livres (conflict 2026-12-19 190726).md"]}
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  ok   5. sync two devices offline with a conflict, lose nothing (11133 ms)
+       {"bothVersionsOnBothDevices":true,"sameNoteOnBoth":true,"files":["Lectures/Livres (conflict second 0d57ed).md","Lectures/Livres.md"]}
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  ok   6. find and open one note among 100 000, keyboard only (37956 ms)
+       {"notes":100000,"openMs":25448,"switcherMs":[1613,2569,1116,1202,1254],"note":"d7/d0/d1/Note 035050.md"}
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.gtk.vfs.UDisks2VolumeMonitor' requested by ':1.115' (uid=0 pid=3533 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/ex")
+
+(process:3628): GVFS-UDisks2-WARNING **: 19:08:21.947: Failed to connect to UDisks: Could not connect: No such file or directory
+
+(process:3628): GVFS-RemoteVolumeMonitorDaemon-WARNING **: 19:08:21.947: monitor says it's not supported
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.gtk.vfs.UDisks2VolumeMonitor'
+
+(process:3628): GVFS-RemoteVolumeMonitorDaemon-WARNING **: 19:08:21.952: monitor says it's not supported
+
+(tessella:3533): GVFS-RemoteVolumeMonitor-WARNING **: 19:08:21.953: remote volume monitor with dbus name org.gtk.vfs.UDisks2VolumeMonitor is not supported
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.gtk.vfs.GoaVolumeMonitor' requested by ':1.115' (uid=0 pid=3533 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/ex")
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.gtk.vfs.GoaVolumeMonitor'
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.gtk.vfs.GPhoto2VolumeMonitor' requested by ':1.115' (uid=0 pid=3533 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/ex")
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.gtk.vfs.GPhoto2VolumeMonitor'
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.gtk.vfs.MTPVolumeMonitor' requested by ':1.115' (uid=0 pid=3533 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/ex")
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.gtk.vfs.MTPVolumeMonitor'
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='org.gtk.vfs.AfcVolumeMonitor' requested by ':1.115' (uid=0 pid=3533 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/ex")
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'org.gtk.vfs.AfcVolumeMonitor'
+
+(tessella:3533): GVFS-WARNING **: 19:08:23.218: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:3533): GVFS-WARNING **: 19:08:23.220: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+dbus-daemon[2031]: [session uid=0 pid=2031] Activating service name='ca.desrt.dconf' requested by ':1.115' (uid=0 pid=3533 comm="/usr/bin/tessella /tmp/tessella-journeys-IRqWye/ex")
+dbus-daemon[2031]: [session uid=0 pid=2031] Successfully activated service 'ca.desrt.dconf'
+
+** (process:3697): WARNING **: 19:08:23.792: Error initializing Avahi: Daemon not running
+
+** (process:3687): WARNING **: 19:08:23.794: Couldn't create directory monitor on dns-sd://local/. Error: Automount failed: Unable to initialize avahi
+
+(tessella:3533): GVFS-WARNING **: 19:08:23.809: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+** (process:3707): WARNING **: 19:08:23.818: Failed to spawn the wsdd daemon: Failed to execute child process ?wsdd? (No such file or directory)
+
+** (process:3687): WARNING **: 19:08:23.819: Couldn't create directory monitor on wsdd:///. Error: Automount failed: Failed to spawn the underlying wsdd daemon.
+
+(tessella:3533): GVFS-WARNING **: 19:08:23.837: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:3533): GVFS-WARNING **: 19:08:23.844: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:3533): GVFS-WARNING **: 19:08:23.845: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:3533): GVFS-WARNING **: 19:08:23.846: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+
+(tessella:3533): GVFS-WARNING **: 19:08:24.469: The peer-to-peer connection failed: Error when getting information for file “/tmp/tessella-journeys-IRqWye/cache/gvfsd”: No such file or directory. Falling back to the session bus. Your application is probably missing --filesystem=xdg-run/gvfsd privileges.
+  ok   7. export to PDF and to a static site: images, links, maths (9404 ms)
+       {"checks":{"title":true,"linkText":true,"maths":true,"images":true,"webLinks":true,"hyphens":true,"code":true,"callouts":true,"noMarkdownLeft":true,"siteImage":true,"siteMaths":true,"siteDeadLinks":true},"pdfBytes":1356097,"pdfImages":1,"sitePages":21}
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  ok   8. an Obsidian vault's own settings are followed, .obsidian/ never written (4306 ms)
+       {"daily":"Agenda/Jours/19-12-2026.md","newNote":"Boîte/Idée du jour.md","attachment":"Boîte/fichiers/photo.png","link":"![photo](fichiers/photo.png)","templatesFolder":"Gabarits","obsidianFiles":6,"obsidianSha256":{".obsidian/app.json":"7a1553e6c3b7ee3156fe39566881195166aded1d1f6845f02bb497fbcd7c7cc2",".obsidian/appearance.json":"471dc6f7150dcb765ada3ab48f2c2afef91009d71d47270941a9fa10149ac12b",".obsidian/daily-notes.json":"f281ce81ab9945b2ce77f9cdf6a778575d3dfbdb86f347a1c8aee145ec9c2c69",".obsidian/plugins/x/main.js":"45b35fbc3ab5145d7758041cfc1a0ec7b20751622cf8fe8d5c353135376e8cc2",".obsidian/templates.json":"9a63bb6f26dc7d489e09fd6146c38ca21d5f41e5dc433f0d1a5362dee6a62197",".obsidian/workspace.json":"125a315a362cf3d1079b09d4ca4957ef7cc99d46af8691be18867bdd5ac6d949"}}
+
+8/8 journeys passed
+A connection to the bus can't be made
+A connection to the bus can't be made
+A connection to the bus can't be made

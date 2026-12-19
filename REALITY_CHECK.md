@@ -701,6 +701,31 @@ pas été soumis à l'endurance : 0.3.0 passe la suite e2e, les parcours et les 
 10.9.
 
 
+### 10.9 Preuves refaites sur 0.3.0 installé par apt
+
+`sudo apt install ./target/deb/tessella_0.3.0_amd64.deb`, puis
+`scripts/proofs-on-deb.sh 0.3.0` (le 19 déc. 2026 à 19:04 UTC, machine sans autre
+charge ; `/usr/bin/tessella` SHA-256 `4c4c8316dd4b1d78…`). Chaque script s'est terminé sans
+erreur ([résumé](bench-results/proofs/deb-0.3.0.txt)) :
+
+| Preuve | Résultat | Dossier |
+|---|---|---|
+| e2e | 58 sur 58 au premier passage | [e2e/deb-0.3.0](bench-results/proofs/e2e/deb-0.3.0/run.log) |
+| Parcours (dont 7 : PDF ; 8 : coffre Obsidian, `.obsidian/` jamais écrit) | 8 sur 8 | [journeys/deb-0.3.0](bench-results/proofs/journeys/deb-0.3.0/run.log) |
+| Détails du quotidien (note vide, onglets, intégration, suggestions, extrait) | 5 sur 5, 5 captures | [daily/deb-0.3.0](bench-results/proofs/daily/deb-0.3.0/result.json) |
+| « Ouvrir un autre coffre » dans la vraie boîte (mutter, gvfs) | réussi, 3 captures | [opendialog/deb-0.3.0](bench-results/proofs/opendialog/deb-0.3.0/result.json) |
+| Notifications, vrai démon | réussi | [notify/deb-0.3.0](bench-results/proofs/notify/deb-0.3.0/result.json) |
+| `.md` ouvert depuis Nautilus | réussi, 3 captures | [nautilus/deb-0.3.0](bench-results/proofs/nautilus/deb-0.3.0/result.json) |
+| Wayland (mutter et weston à 200 %) | réussi, 7 captures | [wayland/deb-0.3.0](bench-results/proofs/wayland/deb-0.3.0/result.json) |
+| Couleurs de l'éditeur, deux thèmes | réussi | [colors/deb-0.3.0](bench-results/proofs/colors/deb-0.3.0/result.json) |
+| Accessibilité, 19 écrans × 4 passes | réussi | [a11y/deb-0.3.0](bench-results/proofs/a11y/deb-0.3.0/) |
+| Captures finales, 27 écrans × 2 thèmes | 54 captures | [final-shots/deb-0.3.0](bench-results/proofs/final-shots/deb-0.3.0/) |
+| Erreurs d'écriture (disque plein, lecture seule, permission, note supprimée, SIGKILL disque plein) | 6 sur 6 | [write-errors/deb-0.3.0](bench-results/proofs/write-errors/deb-0.3.0/result.json) |
+
+Non refait sur 0.3.0 : l'endurance (10.8, sur 0.2.2) et les mesures de performance
+(BENCHMARK_REPORT section 0, sur 0.2.2, sauf le démarrage avec l'index lu à l'avance,
+mesuré sur le build de 0.3.0).
+
 ### 10.10 Paquets et publication
 
 Paquets `tessella_0.3.0` construits au commit `a3f01bc` (le code n'a pas changé depuis,

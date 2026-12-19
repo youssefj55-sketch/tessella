@@ -1,0 +1,658 @@
+{
+  "app": "/usr/bin/tessella",
+  "passes": {
+    "clair": {
+      "settings-1-Apparence": {
+        "axe": [],
+        "key": {
+          "what": "flèche bas : catégorie suivante",
+          "ok": true,
+          "before": "Apparence",
+          "after": "Éditeur"
+        },
+        "tab": {
+          "reached": 6,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-2-Éditeur": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 9,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-3-Git": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 6,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-4-Confidentialité": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 4,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-5-Notes périodiques": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 25,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-6-Modèles": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 6,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-7-Nouveaux fichiers": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 6,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-8-Extraits CSS": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 5,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "settings-9-Extensions": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 6,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "palette": {
+        "axe": [],
+        "key": {
+          "what": "flèche bas : commande suivante",
+          "ok": true
+        },
+        "tab": {
+          "reached": 1,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "vue-Tableau": {
+        "axe": [],
+        "key": {
+          "what": "flèche droite : vue suivante",
+          "ok": true,
+          "before": "Tableau",
+          "after": "Cartes"
+        },
+        "tab": {
+          "reached": 17,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "vue-Cartes": {
+        "axe": [],
+        "key": {
+          "what": "flèche droite : vue suivante",
+          "ok": true,
+          "before": "Cartes",
+          "after": "Kanban"
+        },
+        "tab": {
+          "reached": 8,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "vue-Kanban": {
+        "axe": [],
+        "key": {
+          "what": "flèche droite : vue suivante",
+          "ok": true,
+          "before": "Kanban",
+          "after": "Calendrier"
+        },
+        "tab": {
+          "reached": 8,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "vue-Calendrier": {
+        "axe": [],
+        "key": {
+          "what": "flèche droite : vue suivante",
+          "ok": true,
+          "before": "Calendrier",
+          "after": "Tableau"
+        },
+        "tab": {
+          "reached": 10,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "editeur": {
+        "axe": [],
+        "key": {
+          "what": "Échap puis Tab : sortir de la note sans la modifier",
+          "ok": true,
+          "afterEscapeTab": "a.internal-link.keep-whole «Plan Atlas»",
+          "outAfterTabs": 11,
+          "outOn": "button#tab-files.icon «Fichiers»",
+          "noteUnchanged": true
+        },
+        "tab": {
+          "reached": 1,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "historique": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 0,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0,
+          "noControl": true
+        }
+      },
+      "calendrier": {
+        "axe": [],
+        "key": null,
+        "tab": {
+          "reached": 4,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "canvas": {
+        "axe": [],
+        "key": {
+          "what": "Tab : carte du Canvas",
+          "ok": true,
+          "focused": "div.canvas-node.canvas-text «Texte : # Idée Une carte»"
+        },
+        "tab": {
+          "reached": 22,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      },
+      "graphe": {
+        "axe": [],
+        "key": {
+          "what": "flèche droite : nœud voisin annoncé",
+          "ok": true,
+          "before": "",
+          "after": "Accueil, 4 liens: 2026-12-14, Livres, Plan Atlas, Quarante liens"
+        },
+        "tab": {
+          "reached": 2,
+          "noName": [],
+          "focusNotVisible": [],
+          "lostToBody": 0
+        }
+      }
+    },
+    "sombre": {
+      "settings-1-Apparence": {
+        "axe": []
+      },
+      "settings-2-Éditeur": {
+        "axe": []
+      },
+      "settings-3-Git": {
+        "axe": []
+      },
+      "settings-4-Confidentialité": {
+        "axe": []
+      },
+      "settings-5-Notes périodiques": {
+        "axe": []
+      },
+      "settings-6-Modèles": {
+        "axe": []
+      },
+      "settings-7-Nouveaux fichiers": {
+        "axe": []
+      },
+      "settings-8-Extraits CSS": {
+        "axe": []
+      },
+      "settings-9-Extensions": {
+        "axe": []
+      },
+      "palette": {
+        "axe": []
+      },
+      "vue-Tableau": {
+        "axe": []
+      },
+      "vue-Cartes": {
+        "axe": []
+      },
+      "vue-Kanban": {
+        "axe": []
+      },
+      "vue-Calendrier": {
+        "axe": []
+      },
+      "editeur": {
+        "axe": []
+      },
+      "historique": {
+        "axe": []
+      },
+      "calendrier": {
+        "axe": []
+      },
+      "canvas": {
+        "axe": []
+      },
+      "graphe": {
+        "axe": []
+      }
+    },
+    "animations-reduites": {
+      "page": {
+        "reduce": true
+      },
+      "settings-1-Apparence": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-2-Éditeur": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-3-Git": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-4-Confidentialité": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-5-Notes périodiques": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-6-Modèles": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-7-Nouveaux fichiers": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-8-Extraits CSS": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "settings-9-Extensions": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "palette": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "vue-Tableau": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "vue-Cartes": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "vue-Kanban": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "vue-Calendrier": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "editeur": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "historique": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "calendrier": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "canvas": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      },
+      "graphe": {
+        "motion": {
+          "reduce": true,
+          "moving": [],
+          "running": 0,
+          "count": 0
+        }
+      }
+    },
+    "texte-200": {
+      "page": {
+        "dpr": 2,
+        "inner": "640x400"
+      },
+      "settings-1-Apparence": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-2-Éditeur": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-3-Git": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-4-Confidentialité": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-5-Notes périodiques": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-6-Modèles": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-7-Nouveaux fichiers": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-8-Extraits CSS": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "settings-9-Extensions": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "palette": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [
+            "span.bar-label «Un titre de note vraiment très long qui »",
+            "span.bar-path «Projets/Archives/2025/Été»"
+          ],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "vue-Tableau": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "vue-Cartes": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "vue-Kanban": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "vue-Calendrier": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "editeur": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "historique": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "calendrier": {
+        "clip": {
+          "page": 400,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "canvas": {
+        "clip": {
+          "page": 640,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      },
+      "graphe": {
+        "clip": {
+          "page": 640,
+          "viewport": "640x400",
+          "dpr": 2,
+          "truncated": [],
+          "cut": [],
+          "outside": []
+        }
+      }
+    }
+  },
+  "failed": []
+}

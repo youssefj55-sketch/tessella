@@ -1,0 +1,201 @@
+dbus-daemon[721]: [session uid=0 pid=721] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=0 pid=746 comm="/usr/bin/tessella /tmp/tessella-e2e-VXRFGO/vault/B")
+dbus-daemon[721]: [session uid=0 pid=721] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[758]: org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.2' (uid=0 pid=746 comm="/usr/bin/tessella /tmp/tessella-e2e-VXRFGO/vault/B")
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.gtk.vfs.Daemon' requested by ':1.3' (uid=0 pid=744 comm="/usr/bin/WebKitWebDriver --port=4445 --host=127.0.")
+dbus-daemon[721]: [session uid=0 pid=721] Successfully activated service 'org.gtk.vfs.Daemon'
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.portal.Documents' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.6' (uid=0 pid=779 comm="/usr/libexec/xdg-document-portal")
+dbus-daemon[721]: [session uid=0 pid=721] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[721]: [session uid=0 pid=721] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.733: Choosing gtk.portal for org.freedesktop.impl.portal.Lockdown as a last-resort fallback
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.733: The preferred method to match portal implementations to desktop environments is to use the portals.conf(5) configuration file
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:795): Gtk-WARNING **: 19:04:12.747: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.764: Failed to create RealtimeKit proxy: Could not connect: No such file or directory
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.764: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.764: Choosing gtk.portal for org.freedesktop.impl.portal.FileChooser as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:800): Gtk-WARNING **: 19:04:12.774: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.776: Failed to create file chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.776: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.776: Choosing gtk.portal for org.freedesktop.impl.portal.AppChooser as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:802): Gtk-WARNING **: 19:04:12.789: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.790: Failed to create app chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.790: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.790: Choosing gtk.portal for org.freedesktop.impl.portal.Print as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:804): Gtk-WARNING **: 19:04:12.803: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.804: Failed to create print proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.804: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.804: Choosing gtk.portal for org.freedesktop.impl.portal.Notification as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:806): Gtk-WARNING **: 19:04:12.814: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.816: Failed to create notification proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.816: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.816: Choosing gtk.portal for org.freedesktop.impl.portal.Inhibit as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:808): Gtk-WARNING **: 19:04:12.826: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.828: Failed to create inhibit proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.828: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.828: Choosing gtk.portal for org.freedesktop.impl.portal.Access as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:810): Gtk-WARNING **: 19:04:12.838: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.839: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.839: No skeleton to export
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:812): Gtk-WARNING **: 19:04:12.852: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:814): Gtk-WARNING **: 19:04:12.865: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.866: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:12.866: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.188: Failed connect to PipeWire: Couldn't connect to PipeWire
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.188: Choosing gtk.portal for org.freedesktop.impl.portal.Account as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:817): Gtk-WARNING **: 19:04:13.197: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.199: Failed to create account proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.199: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.199: Choosing gtk.portal for org.freedesktop.impl.portal.Email as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:819): Gtk-WARNING **: 19:04:13.211: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.213: Failed to create email proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.213: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.213: Choosing gtk.portal for org.freedesktop.impl.portal.DynamicLauncher as a last-resort fallback
+dbus-daemon[721]: [session uid=0 pid=721] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=763 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:821): Gtk-WARNING **: 19:04:13.222: cannot open display: 
+dbus-daemon[721]: [session uid=0 pid=721] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.223: Failed to create dynamic_launcher proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:763): xdg-desktop-portal-WARNING **: 19:04:13.223: No skeleton to export
+dbus-daemon[721]: [session uid=0 pid=721] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[758]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=0 pid=746 comm="/usr/bin/tessella /tmp/tessella-e2e-VXRFGO/vault/B")
+dbus-daemon[758]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+  app ready in 5977 ms (including WebDriver start-up)
+  ok   opens the vault from a file argument (511 ms)
+  ok   the window draws its own top row: buttons, drag areas, one axis (212 ms)
+  ok   Ctrl+K: one bar finds a note, creates one, or runs a command (2161 ms)
+  ok   typing fades the frame away; a move of the pointer brings it back (847 ms)
+  ok   live preview draws links, tasks, math and properties (88 ms)
+  ok   typing is saved to disk (1111 ms)
+  ok   ticking a task in live preview edits the file (786 ms)
+  ok   quick switcher opens a note by fuzzy name (Ctrl+O) (601 ms)
+  ok   clicking a wikilink follows it and back returns (Alt+←) (251 ms)
+  ok   backlinks and unlinked mentions are listed (2423 ms)
+  ok   the properties of the whole vault are listed and searchable (F33) (2216 ms)
+  ok   a broken link is listed and its note created in one click (P30) (1103 ms)
+  ok   search finds text and shows the count (824 ms)
+  ok   renaming a note (F2) updates links in other notes (641 ms)
+  ok   changes made by another program appear in the open note (423 ms)
+  ok   an edit made while another program changed the file is merged (999 ms)
+  ok   reading view renders math, callouts and code (Ctrl+E) (640 ms)
+  ok   a file that is not UTF-8 opens read-only and is never rewritten (166 ms)
+  ok   new note (Ctrl+N) and delete to the trash (2900 ms)
+  ok   history keeps versions outside the vault (762 ms)
+  ok   typing [[ suggests notes and aliases, and links them (2753 ms)
+  ok   a link shows the note's name, its path in the tooltip, the file unchanged (805 ms)
+  ok   moving a note to a folder keeps the links to it working (1613 ms)
+  ok   nested tags are listed under their parent, and a tag is searched (936 ms)
+  ok   slash commands insert blocks (1322 ms)
+  ok   a version from the history is restored (1350 ms)
+  ok   Vim key bindings work when switched on (3834 ms)
+  ok   properties are edited in place, and a property is renamed in every note (3339 ms)
+  ok   a selection moves to a new note, and a note is merged into another (3403 ms)
+  ok   tables, footnotes, highlights and comments are drawn, and hidden markup stays in the file (866 ms)
+  ok   a bookmark is added with a visible notice and listed (1998 ms)
+  ok   renaming a heading or a block id updates the links to it (2392 ms)
+  ok   git: create a repository, commit, and synchronise with another clone (2723 ms)
+  ok   sync: end-to-end encrypted sync through a server with a second device (5218 ms)
+  ok   query blocks show live results and tick tasks in other notes (870 ms)
+  ok   daily notes, calendar and templates (4234 ms)
+  ok   views: kanban moves, table edits and Bases files (1631 ms)
+  ok   pasted and dropped files are saved in the vault and linked (1889 ms)
+  ok   callouts and diagrams are drawn in live preview (2057 ms)
+  ok   graph: WebGL view of the vault, keyboard moves and the local graph (2865 ms)
+  ok   publishing exports only the published notes as a site (1392 ms)
+  ok   extensions: install with consent, sandbox, commands, code blocks, a hung one is stopped (16839 ms)
+  ok   a PDF shows its text, and a highlight goes to its companion note (P07) (1610 ms)
+  ok   unused attachments go to the system trash (P29) (1346 ms)
+  ok   find and replace in all notes, with preview and undo (2427 ms)
+  ok   a CSS snippet applies when switched on, and reloads when edited (1297 ms)
+  ok   a new canvas takes a text card and saves JSON Canvas (1350 ms)
+  ok   a note is presented as slides (1697 ms)
+  ok   the side pane mirrors the note being edited (3280 ms)
+  ok   a second window opens on the same vault (1624 ms)
+  ok   a shortcut can be rebound, and reset (2682 ms)
+  ok   the side bars are resized by dragging their border, and keep the width (1075 ms)
+  ok   a named layout brings tabs back (4430 ms)
+  ok   tessella:// links reach the running window (599 ms)
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+GStreamer element fakevideosink not found. Please install it
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+  ok   the audio recorder saves a recording and links it (4803 ms)
+  ok   automated accessibility check (axe-core, WCAG 2.1 A and AA) (6827 ms)
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+WebKit wasn't able to find a WebVTT encoder. Subtitles handling will be degraded unless gst-plugins-bad is installed.
+  ok   settings switch the language and the theme (1687 ms)
+  ok   every control can be reached with the keyboard and has a name (5 ms)
+
+58/58 end-to-end tests passed
+A connection to the bus can't be made
