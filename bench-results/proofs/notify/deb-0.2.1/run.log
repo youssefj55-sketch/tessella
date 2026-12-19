@@ -1,0 +1,92 @@
+Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.Notifications was not provided by any .service files
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{
+  "app": "/usr/bin/tessella",
+  "checks": {
+    "real daemon owns the name": {
+      "ok": true,
+      "serverInformation": "('Notification Daemon', 'GNOME', '3.20.0', '1.2')",
+      "ownerPid": 5177,
+      "ownerCmd": "/usr/lib/notification-daemon/notification-daemon"
+    },
+    "first sync sends nothing": {
+      "ok": true,
+      "calls": 0
+    },
+    "focused: no notification": {
+      "ok": true,
+      "hasFocus": true,
+      "state": "Last sync failed Dec 19, 2026, 10:58 AM",
+      "calls": 0
+    },
+    "unfocused: one notification, answered by the daemon": {
+      "ok": true,
+      "hasFocus": false,
+      "calls": 1,
+      "appName": "Tessella",
+      "strings": [
+        "Tessella",
+        "org.tessella.Tessella",
+        "Tessella could not sync this vault",
+        "http://127.0.0.1:39721: io: Connection refused (os error 111)",
+        "desktop-entry",
+        "org.tessella.Tessella",
+        "urgency"
+      ],
+      "replyId": 1,
+      "popupWindows": 1
+    },
+    "popup on screen": {
+      "ok": true,
+      "popupWindows": 1
+    }
+  }
+}
+PASS

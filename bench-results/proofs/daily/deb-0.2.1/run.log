@@ -1,0 +1,124 @@
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+{
+  "app": "/usr/bin/tessella",
+  "checks": {
+    "empty note": {
+      "ok": true,
+      "focused": true,
+      "caret": {
+        "height": 20,
+        "color": "rgb(168, 75, 36)",
+        "width": "2px",
+        "visible": true
+      },
+      "hint": "Commence à écrire…",
+      "hintColor": "rgb(102, 99, 93)",
+      "muted": "rgb(102, 99, 93)"
+    },
+    "same-name tabs": {
+      "ok": true,
+      "tabs": [
+        {
+          "title": "Vide",
+          "color": null,
+          "titleSize": "13px",
+          "folder": null,
+          "size": null
+        },
+        {
+          "title": "Accueil",
+          "color": "rgb(102, 99, 93)",
+          "titleSize": "13px",
+          "folder": "Projets",
+          "size": "11px"
+        },
+        {
+          "title": "Accueil",
+          "color": "rgb(102, 99, 93)",
+          "titleSize": "13px",
+          "folder": "Perso",
+          "size": "11px"
+        }
+      ]
+    },
+    "heading embed": {
+      "ok": true,
+      "intro": false,
+      "text": "SourceTitre Contenu du titre.",
+      "outside": false
+    },
+    "link suggestions": {
+      "ok": true,
+      "typed": "Hom",
+      "labels": [
+        "Homère",
+        "Home Assistant",
+        "Chrome et chome"
+      ]
+    },
+    "single leftover excerpt": {
+      "ok": true,
+      "search": [
+        {
+          "lines": 3,
+          "note": "Cinq",
+          "more": "Afficher 2 de plus"
+        },
+        {
+          "lines": 4,
+          "note": "Quatre",
+          "more": null
+        }
+      ]
+    }
+  },
+  "ok": true,
+  "failed": []
+}

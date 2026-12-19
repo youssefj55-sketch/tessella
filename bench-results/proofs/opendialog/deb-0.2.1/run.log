@@ -1,0 +1,97 @@
+
+
+
+
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+
+
+
+
+
+
+** (process:4832): WARNING **: 10:58:23.990: Error initializing Avahi: Daemon not running
+
+** (process:4823): WARNING **: 10:58:23.991: Couldn't create directory monitor on dns-sd://local/. Error: Automount failed: Unable to initialize avahi
+
+** (process:4842): WARNING **: 10:58:24.006: Failed to spawn the wsdd daemon: Failed to execute child process ?wsdd? (No such file or directory)
+
+** (process:4823): WARNING **: 10:58:24.006: Couldn't create directory monitor on wsdd:///. Error: Automount failed: Failed to spawn the underlying wsdd daemon.
+
+
+
+
+
+{
+  "app": "/usr/bin/tessella",
+  "wm": "_NET_WM_NAME(UTF8_STRING) = \"Mutter\"",
+  "gvfs": {
+    "daemonOnThisSessionBus": true,
+    "owner": "(uint32 4587,)",
+    "volumes": "(none)"
+  },
+  "dialog": {
+    "window": "10485879",
+    "title": "Open a folder as a vault",
+    "class": "WM_CLASS(STRING) = \"tessella\", \"Tessella\"",
+    "type": "_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_DIALOG",
+    "transientFor": "WM_TRANSIENT_FOR:  not found."
+  },
+  "after": {
+    "title": "Tessella",
+    "files": [
+      "Bienvenue"
+    ]
+  },
+  "recentVaults": [
+    "/tmp/tessella-opendialog-ka7oOT/Second coffre",
+    "/tmp/tessella-opendialog-ka7oOT/Premier coffre"
+  ],
+  "ok": true
+}

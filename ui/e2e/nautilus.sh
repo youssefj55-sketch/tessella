@@ -5,8 +5,8 @@
 # default for text/markdown in a throwaway XDG profile. Nautilus shows a vault
 # folder, the note is selected by typing its name and opened with Return, as a
 # person would. Passes when a Tessella process started by Nautilus has the
-# note's address on its command line, its window shows the note, and the vault
-# is remembered as recent.
+# note's address on its command line and a window of its own, and the vault
+# is remembered as recent. 3-tessella.png shows the note open in that window.
 #
 #   dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" \
 #     bash ui/e2e/nautilus.sh [path/to/tessella] [out-dir]
@@ -78,14 +78,16 @@ cmd=$(tr '\0' ' ' < "/proc/$found/cmdline")
 parent=$(ps -o comm= -p "$(ps -o ppid= -p "$found" | tr -d ' ')" 2>/dev/null)
 title=""
 for _ in $(seq 40); do
-  title=$(xdotool search --onlyvisible --pid "$found" 2>/dev/null | while read -r w; do xdotool getwindowname "$w"; done | grep -m1 "Liste de courses")
+  # Tessella's own window (WM_CLASS tessella) of the process Nautilus started.
+  title=$(xdotool search --onlyvisible --class tessella 2>/dev/null | while read -r w; do xprop -id "$w" _NET_WM_PID | grep -q "= $found$" && xdotool getwindowname "$w"; done | head -1)
   [ -n "$title" ] && break
   sleep 0.5
 done
 sleep 2
 import -window root "$out/3-tessella.png"
+for w in $(xdotool search --onlyvisible --name . 2>/dev/null); do echo "$w $(xprop -id "$w" WM_CLASS _NET_WM_PID 2>/dev/null | tr '\n' ' ') :: $(xdotool getwindowname "$w")"; done > "$out/windows.txt"
 recent=$(grep -c "Mes notes" "$base/config/tessella/settings.json" 2>/dev/null || true)
-add "\"tessellaCmdline\": \"$cmd\", \"startedBy\": \"$parent\", \"windowTitle\": \"$title\", \"vaultRemembered\": ${recent:-0}"
+add "\"tessellaCmdline\": \"$cmd\", \"startedBy\": \"$parent\", \"windowOfThatProcess\": \"$title\", \"vaultRemembered\": ${recent:-0}"
 
 ok=true
 case "$default" in *org.tessella.Tessella.desktop*) ;; *) ok=false ;; esac

@@ -1,0 +1,83 @@
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+
+
+
+MESA: error: ZINK: vkCreateInstance failed (VK_ERROR_INCOMPATIBLE_DRIVER)
+ok   mutter: starts on Wayland, with no X display
+ok   mutter: pointer reaches the page
+ok   mutter: typing through the compositor
+ok   mutter: palette opens with Ctrl+K and closes with Escape
+ok   mutter: right-click menu opens and closes
+Gdk-Message: 10:58:55.082: Unable to load dnd-none from the cursor theme
+Gdk-Message: 10:58:55.952: Unable to load dnd-move from the cursor theme
+Gdk-Message: 10:58:56.075: Unable to load dnd-none from the cursor theme
+Gdk-Message: 10:58:56.137: Unable to load dnd-move from the cursor theme
+ok   mutter: drag and drop a note onto a folder
+ok   mutter: copy in the app, read by wl-paste
+ok   mutter: wl-copy, then paste in the app
+ok   mutter: second window opens on the same vault
+ok   mutter: what was typed is on disk
+
+(tessella:5702): Gdk-CRITICAL **: 10:59:01.608: gdk_seat_get_keyboard: assertion 'GDK_IS_SEAT (seat)' failed
+
+
+
+MESA: error: ZINK: vkCreateInstance failed (VK_ERROR_INCOMPATIBLE_DRIVER)
+
+(tessella:5702): Gdk-CRITICAL **: 10:59:01.756: gdk_seat_get_keyboard: assertion 'GDK_IS_SEAT (seat)' failed
+
+(tessella:5702): Gdk-CRITICAL **: 10:59:01.777: gdk_seat_get_keyboard: assertion 'GDK_IS_SEAT (seat)' failed
+ok   weston 200 %: page at 200 % (devicePixelRatio 2)
+ok   weston 200 %: nothing wider or taller than the window
+ok   weston 200 %: graph drawn at full density
+{
+  "ok": true,
+  "failed": []
+}
