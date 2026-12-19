@@ -38,7 +38,7 @@ use tessella_core::props::PropValue;
 use tessella_core::query::SearchResult;
 use tessella_core::template::Prompt;
 use tessella_core::tql::TqlResult;
-use tessella_core::watch::VaultWatcher;
+use tessella_core::watch::{FsChange, VaultWatcher};
 
 /// URL prefix of Tauri's asset protocol on Linux (see `convertFileSrc`).
 pub const ASSET_BASE: &str = "asset://localhost/";
@@ -56,7 +56,16 @@ pub struct AppState {
     sync: Arc<sync::Shared>,
     /// Bumped by each save; see `settle_soon`.
     settle_gen: Arc<AtomicU64>,
+    /// The vault the page is about to ask for, opened while WebKit starts.
+    prefetch: Mutex<Option<Prefetch>>,
 }
+
+/// A vault opened ahead of the page's request: its root and the thread that
+/// opens it.
+type Prefetch = (
+    PathBuf,
+    std::thread::JoinHandle<Result<(Workspace, OpenInfo), String>>,
+);
 
 type Res<T> = Result<T, String>;
 
@@ -220,6 +229,40 @@ fn start_sync(app: AppHandle, state: &AppState) {
     });
 }
 
+/// Starts opening the vault the page will ask for (the file given on the
+/// command line, or else the last vault), so that reading its index overlaps
+/// WebKit's start. Runs in `setup`, once this process is known to be the only
+/// instance. Nothing is started for a `tessella://` link, which may name
+/// another vault.
+fn prefetch_vault(state: &AppState) {
+    if state
+        .pending_uri
+        .lock()
+        .map(|u| u.is_some())
+        .unwrap_or(true)
+    {
+        return;
+    }
+    let Ok(known) = recent_paths(state) else {
+        return;
+    };
+    let root = match state.pending_open.lock().ok().and_then(|p| p.clone()) {
+        Some(p) => locate_vault(&p, &known).0,
+        None => match known.first() {
+            Some(r) => PathBuf::from(r),
+            None => return,
+        },
+    };
+    if !root.is_dir() {
+        return;
+    }
+    let r = root.clone();
+    let job = std::thread::spawn(move || Workspace::open(&r, None, None, ASSET_BASE).map_err(err));
+    if let Ok(mut g) = state.prefetch.lock() {
+        *g = Some((root, job));
+    }
+}
+
 #[tauri::command]
 fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenInfo> {
     let root = PathBuf::from(&path);
@@ -232,7 +275,19 @@ fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenI
             let _ = w.save_cache();
         }
     }
-    let (ws, info) = Workspace::open(&root, None, None, ASSET_BASE).map_err(err)?;
+    let ahead = match state.prefetch.lock().map_err(err)?.take() {
+        Some((r, job)) if r == root => job.join().ok().and_then(Result::ok),
+        _ => None,
+    };
+    let (ws, info) = match ahead {
+        Some((mut ws, info)) => {
+            // Opened while WebKit was starting: catch up with what changed on
+            // the disk since then, as no watcher was running yet.
+            ws.apply_fs_changes(&[FsChange::Rescan]).map_err(err)?;
+            (ws, info)
+        }
+        None => Workspace::open(&root, None, None, ASSET_BASE).map_err(err)?,
+    };
     if bench_on() {
         print_mark("vault-index", now_ms());
     }
@@ -1742,6 +1797,7 @@ pub fn run() {
             }
             watch_snippets(app.handle().clone());
             main_loop_probe();
+            prefetch_vault(&app.state::<AppState>());
             if bench_on() {
                 print_mark("setup", now_ms());
             }

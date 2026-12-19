@@ -344,7 +344,12 @@ try {
   if (process.env.BENCH_XDOTOOL) {
     // Keys from the X server (XTEST), as a keyboard sends them, in place of
     // WebDriver's automation: to tell the app's cost from the test tool's.
-    const pid = execFileSync("pgrep", ["-n", "-x", "tessella"], { encoding: "utf8" }).trim();
+    // The app's own process on this test display: another Tessella may run on
+    // another display (an endurance run), and the binary's name may differ.
+    const pid = execFileSync("pgrep", ["-f", `^${app}`], { encoding: "utf8" }).trim().split("\n")
+      .filter((p) => { try { return readFileSync(`/proc/${p}/environ`, "latin1").split("\0").includes(`DISPLAY=${process.env.DISPLAY}`); } catch { return false; } })
+      .sort((a, b) => Number(a) - Number(b)).pop();
+    if (!pid) throw new Error(`no ${app} process on display ${process.env.DISPLAY}`);
     const win = execFileSync("xdotool", ["search", "--onlyvisible", "--pid", pid], { encoding: "utf8" }).trim().split("\n").pop();
     execFileSync("xdotool", ["windowfocus", "--sync", win]);
     await sleep(300);

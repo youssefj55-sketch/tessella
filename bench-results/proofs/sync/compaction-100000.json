@@ -1,0 +1,26 @@
+{
+  "after": {
+    "device_a_log_mb": 225.254666,
+    "device_b_log_mb": 225.254666,
+    "entries_a": 100001,
+    "entries_b": 100001,
+    "server_mb": 226.054945
+  },
+  "before": {
+    "device_a_log_mb": 358.891826,
+    "device_b_log_mb": 358.891826,
+    "entries_a": 160001,
+    "entries_b": 160001,
+    "server_mb": 358.892057
+  },
+  "compact_a_ms": 1005.1596940000001,
+  "cycle_with_forget_ms": 2589.707131,
+  "devices_agree_after": true,
+  "edits": 60000,
+  "files_synced": 100001,
+  "notes": 100000,
+  "removed_a": 60000,
+  "removed_b": 60000,
+  "rounds": 3,
+  "share_edited_per_round": 0.2
+}

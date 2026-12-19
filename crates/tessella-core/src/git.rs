@@ -109,9 +109,17 @@ fn git(dir: &Path) -> Command {
         .env("GIT_PAGER", "cat")
         .env("GIT_SSH_COMMAND", ssh_batch())
         .env("LC_ALL", "C")
+        // Reading the state (`git status`) must not take the index lock: a
+        // status run by the panel while a commit runs made that commit fail
+        // with "index.lock: File exists".
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .stdin(Stdio::null());
     c
 }
+
+/// Tessella's own git commands run one at a time, so that two of them (the
+/// panel's state, an automatic commit, a sync) never meet on the same lock.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// SSH must not ask questions either; keep the user's own command if set.
 fn ssh_batch() -> String {
@@ -122,6 +130,7 @@ fn ssh_batch() -> String {
 }
 
 fn run(mut c: Command) -> Result<Output> {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let out = c
         .output()
         .map_err(|e| Error::Other(format!("git could not be started: {e}")))?;
@@ -613,6 +622,33 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         assert!(available());
         assert!(Repo::open(d.path()).is_none());
+    }
+
+    #[test]
+    fn a_state_read_during_commits_never_breaks_them() {
+        // The panel reads the state while a sync commits; the second must not
+        // fail on the index lock (seen in the e2e test, about 1 run in 4).
+        let d = tempfile::tempdir().unwrap();
+        let r = Repo::init(d.path()).unwrap();
+        identity(d.path());
+        let root = d.path().to_path_buf();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reader = {
+            let (root, stop) = (root.clone(), stop.clone());
+            std::thread::spawn(move || {
+                let r = Repo::open(&root).unwrap();
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    r.info().unwrap();
+                }
+            })
+        };
+        for i in 0..40 {
+            write(&root, &format!("n{i}.md"), &format!("note {i}\n"));
+            r.commit_all(&format!("c{i}")).unwrap().unwrap();
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        reader.join().unwrap();
+        assert_eq!(r.log(None, 100).unwrap().len(), 40);
     }
 
     #[test]

@@ -1,0 +1,28 @@
+{
+  "app": "/tmp/tessella-new",
+  "at": "2026-12-18T16:45:21.884Z",
+  "results": [
+    {
+      "journey": 8,
+      "name": "an Obsidian vault's own settings are followed, .obsidian/ never written",
+      "ok": true,
+      "ms": 5190,
+      "details": {
+        "daily": "Agenda/Jours/18-12-2026.md",
+        "newNote": "Boîte/Idée du jour.md",
+        "attachment": "Boîte/fichiers/photo.png",
+        "link": "![photo](fichiers/photo.png)",
+        "templatesFolder": "Gabarits",
+        "obsidianFiles": 6,
+        "obsidianSha256": {
+          ".obsidian/app.json": "7a1553e6c3b7ee3156fe39566881195166aded1d1f6845f02bb497fbcd7c7cc2",
+          ".obsidian/appearance.json": "471dc6f7150dcb765ada3ab48f2c2afef91009d71d47270941a9fa10149ac12b",
+          ".obsidian/daily-notes.json": "f281ce81ab9945b2ce77f9cdf6a778575d3dfbdb86f347a1c8aee145ec9c2c69",
+          ".obsidian/plugins/x/main.js": "45b35fbc3ab5145d7758041cfc1a0ec7b20751622cf8fe8d5c353135376e8cc2",
+          ".obsidian/templates.json": "9a63bb6f26dc7d489e09fd6146c38ca21d5f41e5dc433f0d1a5362dee6a62197",
+          ".obsidian/workspace.json": "125a315a362cf3d1079b09d4ca4957ef7cc99d46af8691be18867bdd5ac6d949"
+        }
+      }
+    }
+  ]
+}

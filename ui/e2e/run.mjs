@@ -814,8 +814,24 @@ try {
     // Wait until the panel has seen the local change, so that it is not redrawn under the click.
     await until("local change listed", () => exec("return [...document.querySelectorAll('.git-panel .result-line')].some((l) => l.textContent.includes('Roadmap'))"));
     await until("sync enabled", () => exec("const b = [...document.querySelectorAll('.git-actions button')][1]; return b && !b.disabled"));
+    // What happens to the panel around the click, for a failure report.
+    await exec("window.__gitlog = []; const t = () => Math.round(performance.now()); document.addEventListener('click', (e) => window.__gitlog.push(`click ${e.target.textContent} ${t()}`), true); new MutationObserver(() => { const b = [...document.querySelectorAll('.git-actions button')][1]; window.__gitlog.push(`render ${b ? (b.disabled ? 'disabled' : 'enabled') : 'none'} ${t()}`); }).observe(document.querySelector('.git-panel'), { childList: true }); new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('notice')) window.__gitlog.push(`notice ${n.textContent} ${t()}`); }).observe(document.body, { childList: true, subtree: true }); return true;");
     await exec("[...document.querySelectorAll('.git-actions button')][1].click(); return true;");
-    await until("pulled", () => read("Bienvenue.md").includes("Ajout depuis l'autre ordinateur"), 15000);
+    try {
+      await until("pulled", () => read("Bienvenue.md").includes("Ajout depuis l'autre ordinateur"), 15000);
+    } catch (e) {
+      // Say what the app showed, to tell the app's fault from the test's.
+      const seen = await exec("return JSON.stringify({ log: window.__gitlog, panels: document.querySelectorAll('.git-panel').length, actions: document.querySelectorAll('.git-actions').length, inDom: [...document.querySelectorAll('.git-panel')].map((p) => p.isConnected && p.offsetParent !== null), buttons: [...document.querySelectorAll('.git-actions button')].map((b) => b.textContent + (b.disabled ? ' (disabled)' : '')), panel: document.querySelector('.git-panel')?.innerText, notices: [...document.querySelectorAll('.notice, [role=alert], [role=status]')].map((n) => n.textContent) })").catch(() => "?");
+      const head = git(vault, "log", "--oneline", "-3").trim();
+      // Later, or never: a slow sync or a lost click.
+      let later = "never in 30 s more";
+      const t0 = Date.now();
+      while (Date.now() - t0 < 30000) {
+        if (read("Bienvenue.md").includes("Ajout depuis l'autre ordinateur")) { later = `${Date.now() - t0} ms later`; break; }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      throw new Error(`${e.message}; head ${head}; app showed ${seen}; pulled ${later}`, { cause: e });
+    }
     // The open note shows what arrived.
     await until("editor updated", () => exec("return document.querySelector('.note-view:not([hidden]) .cm-content').textContent.includes('Ajout depuis')"));
     // The push follows the merge; the other clone gets the local change.
