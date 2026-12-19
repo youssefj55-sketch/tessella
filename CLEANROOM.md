@@ -1,23 +1,23 @@
-# CLEANROOM.md — règles de conception en salle blanche
+# CLEANROOM.md — clean-room design rules
 
-Tessella est conçu et écrit de zéro. Règles appliquées à chaque commit :
+Tessella is designed and written from scratch. Rules applied to every commit:
 
-**Interdit** : décompiler, désassembler ou lire le code d'Obsidian (app.asar, JS minifié,
-binaires, console développeur, trafic réseau) ; copier son code, son CSS, ses icônes,
-ses textes d'interface, son nom, son logo ou son identité visuelle ; copier du code
-de plugins communautaires.
+**Forbidden**: decompiling, disassembling or reading Obsidian's code (app.asar, minified JS,
+binaries, developer console, network traffic); copying its code, its CSS, its icons,
+its interface text, its name, its logo or its visual identity; copying code
+from community plugins.
 
-**Autorisé et utilisé** : documentation publique (obsidian.md/help), changelog et forum
-publics, descriptions publiques des plugins, formats ouverts documentés (CommonMark,
-GFM, JSON Canvas, YAML), bibliothèques open source compatibles GPL-3.0 listées dans
+**Allowed and used**: public documentation (obsidian.md/help), public changelog and forum,
+public plugin descriptions, documented open formats (CommonMark,
+GFM, JSON Canvas, YAML), GPL-3.0-compatible open-source libraries listed in
 THIRD_PARTY.md.
 
-**Identité propre** : nom « Tessella » (une tesselle est un petit carreau de mosaïque :
-chaque note est une tesselle, le vault est la mosaïque). Logo : trois tesselles
-hexagonales décalées, dessinées pour ce projet (assets/logo.svg). Palette, icônes
-d'interface et textes écrits pour ce projet.
+**Own identity**: the name "Tessella" (a tessera is a small mosaic tile:
+each note is a tile, the vault is the mosaic). Logo: three offset hexagonal
+tiles, drawn for this project (assets/logo.svg). Palette, interface icons
+and text written for this project.
 
-Sources consultées pendant la phase 0 :
-- https://obsidian.md/help/Plugins/Core%20plugins (liste et rôle des modules)
-- https://obsidian.md/help/plugins/search (syntaxe de recherche)
-- https://forum.obsidian.md/c/feature-requests/8 (demandes des utilisateurs)
+Sources consulted during phase 0:
+- https://obsidian.md/help/Plugins/Core%20plugins (list and role of the modules)
+- https://obsidian.md/help/plugins/search (search syntax)
+- https://forum.obsidian.md/c/feature-requests/8 (user requests)

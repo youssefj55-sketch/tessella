@@ -1,169 +1,185 @@
-<p align="center"><img src="assets/logo.svg" width="96" alt="Logo de Tessella : trois tesselles hexagonales décalées"></p>
+<p align="center"><img src="assets/logo.svg" width="96" alt="Tessella logo: three offset hexagonal tiles"></p>
 
 # Tessella
 
-Tessella est une application de notes Markdown locale et libre (GPL-3.0) pour Ubuntu.
-Vos notes restent des fichiers `.md` ordinaires dans un dossier à vous. Tessella les relie
-(liens, rétroliens, tags, propriétés, graphe), les cherche et les synchronise, sans compte,
-sans abonnement et sans télémétrie.
+**Your notes, your files, everything included. Free and open source.**
 
-Elle ouvre aussi un coffre Obsidian existant tel quel : les fichiers ne sont pas réécrits
-à l'ouverture, et le dossier `.obsidian/` est lu mais jamais modifié.
+Tessella is a local Markdown note app for Ubuntu, licensed under GPL-3.0. Your notes stay
+ordinary `.md` files in a folder you own. Tessella links them (links, backlinks, tags,
+properties, graph), searches them and syncs them, with no account, no subscription and no
+telemetry. The interface is available in English and French.
 
-![Aperçu en direct d'une note dans Tessella](docs/screenshots/live-preview.png)
+![The Tessella editor in the dark theme, with the links panel open on the right](docs/screenshots/editor-dark.png)
 
-*In English: Tessella is a local, open-source (GPL-3.0) Markdown note app for Ubuntu.
-The interface is available in English and French. See [Install](#installer) and
-[Build](#compiler-depuis-les-sources) below; the commands are the same in both languages.*
+## Why Tessella?
 
-## Ce qu'elle fait
+| | What you get with Tessella | With Obsidian (as listed on obsidian.md, Dec 19 2026) |
+|---|---|---|
+| Source code | open source, GPL-3.0 | closed source (proprietary license, [terms of service](https://obsidian.md/terms)) |
+| Encrypted sync | free, self-hostable or peer-to-peer on your local network | Obsidian Sync from $4 per month, billed annually ([pricing](https://obsidian.md/pricing)) |
+| Publish as a website | free static site export | Obsidian Publish from $8 per month, billed annually ([pricing](https://obsidian.md/pricing)) |
+| Ubuntu packages | native `.deb` for amd64 and arm64 | `.deb` for amd64; arm64 via AppImage ([download](https://obsidian.md/download)) |
+| Task queries, calendar view, PDF annotation | built in | through community plugins ([core plugins](https://obsidian.md/help/plugins)) |
+| Account and telemetry | none | no account required for the app ([pricing](https://obsidian.md/pricing)) |
 
-- **Écrire** : éditeur CodeMirror 6 en mode source, aperçu en direct ou lecture ; encadrés
-  (callouts), maths KaTeX, diagrammes Mermaid avec zoom, tableaux, tâches, notes de bas de
-  page, surlignage, commentaires `%%`, mode Vim, commandes `/`. Pas de fermeture
-  automatique ni de suggestions dans les maths `$…$`.
-- **Relier** : wikilinks et liens Markdown, liens vers un titre ou un bloc, intégrations
-  (y compris de plages de titres), alias, rétroliens, mentions non liées (à lier une par
-  une ou toutes à la fois), panneau des liens non résolus avec création de la note en un
-  clic. Renommer une note, un titre ou un bloc met à jour tous les liens qui le visent.
-- **Retrouver** : recherche plein texte avec opérateurs (`tag:`, `path:`, `line:`,
-  `[prop:valeur]`, regex…), insensible aux accents, rechercher-remplacer dans tout le
-  coffre avec aperçu, requête expliquée en mots, sélecteur rapide, palette de commandes,
-  réglage « correspondance exacte » pour qui préfère éviter le flou.
-- **Organiser** : propriétés typées (le frontmatter n'est réécrit que pour la clé modifiée),
-  langage de requête TQL (`TABLE`, `LIST`, `TASK`) dans des blocs de requête, vues tableau,
-  cartes, liste, kanban et calendrier, lecture des fichiers `.base`, notes du jour à
-  l'année, modèles sans code exécuté, Canvas (JSON Canvas 1.0), liste de toutes les
-  propriétés du coffre, pièces jointes non utilisées à envoyer à la corbeille.
-- **Lire et annoter des PDF** : surlignages et commentaires enregistrés dans une note
-  Markdown compagnon (`X.annotations.md`) ; le PDF n'est jamais modifié.
-- **Voir** : graphe global en WebGL2 et graphe local, filtrés avec la même syntaxe que la
-  recherche, navigables au clavier.
-- **Garder** : écritures atomiques, historique des versions hors du coffre avec
-  comparaison entre deux versions quelconques, Git intégré (commit, journal, diff,
-  push/pull), fusion à trois voies quand un fichier change hors de l'app.
-- **Synchroniser, gratuitement** (pas de service payant : vous hébergez le serveur) : chiffrement de bout en bout (XChaCha20-Poly1305, clé
-  dérivée par Argon2id), serveur auto-hébergeable (paquet `.deb` ou Docker) ou synchro
-  directe sur le réseau local ; aucune modification perdue en cas de conflit.
-- **Publier, gratuitement** : export en site statique (liens, graphe et recherche côté
-  client), depuis l'app ou `tessella publish`.
-- **Étendre sans risque** : extensions isolées dans des Web Workers, sans accès au disque
-  ni au réseau sauf permissions accordées coffre par coffre ; API TypeScript typée.
-- **Ubuntu** : suit le thème clair ou sombre demandé par GTK, s'enregistre comme
-  application pour les fichiers `.md` (ouverture par `gio open`, le mécanisme de
-  Fichiers), liens `tessella://`.
-- **Accessibilité** : tout au clavier, rôles ARIA, testée avec axe-core (WCAG 2.1 A et AA)
-  dans le vrai WebKit ; interface en français et en anglais.
+Tessella opens your Obsidian vaults as they are, without changing a single file, so you can
+try it with zero risk.
 
-La liste complète, fonction par fonction, est dans [FEATURES.md](FEATURES.md) ; les
-frustrations d'utilisateurs auxquelles Tessella répond sont dans
-[PAIN_POINTS.md](PAIN_POINTS.md).
+## What it does
 
-## Vie privée
+- **Write**: CodeMirror 6 editor in source, live preview or reading mode; callouts, KaTeX
+  math, Mermaid diagrams with zoom, tables, tasks, footnotes, highlights, `%%` comments, Vim
+  mode, `/` commands. No auto-closing and no suggestions inside `$…$` math.
+- **Link**: wikilinks and Markdown links, links to a heading or a block, embeds (including
+  heading ranges), aliases, backlinks, unlinked mentions (link them one by one or all at
+  once), a panel of unresolved links that creates the missing note in one click. Renaming a
+  note, a heading or a block updates every link that points to it.
+- **Find**: full-text search with operators (`tag:`, `path:`, `line:`, `[prop:value]`,
+  regex…), accent-insensitive, find and replace across the whole vault with a preview, the
+  query explained in words, quick switcher, command palette, and an "Exact matching" setting
+  for those who prefer to avoid fuzzy matches.
+- **Organize**: typed properties (the frontmatter is rewritten only for the key that
+  changed), the TQL query language (`TABLE`, `LIST`, `TASK`) in query blocks, table, cards,
+  list, kanban and calendar views, reading of `.base` files, daily to yearly periodic notes,
+  templates that run no code, Canvas (JSON Canvas 1.0), a list of every property in the
+  vault, unused attachments sent to the trash.
+- **Read and annotate PDFs**: highlights and comments saved in a companion Markdown note
+  (`X.annotations.md`); the PDF itself is never modified.
+- **See**: global graph in WebGL2 and local graph, filtered with the same syntax as search,
+  navigable with the keyboard.
+- **Keep**: atomic writes, version history outside the vault with a comparison between any
+  two versions, built-in Git (commit, log, diff, push/pull), three-way merge when a file
+  changes outside the app.
+- **Sync, for free** (no paid service: you host the server): end-to-end encryption
+  (XChaCha20-Poly1305, key derived with Argon2id), self-hostable server (`.deb` package or
+  Docker) or direct sync over the local network; no change is lost in a conflict.
+- **Publish, for free**: static site export (links, graph and client-side search), from the
+  app or with `tessella publish`.
+- **Extend safely**: extensions isolated in Web Workers, with no disk or network access
+  unless permissions are granted vault by vault; typed TypeScript API.
+- **Ubuntu**: follows the light or dark theme requested by GTK, registers as an application
+  for `.md` files (opened with `gio open`, the mechanism used by Files), `tessella://`
+  links.
+- **Accessibility**: everything works from the keyboard, ARIA roles, tested with axe-core
+  (WCAG 2.1 A and AA) in the real WebKit; interface in English and French.
 
-Tessella n'envoie rien. Pas de télémétrie, pas de compte, pas de vérification de mise à
-jour : lancée sur un coffre, elle n'ouvre aucune connexion réseau, seulement des sockets
-locaux (affichage, D-Bus), vérifié avec `strace`
-([relevé](docs/audit/final/telemetry-strace.txt)). Les seules connexions réseau sont celles que vous configurez : la synchro, Git, et
-les domaines que vous autorisez à une extension. Les réglages et l'historique vivent hors
-du coffre (`~/.config/tessella`, `~/.local/share/tessella`).
+![A note in the reading view, in the light theme](docs/screenshots/reading-light.png)
 
-## Performances
+The complete list, feature by feature, is in [FEATURES.md](FEATURES.md); the user
+frustrations Tessella answers are in [PAIN_POINTS.md](PAIN_POINTS.md).
 
-Les mesures, la machine, la méthode, les résultats bruts et les objectifs non atteints
-sont dans [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md) et [`bench-results/`](bench-results/).
-Aucune comparaison de vitesse ou de mémoire avec un autre logiciel n'a été mesurée.
+## Privacy
 
-## Installer
+Tessella sends nothing. No telemetry, no account, no update check: started on a vault, it
+opens no network connection, only local sockets (display, D-Bus), checked with `strace`
+([record](docs/audit/final/telemetry-strace.txt)). The only network connections are the
+ones you set up: sync, Git, and the domains you allow an extension to reach. Settings and
+history live outside the vault (`~/.config/tessella`, `~/.local/share/tessella`).
 
-Il n'y a pas encore de dépôt APT public : le paquet se construit localement (voir
-ci-dessous), puis :
+## Install
+
+Download the `.deb` for your architecture from the
+[Releases page](https://github.com/youssefj55-sketch/tessella/releases), then:
 
 ```sh
-sudo apt install ./target/deb/tessella_0.3.0_amd64.deb
+sudo apt install ./tessella_<version>_<arch>.deb
 ```
 
-Le paquet vise Ubuntu 24.04 et 26.04, en amd64 et arm64. Il installe le binaire, l'entrée
-de bureau, les icônes, la page de manuel (`man tessella`) et la fiche AppStream, sans
-script de maintenance ; `sudo apt purge tessella` ne laisse rien derrière lui.
-Installation, mise à jour et désinstallation ont été essayées sur Ubuntu 24.04 et 26.04
-vierges, en amd64, et en arm64 **émulé seulement** (qemu) : aucun essai sur du vrai
-matériel arm64 (journaux et détails : [REALITY_CHECK.md, section 10](REALITY_CHECK.md)).
-Sous Wayland, l'app a été essayée dans mutter et weston sans écran, pas dans une vraie
-session GNOME.
+The package targets Ubuntu 24.04 and 26.04, on amd64 and arm64. It installs the binary,
+the desktop entry, the icons, the manual page (`man tessella`) and the AppStream metadata,
+with no maintainer scripts; `sudo apt purge tessella` leaves nothing behind.
+Installation, upgrade and removal were tested on clean Ubuntu 24.04 and 26.04, on amd64,
+and on arm64 **in emulation only** (qemu): arm64 has not been tested on real arm64
+hardware by us (logs and details: [REALITY_CHECK.md, section 10](REALITY_CHECK.md)).
+Under Wayland, the app was tested in mutter and weston without a screen, not in a real
+GNOME session.
 
-Le script [`packaging/apt-repo.sh`](packaging/apt-repo.sh) produit un dépôt APT signé
-avec la clé que vous lui donnez (voir [packaging/README.md](packaging/README.md)). Les
-étapes de publication, de création et de rotation de la clé sont dans
-[docs/RELEASE.md](docs/RELEASE.md).
-
-## Compiler depuis les sources
+## Build from source
 
 ```sh
 sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libsoup-3.0-dev \
   librsvg2-bin lintian dpkg-dev
 cargo install tauri-cli --version '^2'
 (cd ui && pnpm install --frozen-lockfile)
-packaging/build-deb.sh          # construit l'app et le .deb, puis lintian
+packaging/build-deb.sh          # builds the app and the .deb, then runs lintian
 ```
 
-Pour lancer l'app sans paquet : `cd crates/tessella-app && cargo tauri dev`.
+To run the app without a package: `cd crates/tessella-app && cargo tauri dev`.
 
-## Utiliser
+## Use
 
 ```sh
-tessella                        # rouvre le dernier coffre
-tessella ~/Notes                # ouvre un dossier comme coffre
-tessella ~/Notes/Idée.md        # ouvre la note et son coffre
+tessella                        # reopens the last vault
+tessella ~/Notes                # opens a folder as a vault
+tessella ~/Notes/Idea.md        # opens the note and its vault
 tessella publish ~/Notes ~/site --all
 tessella sync now ~/Notes
 ```
 
-Documentation : [modèles et notes périodiques](docs/TEMPLATES.md),
-[requêtes TQL](docs/TQL.md), [vues](docs/VIEWS.md), [graphe](docs/GRAPH.md),
-[pièces jointes](docs/ATTACHMENTS.md), [synchro](docs/SYNC.md),
-[publication](docs/PUBLISH.md), [extensions](docs/PLUGINS.md), [thèmes](docs/THEMES.md), [liens tessella://](docs/URI.md).
+Documentation: [templates and periodic notes](docs/TEMPLATES.md),
+[TQL queries](docs/TQL.md), [views](docs/VIEWS.md), [graph](docs/GRAPH.md),
+[attachments](docs/ATTACHMENTS.md), [sync](docs/SYNC.md),
+[publishing](docs/PUBLISH.md), [extensions](docs/PLUGINS.md), [themes](docs/THEMES.md),
+[tessella:// links](docs/URI.md).
 
-## Coffres Obsidian
+## Obsidian vaults
 
-- Les notes, les liens, les intégrations, les blocs `^id`, les encadrés, le frontmatter et
-  les fichiers `.canvas` sont lus et écrits dans les mêmes formats ouverts.
-- Ouvrir, indexer et parcourir un coffre ne change aucun octet (testé par empreintes
-  SHA-256 avant/après).
-- Quelques réglages de `.obsidian/` sont lus, jamais écrits : dossier et format des notes
-  du jour, dossier des modèles, dossier des pièces jointes, dossier des nouvelles notes,
-  style des liens (ADR 0013). Les empreintes des fichiers de `.obsidian/` sont identiques
-  avant et après l'usage du coffre (parcours 8). Les thèmes et extensions Obsidian ne
-  fonctionnent pas dans Tessella.
+- Notes, links, embeds, `^id` blocks, callouts, frontmatter and `.canvas` files are read
+  and written in the same open formats.
+- Opening, indexing and browsing a vault changes no byte (tested with SHA-256 checksums
+  before and after).
+- A few settings from `.obsidian/` are read, never written: daily notes folder and format,
+  templates folder, attachments folder, new notes folder, link style (ADR 0013). The
+  checksums of the files in `.obsidian/` are identical before and after using the vault
+  (journey 8). Obsidian themes and plugins do not work in Tessella.
 
-## Développer
+## Performance
 
-| Partie | Où | Vérifier |
+The measurements, the machine, the method, the raw results and the targets that were not
+met are in [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md) and [`bench-results/`](bench-results/).
+No speed or memory comparison with another program has been measured.
+
+## Develop
+
+| Part | Where | Check |
 |---|---|---|
-| Cœur (analyse, index, recherche, TQL, historique, Git) | `crates/tessella-core` | `cargo test -p tessella-core` |
-| Synchro (protocole, client, serveur) | `crates/tessella-sync` | `cargo test -p tessella-sync` |
-| Application Tauri | `crates/tessella-app` | `cargo clippy --workspace --all-targets -- -D warnings` |
-| Interface (TypeScript strict, CodeMirror 6) | `ui/` | `npx vitest run && npx tsc --noEmit -p . && npx eslint src tests e2e scripts` |
-| Tests de bout en bout (vrai WebKit) | `ui/e2e` | `dbus-run-session -- xvfb-run -a node ui/e2e/run.mjs` |
-| Mesures | `crates/tessella-bench`, `scripts/bench` | voir [BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md) |
+| Core (parsing, index, search, TQL, history, Git) | `crates/tessella-core` | `cargo test -p tessella-core` |
+| Sync (protocol, client, server) | `crates/tessella-sync` | `cargo test -p tessella-sync` |
+| Tauri application | `crates/tessella-app` | `cargo clippy --workspace --all-targets -- -D warnings` |
+| Interface (strict TypeScript, CodeMirror 6) | `ui/` | `npx vitest run && npx tsc --noEmit -p . && npx eslint src tests e2e scripts` |
+| End-to-end tests (real WebKit) | `ui/e2e` | `dbus-run-session -- xvfb-run -a node ui/e2e/run.mjs` |
+| Measurements | `crates/tessella-bench`, `scripts/bench` | see [BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md) |
 
-La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) refuse une couverture du
-cœur et de la synchro sous 85 % des lignes, une régression de plus de 15 % sur les
-mesures du cœur, et toute dépendance dont la licence n'est pas compatible GPL-3.0.
+The CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) rejects core and sync line
+coverage under 85%, a regression of more than 15% in the core measurements, and any
+dependency whose license is not compatible with GPL-3.0.
 
-L'architecture est décrite dans [ARCHITECTURE.md](ARCHITECTURE.md), les décisions dans
-[`docs/adr/`](docs/adr/), l'avancement jalon par jalon dans [PROGRESS.md](PROGRESS.md).
+The architecture is described in [ARCHITECTURE.md](ARCHITECTURE.md), the decisions in
+[`docs/adr/`](docs/adr/), the progress milestone by milestone in [PROGRESS.md](PROGRESS.md).
 
-## Salle blanche
+To report a bug or ask for a feature, open an
+[issue](https://github.com/youssefj55-sketch/tessella/issues).
 
-Tessella est écrite de zéro. Aucun code, CSS, icône ou texte d'Obsidian ni d'extension
-communautaire n'a été lu ou copié ; seules la documentation publique, le forum public et
-les formats ouverts ont servi (voir [CLEANROOM.md](CLEANROOM.md)). Chaque dépendance et sa
-licence sont listées dans [THIRD_PARTY.md](THIRD_PARTY.md).
+## Clean room
 
-Obsidian est un logiciel de Dynalist Inc. Tessella n'a aucun lien avec Obsidian ni avec
-Dynalist Inc. ; le nom n'est cité que pour dire avec quels fichiers Tessella est compatible.
+Tessella is written from scratch. No code, CSS, icon or text from Obsidian or from any
+community plugin was read or copied; only the public documentation, the public forum and
+open formats were used (see [CLEANROOM.md](CLEANROOM.md)). Every dependency and its license
+is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-## Licence
+## How it was built
 
-GPL-3.0, voir [LICENSE](LICENSE).
+Tessella was built by a computer engineering student with Claude Fable 5.2 (about $2,000 in
+credits). Because AI-written code needs more proof, not less, every feature is checked
+against the installed .deb: 58 end-to-end tests, 8 user journeys, a nearly 6-hour
+crash-and-sync endurance run in which nothing was lost except text typed less than one
+second before a forced kill, and a public audit of what works and what doesn't
+([REALITY_CHECK.md](REALITY_CHECK.md)).
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE).
+
+---
+
+Not affiliated with Obsidian. Obsidian is a trademark of its owner.

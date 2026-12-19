@@ -1,72 +1,72 @@
-# Graphe
+# Graph
 
-Le graphe montre les notes et les liens entre elles.
+The graph shows notes and the links between them.
 
-- **Graphe global** : Ctrl+G, ou la commande « Ouvrir le graphe ». Il s'ouvre dans un
-  onglet.
-- **Graphe local** : Ctrl+Maj+G, ou l'onglet « Graphe local » de la barre de droite. Il
-  suit la note ouverte.
+- **Global graph**: Ctrl+G, or the "Open the graph" command. It opens in a
+  tab.
+- **Local graph**: Ctrl+Shift+G, or the "Local graph" tab of the right sidebar. It
+  follows the open note.
 
-## Utilisation
+## Usage
 
-| Action | Souris | Clavier |
+| Action | Mouse | Keyboard |
 |---|---|---|
-| Ouvrir une note | clic sur le nœud (Ctrl+clic : nouvel onglet) | Entrée (Ctrl+Entrée : nouvel onglet) |
-| Passer à un nœud lié | — | flèches |
-| Déplacer un nœud | glisser le nœud | — |
-| Déplacer la vue | glisser le fond | Maj+flèches |
-| Zoomer | molette | + et − |
-| Tout afficher | double-clic sur le fond | 0 |
-| Désélectionner | — | Échap |
+| Open a note | click on the node (Ctrl+click: new tab) | Enter (Ctrl+Enter: new tab) |
+| Move to a linked node | — | arrows |
+| Move a node | drag the node | — |
+| Pan the view | drag the background | Shift+arrows |
+| Zoom | mouse wheel | + and − |
+| Show everything | double-click on the background | 0 |
+| Deselect | — | Esc |
 
-Quand un nœud est sélectionné, ses liens et ses voisins sont mis en évidence et les
-autres sont estompés. Avec un lecteur d'écran (Orca), chaque déplacement annonce le nom
-du nœud, son type, son nombre de liens et ses premiers voisins.
+When a node is selected, its links and its neighbours are highlighted and the
+others are dimmed. With a screen reader (Orca), each move announces the name
+of the node, its type, its number of links and its first neighbours.
 
-Un clic sur une étiquette lance la recherche `tag:…`. Un clic sur un lien non résolu
-crée la note, comme un clic sur ce lien dans l'éditeur.
+A click on a tag starts the search `tag:…`. A click on an unresolved link
+creates the note, like a click on that link in the editor.
 
-## Réglages du graphe global
+## Global graph settings
 
-Le bouton « Réglages du graphe » ouvre le panneau de réglages.
+The "Graph settings" button opens the settings panel.
 
-- **Filtre** : la syntaxe de la recherche (`path:Projets`, `tag:idée`, `-path:Archives`,
-  `[statut:fini]`, etc.). Une erreur de syntaxe est affichée sous le champ.
-- **Afficher** :
-  - étiquettes (un nœud par niveau : `#a/b` est relié à `#a`) ;
-  - pièces jointes ;
-  - liens non résolus ;
-  - notes orphelines.
-- **Groupes** : une couleur par requête. Le premier groupe qui correspond l'emporte.
-- **Affichage** :
-  - taille des nœuds ;
-  - zoom à partir duquel tous les noms apparaissent (en dessous, seuls les nœuds
-    importants gardent leur nom).
-- **Forces** :
-  - répulsion ;
-  - longueur des liens ;
-  - gravité.
-- **Boutons** : « Tout afficher » et « Relancer la disposition ».
+- **Filter**: the search syntax (`path:Projets`, `tag:idée`, `-path:Archives`,
+  `[statut:fini]`, etc.). A syntax error is shown below the field.
+- **Show**:
+  - tags (one node per level: `#a/b` is linked to `#a`);
+  - attachments;
+  - unresolved links;
+  - orphan notes.
+- **Groups**: one colour per query. The first matching group wins.
+- **Display**:
+  - node size;
+  - zoom level from which all names appear (below it, only important
+    nodes keep their name).
+- **Forces**:
+  - repulsion;
+  - link length;
+  - gravity.
+- **Buttons**: "Fit to view" and "Restart layout".
 
-Le graphe local a ses propres réglages :
+The local graph has its own settings:
 
-- profondeur, de 1 à 6 ;
-- liens entrants et sortants ;
-- étiquettes.
+- depth, from 1 to 6;
+- incoming and outgoing links;
+- tags.
 
-Les réglages sont enregistrés par vault dans `~/.config/tessella/vaults/`. Rien n'est
-écrit dans le vault.
+Settings are saved per vault in `~/.config/tessella/vaults/`. Nothing is
+written in the vault.
 
-## Couleurs
+## Colours
 
-Le thème fournit les variables CSS `--graph-note`, `--graph-attachment`,
-`--graph-unresolved`, `--graph-tag` et `--graph-line`. La sélection utilise la couleur
-d'accent. Un extrait CSS peut les redéfinir.
+The theme provides the CSS variables `--graph-note`, `--graph-attachment`,
+`--graph-unresolved`, `--graph-tag` and `--graph-line`. The selection uses the accent
+colour. A CSS snippet can redefine them.
 
-## Performances
+## Performance
 
-Les détails sont dans [l'ADR 0015](adr/0015-graph.md). Les mesures sont dans
-`bench-results/graph-*.json`. Pour les reproduire :
+The details are in [ADR 0015](adr/0015-graph.md). The measurements are in
+`bench-results/graph-*.json`. To reproduce them:
 
 ```
 cargo run --release -p tessella-bench -- graph /chemin/du/vault

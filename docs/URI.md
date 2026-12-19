@@ -1,31 +1,31 @@
-# Liens `tessella://`
+# `tessella://` links
 
-Un lien `tessella://` permet à un autre programme, un script, un lanceur ou une page web
-d'ouvrir une note, d'en proposer une nouvelle ou de lancer une recherche. Le schéma est
-propre à Tessella (il n'imite celui d'aucune autre application).
+A `tessella://` link lets another program, a script, a launcher or a web page
+open a note, offer a new one or start a search. The scheme is
+specific to Tessella (it does not imitate that of any other application).
 
-Le paquet `.deb` enregistre Tessella comme gestionnaire de `x-scheme-handler/tessella`.
-Si Tessella est déjà ouvert, le lien va à la fenêtre ouverte.
+The `.deb` package registers Tessella as the handler for `x-scheme-handler/tessella`.
+If Tessella is already open, the link goes to the open window.
 
-## Forme
+## Format
 
-`tessella://ACTION?clé=valeur&clé=valeur` ; les valeurs sont encodées en pourcentage
-(`%20` ou `+` pour une espace).
+`tessella://ACTION?clé=valeur&clé=valeur`; values are percent-encoded
+(`%20` or `+` for a space).
 
-| Action | Paramètres | Effet |
+| Action | Parameters | Effect |
 |---|---|---|
-| `open` | `vault`, `file` (facultatif) | Ouvre le coffre, puis la note `file` (chemin dans le coffre). |
-| `open` | `path` | Ouvre un fichier ou un dossier par son chemin complet. |
-| `new` | `vault`, `name`, `content` (facultatif) | **Propose** de créer la note `name` (`.md` ajouté au besoin) avec le texte `content`. Rien n'est écrit sans accord ; si la note existe, elle est ouverte. |
-| `search` | `vault`, `query` | Ouvre le coffre et cherche `query` (même syntaxe que la recherche). |
+| `open` | `vault`, `file` (optional) | Opens the vault, then the note `file` (path within the vault). |
+| `open` | `path` | Opens a file or a folder by its full path. |
+| `new` | `vault`, `name`, `content` (optional) | **Offers** to create the note `name` (`.md` added if needed) with the text `content`. Nothing is written without consent; if the note exists, it is opened. |
+| `search` | `vault`, `query` | Opens the vault and searches for `query` (same syntax as search). |
 
-`vault` est le nom du dossier du coffre ou son chemin complet. **Seuls les coffres déjà
-ouverts dans Tessella** (la liste des coffres récents) sont acceptés : un lien ne peut pas
-faire ouvrir un dossier quelconque. Si deux coffres ont le même nom, il faut le chemin
-complet. Un chemin de note avec `..` ou absolu est refusé. Un lien de plus de 64 Kio est
-refusé.
+`vault` is the name of the vault's folder or its full path. **Only vaults already
+opened in Tessella** (the list of recent vaults) are accepted: a link cannot
+make Tessella open an arbitrary folder. If two vaults have the same name, the full path
+is required. A note path with `..` or an absolute one is refused. A link longer than 64 KiB is
+refused.
 
-## Exemples
+## Examples
 
 ```sh
 tessella 'tessella://open?vault=Notes&file=Projets%2FPlan.md'
@@ -33,4 +33,4 @@ tessella 'tessella://search?vault=Notes&query=tag%3Atodo'
 xdg-open 'tessella://new?vault=Notes&name=Inbox%2FIdée&content=Penser+%C3%A0+%5B%5BPlan%5D%5D'
 ```
 
-Un lien refusé affiche la raison dans la fenêtre et ne fait rien d'autre.
+A refused link shows the reason in the window and does nothing else.

@@ -1,18 +1,18 @@
-# Publier en site statique
+# Publishing as a static site
 
-Tessella transforme des notes en site web : des fichiers HTML ordinaires, à ouvrir
-directement depuis un dossier ou à déposer sur n'importe quel hébergement de fichiers
-statiques. Aucun compte, aucun serveur à faire tourner, aucune requête vers l'extérieur.
+Tessella turns notes into a website: ordinary HTML files, to open directly from a
+folder or to upload to any static file host. No account, no server to run, no
+outside requests.
 
-- **Dans l'application** : commande « Publier en site statique… » (Ctrl+P puis
-  « publier »).
-- **En ligne de commande** : `tessella publish [OPTION]... VAULT DOSSIER`, sans ouvrir de
-  fenêtre (scripts, intégration continue).
+- **In the application**: the "Publish as a static site…" command (Ctrl+P then
+  "publish").
+- **On the command line**: `tessella publish [OPTION]... VAULT DOSSIER`, without opening
+  a window (scripts, continuous integration).
 
-## Quelles notes sont publiées
+## Which notes are published
 
-Par défaut, **seules les notes qui le demandent** sont publiées : celles qui ont la
-propriété `publish: true` (ou `yes`, `oui`).
+By default, **only the notes that ask for it** are published: those with the
+property `publish: true` (or `yes`, `oui`).
 
 ```yaml
 ---
@@ -20,86 +20,86 @@ publish: true
 ---
 ```
 
-- « Toutes les notes » (`--all`) publie tout, sauf les notes avec `publish: false`.
-- Un **filtre** en syntaxe de recherche réduit encore la sélection, par exemple
-  `path:Blog`, `tag:#public` ou `-tag:#brouillon`.
-- La fenêtre affiche avant tout export combien de notes seront publiées et combien sont
-  laissées de côté.
+- "Every note" (`--all`) publishes everything, except notes with `publish: false`.
+- A **filter** in search syntax narrows the selection further, for example
+  `path:Blog`, `tag:#public` or `-tag:#brouillon`.
+- Before any export, the window shows how many notes will be published and how many are
+  left out.
 
-Ce qui n'est pas publié ne laisse aucune trace dans le site :
+What is not published leaves no trace in the site:
 
-- un lien vers une note non publiée devient du simple texte, sans adresse ni nom de
-  fichier ; une note intégrée (`![[…]]`) non publiée n'est pas affichée ;
-- les liens retour ne viennent que de notes publiées ;
-- seules les pièces jointes affichées par une page publiée sont copiées ;
-- les fichiers Canvas et `.base` ne sont jamais copiés ;
-- les blocs de requête (`tql`) sont exécutés au moment de l'export et ne montrent que des
-  notes publiées.
+- a link to an unpublished note becomes plain text, with no address or file
+  name; an unpublished embedded note (`![[…]]`) is not shown;
+- backlinks come only from published notes;
+- only attachments shown by a published page are copied;
+- Canvas and `.base` files are never copied;
+- query blocks (`tql`) are run at export time and show only published
+  notes.
 
-## Ce que contient le site
+## What the site contains
 
-- Une page par note : propriétés, étiquettes, table des matières, liens retour, graphe
-  local, callouts repliables, formules, diagrammes Mermaid, coloration du code, cases à
-  cocher (en lecture seule).
-- Une page d'accueil (la note choisie, sinon la liste des notes), la liste de toutes les
-  notes, une page par étiquette (étiquettes imbriquées comprises), le graphe global et
-  une page 404.
-- Un arbre des dossiers, une **recherche** (touche `/` ou Ctrl+K) qui ignore accents et
-  majuscules, un graphe navigable au clavier.
-- `sitemap.xml` si l'adresse publique est donnée.
-- Des pages lisibles sans JavaScript ; le script n'ajoute que la recherche, le graphe,
-  l'arbre et les bibliothèques de formules et de diagrammes, chargées seulement sur les
-  pages qui en ont besoin.
-- Thème clair ou sombre selon le système du lecteur, mise en page pour mobile et pour
-  l'impression.
-- `_site/LICENSES.txt` : licences des bibliothèques incluses dans le site.
+- One page per note: properties, tags, table of contents, backlinks, local
+  graph, collapsible callouts, formulas, Mermaid diagrams, code highlighting,
+  checkboxes (read-only).
+- A home page (the chosen note, otherwise the list of notes), the list of all
+  notes, one page per tag (nested tags included), the global graph and
+  a 404 page.
+- A folder tree, a **search** (`/` key or Ctrl+K) that ignores accents and
+  capitalization, a keyboard-navigable graph.
+- `sitemap.xml` if the public address is given.
+- Pages readable without JavaScript; the script only adds search, the graph,
+  the tree and the formula and diagram libraries, loaded only on the
+  pages that need them.
+- Light or dark theme following the reader's system, layout for mobile and for
+  print.
+- `_site/LICENSES.txt`: licenses of the libraries included in the site.
 
-Les sites très grands (plus de 40 Mo de texte) gardent pour la recherche le début de
-chaque note, et un index de mots découpé en petits fichiers, chargés à la demande,
-couvre la suite : au-delà du début d'une note, un mot est trouvé par son commencement
-(« éléph » trouve « éléphant »), pas par un morceau du milieu.
+Very large sites (more than 40 MB of text) keep the beginning of each note for
+search, and a word index split into small files, loaded on demand,
+covers the rest: beyond the beginning of a note, a word is found by its start
+("éléph" finds "éléphant"), not by a piece from the middle.
 
-## Le dossier du site
+## The site folder
 
-Le dossier choisi doit être **hors du vault**, et soit ne pas exister, soit être vide, soit
-avoir été créé par un export précédent (il contient alors le fichier `.tessella-site`).
-Il est alors remplacé en entier : le nouveau site est écrit à côté puis mis à sa place
-d'un coup, si bien qu'un export interrompu laisse l'ancien site intact. Un dossier qui
-contient autre chose est refusé.
+The chosen folder must be **outside the vault**, and must either not exist, be empty, or
+have been created by a previous export (it then contains the `.tessella-site` file).
+It is then replaced entirely: the new site is written next to it and then swapped into
+place in one go, so that an interrupted export leaves the old site intact. A folder that
+contains anything else is refused.
 
-Le même vault exporté deux fois donne des fichiers identiques octet par octet.
+The same vault exported twice gives byte-for-byte identical files.
 
-## Options de la ligne de commande
+## Command-line options
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `--all` | toutes les notes, sauf `publish: false` |
-| `--filter REQUÊTE` | seulement les notes qui correspondent |
-| `--title TEXTE` | nom du site (par défaut, le nom du dossier du vault) |
-| `--home NOTE` | note affichée en page d'accueil |
-| `--lang fr\|en` | langue des textes du site (par défaut : en) |
-| `--base-url URL` | adresse publique, pour `sitemap.xml` |
-| `--utc-offset MINUTES` | fuseau de `today()` dans les requêtes |
-| `--no-search`, `--no-graph`, `--no-backlinks`, `--no-properties` | retirer un élément |
+| `--all` | all notes, except `publish: false` |
+| `--filter REQUÊTE` | only the notes that match |
+| `--title TEXTE` | site name (by default, the name of the vault folder) |
+| `--home NOTE` | note shown as the home page |
+| `--lang fr\|en` | language of the site's text (default: en) |
+| `--base-url URL` | public address, for `sitemap.xml` |
+| `--utc-offset MINUTES` | time zone of `today()` in queries |
+| `--no-search`, `--no-graph`, `--no-backlinks`, `--no-properties` | remove an element |
 
-Codes de sortie : 0 en cas de succès, 1 si l'export échoue, 2 pour une option inconnue.
+Exit codes: 0 on success, 1 if the export fails, 2 for an unknown option.
 
-## Héberger le site
+## Hosting the site
 
-Le dossier se dépose tel quel. Quelques exemples :
+The folder is uploaded as is. A few examples:
 
-- **Sur son ordinateur** : ouvrir `index.html` dans un navigateur.
-- **GitHub Pages, Codeberg Pages, GitLab Pages** : publier le dossier comme site ; le
-  fichier `.nojekyll` est déjà présent.
-- **Un serveur web** (nginx, Apache, Caddy) : copier le dossier dans la racine du site,
-  par exemple avec `rsync -a --delete site/ serveur:/var/www/notes/`.
+- **On your computer**: open `index.html` in a browser.
+- **GitHub Pages, Codeberg Pages, GitLab Pages**: publish the folder as a site; the
+  `.nojekyll` file is already there.
+- **A web server** (nginx, Apache, Caddy): copy the folder into the site root,
+  for example with `rsync -a --delete site/ serveur:/var/www/notes/`.
 
-Pour un export automatique, par exemple dans une tâche planifiée :
+For an automatic export, for example in a scheduled task:
 
 ```sh
 tessella publish --title "Mes notes" --home Accueil --lang fr \
   --base-url https://exemple.org/notes/ ~/Notes ~/site
 ```
 
-Le site déclare une politique de sécurité (Content-Security-Policy) qui n'autorise que
-ses propres fichiers : il ne charge ni police, ni script, ni statistique d'ailleurs.
+The site declares a security policy (Content-Security-Policy) that allows only
+its own files: it loads no fonts, scripts or analytics from anywhere else.

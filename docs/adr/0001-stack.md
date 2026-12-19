@@ -1,9 +1,9 @@
-# ADR 0001 — Stack : Rust + Tauri 2 + TypeScript strict + CodeMirror 6
-Statut : accepté (2026-12-12)
+# ADR 0001 — Stack: Rust + Tauri 2 + strict TypeScript + CodeMirror 6
+Status: accepted (2026-12-12)
 
-Contexte : objectifs de RAM et de démarrage ≤ 50 % d'une app Electron, intégration Ubuntu native.
-Décision : stack imposée par le cahier des charges. Tauri 2 utilise la WebView du système
-(WebKitGTK 4.1 sur Ubuntu 24.04/26.04) : pas de Chromium embarqué, binaire de quelques Mo.
-CodeMirror 6 (MIT) est l'éditeur web le plus performant sur de gros documents (rendu virtualisé).
-Conséquences : dépendance à libwebkit2gtk-4.1-0 ; rendu identique sur X11 et Wayland (GTK).
-Alternative écartée sans benchmark : aucune ; à reconsidérer seulement si une mesure montre mieux.
+Context: RAM and startup targets ≤ 50% of an Electron app, native Ubuntu integration.
+Decision: stack required by the specification. Tauri 2 uses the system WebView
+(WebKitGTK 4.1 on Ubuntu 24.04/26.04): no embedded Chromium, a binary of a few MB.
+CodeMirror 6 (MIT) is the best-performing web editor on large documents (virtualized rendering).
+Consequences: dependency on libwebkit2gtk-4.1-0; identical rendering on X11 and Wayland (GTK).
+Alternative rejected without a benchmark: none; to be reconsidered only if a measurement shows something better.

@@ -1,46 +1,46 @@
-# ADR 0014 : vues sur les propriétés, fichiers `.tql` et lecture des `.base`
+# ADR 0014: views on properties, `.tql` files and reading `.base` files
 
-Statut : accepté.
+Status: accepted.
 
-## Contexte
+## Context
 
-Les vues de type base de données (tableau, cartes, kanban) sont parmi les fonctions les
-plus demandées (PAIN_POINTS P04 : le kanban et les tableaux modifiables demandent des
-extensions qui stockent leurs données dans des formats à elles). Obsidian a introduit les
-fichiers `.base`, dont la syntaxe est décrite publiquement dans sa documentation
-(obsidian.md/help/bases/syntax). Contraintes :
+Database-style views (table, cards, kanban) are among the most
+requested features (PAIN_POINTS P04: kanban and editable tables require
+plugins that store their data in their own formats). Obsidian introduced
+`.base` files, whose syntax is described publicly in its documentation
+(obsidian.md/help/bases/syntax). Constraints:
 
-- salle blanche (ADR 0002) : seule la documentation publique est utilisée pour comprendre
-  le format `.base` ; aucun code n'est consulté ;
-- compatibilité octet par octet (ADR 0003) : ouvrir un vault ne doit modifier aucun
-  fichier, y compris les `.base` ;
-- un seul moteur de requêtes : TQL (ADR 0012) existe déjà, testé et mesuré sur
-  100 000 notes. Un second moteur doublerait les défauts et les écarts.
+- clean room (ADR 0002): only the public documentation is used to understand
+  the `.base` format; no code is consulted;
+- byte-for-byte compatibility (ADR 0003): opening a vault must not modify any
+  file, `.base` files included;
+- a single query engine: TQL (ADR 0012) already exists, tested and measured on
+  100,000 notes. A second engine would double the defects and discrepancies.
 
-## Décision
+## Decision
 
-- Une vue est une requête TQL précédée d'options en commentaires (`// vue: kanban`,
-  `// colonnes: …`, `// date: …`, `// image: …`). Le fichier reste lisible, modifiable à
-  la main et sans perte dans n'importe quel éditeur. Les options vivent dans un bloc
-  ```` ```tql ```` d'une note ou dans un fichier `.tql`, qui peut contenir plusieurs vues
-  séparées par une ligne `---`.
-- Modifier une cellule ou déplacer une carte de kanban change la propriété dans la note
-  source avec l'édition de propriétés existante (`propedit`), qui ne touche à aucun autre
-  octet. Les données restent dans les notes ; la vue n'a pas d'état à elle.
-- Un fichier `.base` est lu par `bases.rs`, qui traduit ses filtres, formules, colonnes,
-  tris, regroupements et limites en TQL. Le fichier n'est jamais réécrit. Ce qui ne se
-  traduit pas (un type de vue inconnu, un résumé, une fonction absente de TQL) est
-  signalé dans la vue ; un filtre non traduit empêche d'afficher la vue plutôt que d'en
-  montrer une fausse. L'utilisateur peut enregistrer une copie en `.tql`.
-- Les images de couverture viennent uniquement du vault, jamais d'une adresse Internet
-  (pas de requête réseau implicite, différenciateur de confidentialité).
+- A view is a TQL query preceded by options in comments (`// vue: kanban`,
+  `// colonnes: …`, `// date: …`, `// image: …`). The file stays readable, editable by
+  hand and lossless in any editor. The options live in a
+  ```` ```tql ```` block of a note or in a `.tql` file, which can contain several views
+  separated by a `---` line.
+- Editing a cell or moving a kanban card changes the property in the source
+  note with the existing property editing (`propedit`), which touches no other
+  byte. The data stays in the notes; the view has no state of its own.
+- A `.base` file is read by `bases.rs`, which translates its filters, formulas, columns,
+  sorts, groupings and limits into TQL. The file is never rewritten. What does not
+  translate (an unknown view type, a summary, a function missing from TQL) is
+  flagged in the view; an untranslated filter prevents the view from being displayed rather than
+  showing a wrong one. The user can save a copy as `.tql`.
+- Cover images come only from the vault, never from an Internet address
+  (no implicit network request, a privacy differentiator).
 
-## Conséquences
+## Consequences
 
-- Les `.base` simples s'affichent sans extension ; les plus avancés affichent
-  clairement ce qui manque. Le taux de couverture du format dépend de TQL, que l'on peut
-  étendre fonction par fonction.
-- Un `.base` modifié dans Tessella n'existe pas : la version modifiable est le `.tql`.
-  C'est un choix assumé pour ne jamais risquer de corrompre un fichier qu'Obsidian relit.
-- Les tests aléatoires vérifient que toute traduction sans erreur donne une requête TQL
-  valide.
+- Simple `.base` files display without a plugin; more advanced ones show
+  clearly what is missing. The format's coverage rate depends on TQL, which can be
+  extended function by function.
+- A `.base` modified in Tessella does not exist: the editable version is the `.tql`.
+  This is a deliberate choice so as never to risk corrupting a file that Obsidian reads again.
+- Random tests check that every error-free translation gives a valid TQL
+  query.

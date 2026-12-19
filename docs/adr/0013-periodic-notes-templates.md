@@ -1,95 +1,95 @@
-# ADR 0013 : notes périodiques et modèles, réglages hors du vault
+# ADR 0013: periodic notes and templates, settings outside the vault
 
-Statut : accepté. Remplace, dans l'ADR 0008, la phrase sur la création de `.tessella/`.
+Status: accepted. Replaces, in ADR 0008, the sentence about creating `.tessella/`.
 
-## Contexte
+## Context
 
-Les notes du jour et les modèles sont parmi les fonctions les plus utilisées. Il faut
-un dossier, un format de date et un modèle par période, et des variables dans les
-modèles. Trois contraintes :
+Daily notes and templates are among the most used features. Each period needs
+a folder, a date format and a template, and templates need variables. Three
+constraints:
 
-- la règle de salle blanche (ADR 0002) : les fichiers de réglages de `.obsidian/` ne
-  sont pas décrits publiquement ; lire leurs clés reviendrait à les deviner ou à
-  étudier le code d'Obsidian ;
-- rien n'est écrit dans le vault sans action de l'utilisateur (ADR 0008), et un vault
-  ouvert doit rester identique octet par octet (ADR 0003) ;
-- un modèle ne doit jamais exécuter de code (les extensions de modèles scriptées sont
-  une source de plaintes de sécurité, PAIN_POINTS).
+- the clean-room rule (ADR 0002): the settings files in `.obsidian/` are not
+  publicly documented; reading their keys would mean guessing them or studying
+  Obsidian's code;
+- nothing is written to the vault without a user action (ADR 0008), and an
+  opened vault must stay identical byte for byte (ADR 0003);
+- a template must never execute code (scripted template extensions are a
+  source of security complaints, PAIN_POINTS).
 
-## Décision
+## Decision
 
-- Les réglages propres à un vault (notes périodiques, modèles) sont rangés dans
-  `$XDG_CONFIG_HOME/tessella/vaults/<id>.json`, où `<id>` dérive du chemin du vault comme
-  pour le cache et l'historique. Le vault n'est jamais modifié par un réglage.
-- `.obsidian/` reconnaît la racine d'un vault. Depuis la révision du 18 décembre 2026
-  (voir plus bas), quelques réglages y sont lus en lecture seule ; aucun fichier n'y
-  est jamais créé, modifié ni supprimé. Sans réglage lu, le format par défaut
-  (`YYYY-MM-DD`) est celui que la plupart des vaults utilisent déjà.
-- Le cœur écrit son propre moteur de formats de date (`periodic.rs`) : jetons usuels
-  documentés publiquement par les bibliothèques de dates, noms FR/EN, semaines ISO ou
-  commençant le dimanche. La lecture d'un nom de fichier est stricte : un fichier n'est
-  une note périodique que si le format redonne exactement son nom.
-- Les modèles (`template.rs`) sont du texte avec des variables fixes : titre, dates avec
-  décalage et format, heure, curseur, invites, choix, liens vers les notes voisines. Une
-  variable inconnue reste telle quelle. Aucun code n'est évalué.
-- Insérer un modèle fusionne ses propriétés dans le frontmatter de la note sans écraser
-  les clés existantes, puis place le corps au curseur.
+- Vault-specific settings (periodic notes, templates) are stored in
+  `$XDG_CONFIG_HOME/tessella/vaults/<id>.json`, where `<id>` is derived from the vault path, as
+  for the cache and the history. The vault is never modified by a setting.
+- `.obsidian/` identifies the root of a vault. Since the revision of December 18, 2026
+  (see below), a few settings are read from it in read-only mode; no file is ever
+  created, modified or deleted there. When no setting is read, the default format
+  (`YYYY-MM-DD`) is the one most vaults already use.
+- The core has its own date format engine (`periodic.rs`): common tokens
+  publicly documented by date libraries, FR/EN names, ISO weeks or weeks
+  starting on Sunday. Reading a file name is strict: a file is a periodic note
+  only if the format gives back exactly its name.
+- Templates (`template.rs`) are text with fixed variables: title, dates with
+  offset and format, time, cursor, prompts, choices, links to neighboring notes. An
+  unknown variable is left as is. No code is evaluated.
+- Inserting a template merges its properties into the note's frontmatter without
+  overwriting existing keys, then places the body at the cursor.
 
-## Conséquences
+## Consequences
 
-- Déplacer un vault fait perdre ses réglages périodiques (comme le cache) ; ils tiennent
-  en quelques lignes et se refont en une minute.
-- Deux appareils synchronisés gardent chacun leurs réglages : c'est voulu, les dossiers
-  de notes du jour diffèrent parfois d'un appareil à l'autre. La synchronisation (M8)
-  pourra transporter ces réglages si l'utilisateur le demande.
-- Un modèle Obsidian qui n'utilise que `{{title}}`, `{{date}}`, `{{time}}` (avec ou sans
-  format) fonctionne tel quel ; un modèle scripté ne s'exécute pas, ses balises restent
-  visibles.
+- Moving a vault loses its periodic settings (like the cache); they fit in a
+  few lines and take a minute to set up again.
+- Two synced devices each keep their own settings: this is intended, daily note
+  folders sometimes differ from one device to another. Sync (M8) could carry
+  these settings if the user asks for it.
+- An Obsidian template that uses only `{{title}}`, `{{date}}`, `{{time}}` (with or without
+  a format) works as is; a scripted template does not run, and its tags stay
+  visible.
 
-## Révision du 18 décembre 2026 : réglages d'Obsidian lus en lecture seule
+## Revision of December 18, 2026: Obsidian settings read in read-only mode
 
-Demande : un vault Obsidian doit marcher sans réglage à la main. Tessella lit donc, à
-chaque ouverture, les réglages qui décident où vont les fichiers
-(`tessella-core/src/obsidian.rs`) :
+Request: an Obsidian vault must work without manual setup. Tessella therefore
+reads, on every opening, the settings that decide where files go
+(`tessella-core/src/obsidian.rs`):
 
-| Fichier de `.obsidian/` | Clé | Usage dans Tessella |
+| File in `.obsidian/` | Key | Use in Tessella |
 |---|---|---|
-| `app.json` | `attachmentFolderPath` | dossier des pièces jointes (`/` racine, `./` dossier de la note, `./nom` dossier à côté de la note, sinon dossier du vault) |
-| `app.json` | `useMarkdownLinks` | format des liens des pièces jointes (`[texte](chemin)` si vrai) |
-| `app.json` | `newFileLocation` = `folder` + `newFileFolderPath` | dossier des nouvelles notes |
-| `daily-notes.json` | `folder`, `format`, `template` | dossier, format de date et modèle de la note du jour |
-| `daily-notes.json` | `autorun` | ouvrir la note du jour au démarrage |
-| `templates.json` | `folder` | dossier des modèles |
+| `app.json` | `attachmentFolderPath` | attachments folder (`/` root, `./` the note's folder, `./nom` a folder next to the note, otherwise a vault folder) |
+| `app.json` | `useMarkdownLinks` | link format for attachments (`[texte](chemin)` if true) |
+| `app.json` | `newFileLocation` = `folder` + `newFileFolderPath` | folder for new notes |
+| `daily-notes.json` | `folder`, `format`, `template` | folder, date format and template of the daily note |
+| `daily-notes.json` | `autorun` | open the daily note at startup |
+| `templates.json` | `folder` | templates folder |
 
-Sources, toutes publiques, aucune n'est du code d'Obsidian ni d'une extension :
-- aide officielle : obsidian.md/help/attachments (les quatre choix du dossier des
-  pièces jointes), obsidian.md/help/plugins/daily-notes (format de date, emplacement,
-  modèle) ;
-- forum : forum.obsidian.md/t/daily-notes-format-not-saving/81308 (les réglages de la
-  note du jour sont dans `.obsidian/daily-notes.json`),
-  forum.obsidian.md/t/template-folder-getting-removed/76344 (le dossier des modèles est
-  dans `.obsidian/templates.json`) ;
-- fichiers de vaults publiés par leurs propriétaires : un `daily-notes.json` sur GitHub
-  (clés `folder`, `format`, `template`, `autorun`), des `app.json` montrés sur
+Sources, all public, none of them code from Obsidian or from a plugin:
+- official help: obsidian.md/help/attachments (the four choices for the
+  attachments folder), obsidian.md/help/plugins/daily-notes (date format, location,
+  template);
+- forum: forum.obsidian.md/t/daily-notes-format-not-saving/81308 (the daily note
+  settings are in `.obsidian/daily-notes.json`),
+  forum.obsidian.md/t/template-folder-getting-removed/76344 (the templates folder is
+  in `.obsidian/templates.json`);
+- vault files published by their owners: a `daily-notes.json` on GitHub
+  (keys `folder`, `format`, `template`, `autorun`), `app.json` files shown on
   discourse.gohugo.io (`attachmentFolderPath`, `newFileLocation: "folder"`,
-  `newFileFolderPath`, `newLinkFormat`, `useMarkdownLinks`), site.aaronhsyong.com et
-  wikidocs.net ;
-- documentation d'un outil tiers qui lit ces fichiers sans les écrire
-  (voicebraindump.com/learn/export-to-obsidian) : sens de `/`, `.` et `./…` dans
-  `attachmentFolderPath`, clé `folder` de `templates.json`.
+  `newFileFolderPath`, `newLinkFormat`, `useMarkdownLinks`), site.aaronhsyong.com and
+  wikidocs.net;
+- documentation of a third-party tool that reads these files without writing them
+  (voicebraindump.com/learn/export-to-obsidian): meaning of `/`, `.` and `./…` in
+  `attachmentFolderPath`, key `folder` of `templates.json`.
 
-Ce qui n'est pas lu, faute de source publique sûre : les autres valeurs de
-`newFileLocation` (Tessella garde alors son comportement : la nouvelle note va à côté
-de la note ouverte) et `newLinkFormat` (Tessella écrit déjà le lien le plus court quand
-il est sans ambiguïté).
+What is not read, for lack of a reliable public source: the other values of
+`newFileLocation` (Tessella then keeps its own behavior: the new note goes next
+to the open note) and `newLinkFormat` (Tessella already writes the shortest link
+when it is unambiguous).
 
-Règles :
-- lecture seule : `std::fs::read` sur trois fichiers nommés ; un fichier absent, vide,
-  illisible ou de type inattendu ne donne rien et Tessella garde son réglage ;
-- priorité : un réglage que l'utilisateur a changé dans Tessella reste le sien ; un
-  réglage encore égal à la dernière valeur prise dans `.obsidian/` suit le vault quand
-  celui-ci change (`VaultSettings::follow_obsidian`) ; à la première ouverture, les
-  réglages d'Obsidian passent avant les indices tirés de la forme du vault (`guess.rs`) ;
-- preuve que `.obsidian/` n'est jamais modifié : tests de `obsidian.rs` et parcours
-  e2e qui compare l'empreinte SHA-256 de chaque fichier de `.obsidian/` avant et après
-  une session complète.
+Rules:
+- read-only: `std::fs::read` on three named files; a file that is missing, empty,
+  unreadable or of an unexpected type gives nothing, and Tessella keeps its setting;
+- priority: a setting the user changed in Tessella stays theirs; a setting still
+  equal to the last value taken from `.obsidian/` follows the vault when the
+  vault changes (`VaultSettings::follow_obsidian`); on first opening, Obsidian's
+  settings take precedence over hints drawn from the shape of the vault (`guess.rs`);
+- proof that `.obsidian/` is never modified: tests in `obsidian.rs` and an e2e
+  journey that compares the SHA-256 checksum of every file in `.obsidian/` before and
+  after a full session.

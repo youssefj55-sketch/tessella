@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in Tessella does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please do not paste private notes, passwords, sync passphrases or join codes.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a vault with …
+        2. Type …
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tessella version
+      description: "Run `dpkg-query -W tessella` in a terminal."
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Ubuntu version, architecture and session
+      placeholder: "Ubuntu 24.04, amd64, Wayland"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages in the terminal
+      description: Optional. Start Tessella from a terminal with `tessella` and paste what it prints.
+      render: text

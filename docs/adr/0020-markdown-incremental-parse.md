@@ -1,41 +1,41 @@
-# ADR 0020 — Analyse Markdown incrémentale dans les notes sans lignes vides
+# ADR 0020 — Incremental Markdown parsing in notes without blank lines
 
-Statut : accepté.
+Status: accepted.
 
-## Contexte
+## Context
 
-La mesure de M11 (scripts/bench/app.mjs) donnait environ 45 ms entre une touche et
-l'image qui la montre dans une note de 5 000 lignes, pour un objectif de 16 ms. En
-découpant le temps dans WebKit, 21 des 23 ms de calcul d'état venaient de l'analyse
-Markdown (le champ d'état du langage de CodeMirror), et non des extensions de Tessella.
+The M11 measurement (scripts/bench/app.mjs) gave about 45 ms between a keystroke and
+the frame that shows it in a 5,000-line note, against a target of 16 ms. When
+breaking down the time in WebKit, 21 of the 23 ms of state computation came from Markdown
+parsing (CodeMirror's language state field), not from Tessella's extensions.
 
-L'analyseur (@lezer/markdown 1.8.3) ne réutilise l'arbre situé avant une modification que
-jusqu'à la dernière ligne vide avant elle : seule une ligne vide prouve qu'aucun bloc ne
-continue. Une note écrite sans lignes vides (`texte` puis `## Titre`, courant dans les
-notes) était donc réanalysée depuis son début à chaque touche. Dans l'application, le
-calcul atteignait le budget de 20 ms de CodeMirror et s'y arrêtait, à chaque touche.
+The parser (@lezer/markdown 1.8.3) reuses the tree located before an edit only
+up to the last blank line before it: only a blank line proves that no block
+continues. A note written without blank lines (`texte` then `## Titre`, common in
+notes) was therefore reparsed from its start on every keystroke. In the application, the
+computation hit CodeMirror's 20 ms budget and stopped there, on every keystroke.
 
-## Décision
+## Decision
 
-Un correctif de la dépendance, appliqué par pnpm (`ui/patches/@lezer__markdown@1.8.3.patch`) :
-une ligne qui commence, en première colonne, par un marqueur de titre ATX (1 à 6 `#`
-suivis d'une espace, d'une tabulation ou d'une fin de ligne) compte comme une ligne vide
-pour cette recherche. Un tel titre termine tout bloc qui le précède (paragraphe, liste,
-citation) et n'en continue aucun ; dans un bloc de code ou de maths, le bloc englobant
-dépasse la limite et n'est pas réutilisé, ce qui reste juste. Le marqueur doit être dans la
-partie non modifiée.
+A patch to the dependency, applied by pnpm (`ui/patches/@lezer__markdown@1.8.3.patch`):
+a line that starts, in the first column, with an ATX heading marker (1 to 6 `#`
+followed by a space, a tab or a line end) counts as a blank line
+for this search. Such a heading ends any block that precedes it (paragraph, list,
+quote) and continues none; inside a code or math block, the enclosing block
+crosses the limit and is not reused, which stays correct. The marker must be in the
+unmodified part.
 
-## Vérification
+## Verification
 
-- `ui/tests/mdreuse.test.ts` compare, après chaque modification aléatoire, l'arbre
-  incrémental à une analyse complète : 300 documents × 8 modifications en CI, 6 000 × 8
-  à la main (`MD_FUZZ_ROUNDS=6000`), avec des `#` dans le code, les citations, les listes,
-  les maths, les titres Setext. Le test échoue bien si l'on réutilise sans limite.
-- Hors application, une touche au milieu d'une note de 5 000 lignes sans ligne vide passe
-  de 21 ms à 0,4 ms.
+- `ui/tests/mdreuse.test.ts` compares, after each random edit, the
+  incremental tree with a full parse: 300 documents × 8 edits in CI, 6,000 × 8
+  by hand (`MD_FUZZ_ROUNDS=6000`), with `#` in code, quotes, lists,
+  math, Setext headings. The test does fail if reuse is unlimited.
+- Outside the application, a keystroke in the middle of a 5,000-line note without a blank line goes
+  from 21 ms to 0.4 ms.
 
-## Conséquences
+## Consequences
 
-À chaque mise à jour de @lezer/markdown, pnpm refuse d'installer si le correctif ne
-s'applique plus : il faut le reporter ou le retirer si l'amont corrige le cas. Proposer le
-correctif en amont est une publication : elle attend l'accord du propriétaire du projet.
+On each update of @lezer/markdown, pnpm refuses to install if the patch no longer
+applies: it must be carried forward, or removed if upstream fixes the case. Proposing the
+patch upstream is a publication: it waits for the project owner's approval.

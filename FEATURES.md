@@ -1,160 +1,160 @@
-# FEATURES.md — inventaire des fonctionnalités
+# FEATURES.md — feature inventory
 
-Inventaire établi uniquement à partir de la documentation publique d'Obsidian
-(obsidian.md/help, liste des « core plugins », page « Search »), de son changelog
-public et du forum public. Aucun code, CSS, icône ou texte d'interface d'Obsidian
-n'a été consulté ni copié (voir CLEANROOM.md).
+Inventory built solely from Obsidian's public documentation
+(obsidian.md/help, list of "core plugins", "Search" page), its public changelog
+and the public forum. No Obsidian code, CSS, icon or interface text
+was viewed or copied (see CLEANROOM.md).
 
-Statut cible :
-- **parité** : Tessella fait la même chose, au moins aussi bien ;
-- **meilleur** : Tessella le fait de façon mesurablement meilleure (vitesse, natif sans plugin, vie privée…) ;
-- **hors périmètre** : décision justifiée de ne pas le faire.
+Target status:
+- **parity**: Tessella does the same thing, at least as well;
+- **better**: Tessella does it in a measurably better way (speed, native without a plugin, privacy…);
+- **out of scope**: justified decision not to do it.
 
-L'état réel d'implémentation (fait / testé / restant) est tenu dans PROGRESS.md,
-pas ici : ce fichier décrit la cible.
+The actual implementation state (done / tested / remaining) is kept in PROGRESS.md,
+not here: this file describes the target.
 
-## 1. Vault et fichiers
+## 1. Vault and files
 
-| # | Fonction (d'après la doc publique) | Cible | Comment Tessella fait mieux |
+| # | Feature (from the public docs) | Target | How Tessella does better |
 |---|---|---|---|
-| F01 | Vault = simple dossier local de fichiers `.md` | parité | Même modèle. Aucun fichier de config dans le vault : les réglages propres à un vault sont rangés hors du vault, dans `$XDG_CONFIG_HOME/tessella/vaults/` (ADR 0013). |
-| F02 | Ouvrir un vault existant sans le modifier | meilleur | Garantie testée : un vault ouvert, indexé et parcouru reste identique octet par octet (test d'intégration qui compare les empreintes SHA-256 avant/après). Le dossier `.obsidian/` sert seulement à reconnaître la racine du vault : ses fichiers ne sont ni lus ni écrits (leurs clés ne sont pas documentées publiquement, ADR 0013) ; dossier, format et modèle des notes du jour se règlent une fois dans Tessella. |
-| F03 | Explorateur de fichiers (créer, renommer, déplacer, supprimer, tri) | meilleur | Renommage/déplacement met à jour tous les liens entrants (wikilinks et liens Markdown) en une transaction ; suppression vers la corbeille du système (spécification freedesktop), jamais `rm` direct. |
-| F04 | Pièces jointes (images, PDF, audio, vidéo) dans le vault | parité | **Fait** (docs/ATTACHMENTS.md). Coller ou déposer un ou plusieurs fichiers les enregistre dans le vault sous un nom libre et insère le lien là où ils sont tombés ; dossier réglable (racine, dossier de la note, sous-dossier, dossier fixe), lien wiki ou Markdown ; jamais d'écriture hors du vault. |
-| F05 | Fichiers modifiés hors de l'app pendant l'édition | meilleur | Surveillance inotify (crate `notify`), fusion à trois voies si l'éditeur a des changements non enregistrés ; jamais d'écrasement silencieux. |
-| F06 | Récupération de fichiers (instantanés réguliers) | meilleur | Historique des versions stocké en blobs compressés et dédupliqués (zstd + hash) hors du vault (`~/.local/share/tessella`), comparaison (diff) entre deux versions quelconques — demande du forum « comparer les instantanés ». |
-| F07 | Écritures sûres | meilleur | Écriture atomique : fichier temporaire dans le même dossier + `fsync` + `rename` + `fsync` du dossier. Pas de fichier à moitié écrit après une coupure de courant. |
+| F01 | Vault = plain local folder of `.md` files | parity | Same model. No config file in the vault: vault-specific settings are stored outside the vault, in `$XDG_CONFIG_HOME/tessella/vaults/` (ADR 0013). |
+| F02 | Open an existing vault without modifying it | better | Tested guarantee: a vault that is opened, indexed and browsed stays byte-for-byte identical (integration test that compares SHA-256 hashes before/after). The `.obsidian/` folder is only used to recognize the vault root: its files are neither read nor written (their keys are not publicly documented, ADR 0013); the folder, format and template of daily notes are set once in Tessella. |
+| F03 | File explorer (create, rename, move, delete, sort) | better | Rename/move updates all incoming links (wikilinks and Markdown links) in one transaction; deletion goes to the system trash (freedesktop specification), never a direct `rm`. |
+| F04 | Attachments (images, PDF, audio, video) in the vault | parity | **Done** (docs/ATTACHMENTS.md). Pasting or dropping one or more files saves them in the vault under a free name and inserts the link where they were dropped; configurable folder (root, note's folder, subfolder, fixed folder), wiki or Markdown link; never any write outside the vault. |
+| F05 | Files modified outside the app during editing | better | inotify watching (`notify` crate), three-way merge if the editor has unsaved changes; never a silent overwrite. |
+| F06 | File recovery (regular snapshots) | better | Version history stored as compressed, deduplicated blobs (zstd + hash) outside the vault (`~/.local/share/tessella`), comparison (diff) between any two versions — forum request "compare snapshots". |
+| F07 | Safe writes | better | Atomic write: temporary file in the same folder + `fsync` + `rename` + `fsync` of the folder. No half-written file after a power cut. |
 
-## 2. Liens
+## 2. Links
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F10 | Wikilinks `[[Note]]`, `[[Note\|texte]]` | parité | Résolution identique : chemin le plus court, insensible à la casse, extension `.md` facultative. |
-| F11 | Liens Markdown `[texte](Note.md)` | parité | Les deux syntaxes sont indexées comme des liens. |
-| F12 | Liens vers un titre `[[Note#Titre]]` | meilleur | Renommer un titre met à jour les liens qui le visent (demande forum, 80 réponses). |
-| F13 | Liens vers un bloc `[[Note#^id]]` et identifiants `^id` | meilleur | Idem pour les blocs ; génération d'identifiant stable sans collision. |
-| F14 | Alias (propriété `aliases`) | parité | Les alias participent à la résolution, au sélecteur rapide et aux mentions non liées. |
-| F15 | Embeds `![[Note]]`, `![[Note#Titre]]`, `![[Note#^bloc]]` | meilleur | Embeds de plages : `![[Note#Titre A..Titre C]]` (demande forum, 73 réponses), en restant lisible par Obsidian comme lien normal. |
-| F16 | Embeds d'images, PDF, audio, vidéo, avec taille `![[img.png\|300]]` | parité | |
-| F17 | Backlinks (liens entrants) et mentions non liées | meilleur | Calcul incrémental dans le cœur Rust ; « lier » une mention non liée en un clic, ou toutes à la fois. |
-| F18 | Liens sortants | parité | |
-| F19 | Aperçu au survol d'un lien | parité | |
-| F20 | Suggestion de liens à la frappe de `[[` | meilleur | Recherche floue insensible aux accents (demande forum la plus suivie de la page, 161 réponses). |
+| F10 | Wikilinks `[[Note]]`, `[[Note\|texte]]` | parity | Identical resolution: shortest path, case-insensitive, optional `.md` extension. |
+| F11 | Markdown links `[texte](Note.md)` | parity | Both syntaxes are indexed as links. |
+| F12 | Links to a heading `[[Note#Titre]]` | better | Renaming a heading updates the links that target it (forum request, 80 replies). |
+| F13 | Links to a block `[[Note#^id]]` and `^id` identifiers | better | Same for blocks; stable identifier generation without collisions. |
+| F14 | Aliases (`aliases` property) | parity | Aliases take part in resolution, the quick switcher and unlinked mentions. |
+| F15 | Embeds `![[Note]]`, `![[Note#Titre]]`, `![[Note#^bloc]]` | better | Range embeds: `![[Note#Titre A..Titre C]]` (forum request, 73 replies), while remaining readable by Obsidian as a normal link. |
+| F16 | Embeds of images, PDF, audio, video, with size `![[img.png\|300]]` | parity | |
+| F17 | Backlinks (incoming links) and unlinked mentions | better | Incremental computation in the Rust core; "link" an unlinked mention in one click, or all at once. |
+| F18 | Outgoing links | parity | |
+| F19 | Link preview on hover | parity | |
+| F20 | Link suggestions when typing `[[` | better | Accent-insensitive fuzzy search (the most-followed forum request on the page, 161 replies). |
 
-## 3. Graphe
+## 3. Graph
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F25 | Graphe global | meilleur | **Fait** (docs/GRAPH.md). Rendu WebGL2 (instanced rendering) + simulation de forces Barnes-Hut dans un worker, qualité adaptative, navigation au clavier annoncée. Objectif 60 i/s avec 10 000 nœuds, utilisable à 100 000 : mesuré sans GPU 32–35 i/s et 11,6 i/s en zoom ; à vérifier sur un vrai GPU (PROGRESS, M6). |
-| F26 | Graphe local (profondeur réglable) | parité | **Fait** : profondeur 1–6, liens entrants/sortants, étiquettes. |
-| F27 | Filtres (tags, dossiers, orphelins, pièces jointes), groupes de couleur | parité | **Fait**. Filtres et groupes = la même syntaxe de requête que la recherche (propriétés comprises). |
+| F25 | Global graph | better | **Done** (docs/GRAPH.md). WebGL2 rendering (instanced rendering) + Barnes-Hut force simulation in a worker, adaptive quality, announced keyboard navigation. Target 60 fps with 10,000 nodes, usable at 100,000: measured without a GPU at 32–35 fps and 11.6 fps while zooming; to be checked on a real GPU (PROGRESS, M6). |
+| F26 | Local graph (adjustable depth) | parity | **Done**: depth 1–6, incoming/outgoing links, labels. |
+| F27 | Filters (tags, folders, orphans, attachments), color groups | parity | **Done**. Filters and groups = the same query syntax as search (properties included). |
 
-## 4. Tags et propriétés
+## 4. Tags and properties
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F30 | Tags `#tag` et imbriqués `#a/b/c` | parité | |
-| F31 | Vue des tags (avec compteurs) | parité | |
-| F32 | Propriétés (frontmatter YAML) typées : texte, liste, nombre, case à cocher, date, date-heure | parité | Les valeurs inconnues sont préservées telles quelles ; l'éditeur de propriétés ne réécrit que la clé modifiée (le reste du frontmatter garde sa mise en forme octet par octet). |
-| F33 | Vue des propriétés du vault | parité | |
-| F34 | Bases : vues tableau/cartes filtrées et triées sur les propriétés, éditables | meilleur | **Fait** (docs/VIEWS.md). Moteur de requête unique (TQL) partagé avec la recherche, les blocs de requête et le graphe ; vues tableau, cartes, liste, kanban et calendrier natives. Fichiers `.base` d'Obsidian : lecture des filtres simples (voir §12). |
+| F30 | Tags `#tag` and nested `#a/b/c` | parity | |
+| F31 | Tags view (with counts) | parity | |
+| F32 | Typed properties (YAML frontmatter): text, list, number, checkbox, date, date-time | parity | Unknown values are preserved as is; the property editor rewrites only the modified key (the rest of the frontmatter keeps its formatting byte for byte). |
+| F33 | Vault properties view | parity | |
+| F34 | Bases: filtered and sorted table/card views on properties, editable | better | **Done** (docs/VIEWS.md). A single query engine (TQL) shared with search, query blocks and the graph; native table, card, list, kanban and calendar views. Obsidian `.base` files: simple filters are read (see §12). |
 
-## 5. Éditeur
+## 5. Editor
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F40 | Mode source | parité | CodeMirror 6. |
-| F41 | Aperçu en direct (live preview) | parité | Décorations CodeMirror : la syntaxe se masque hors de la ligne active. |
-| F42 | Mode lecture | parité | Rendu HTML depuis le cœur Rust (pulldown-cmark), le même que l'export et la publication. |
-| F43 | Callouts `> [!note] Titre`, repliables `+/-` | parité | **Fait** : dessinés en mode lecture et en aperçu en direct (source affichée sous le curseur), repliables à la souris et au clavier, cases à cocher et liens actifs. |
-| F44 | Maths LaTeX `$…$` et `$$…$$` | parité | KaTeX (MIT). |
-| F45 | Diagrammes Mermaid | meilleur | Dessinés en mode lecture et en aperçu en direct, avec zoom (Ctrl+molette, boutons, clavier) et déplacement par glisser ou flèches, sans extension (demandes forum de 51 et 19 réponses). |
-| F46 | Coloration syntaxique du code | parité | |
-| F47 | Tableaux, listes de tâches, notes de bas de page, surlignage `==…==`, commentaires `%%…%%` | parité | |
-| F48 | Mode Vim | parité | `@replit/codemirror-vim` (MIT). |
-| F49 | Commandes slash `/` | parité | |
-| F50 | Nombre de mots et de caractères | parité | |
-| F51 | Plan (table des matières) de la note | parité | |
-| F52 | Vue des notes de bas de page | parité | |
-| F53 | Composeur de notes (fusionner, extraire une sélection vers une nouvelle note) | parité | |
-| F54 | Ignorer l'auto-complétion Markdown dans les blocs de maths | meilleur | Demande forum : pas de fermeture automatique de `*`, `_` ou `[[` dans `$…$`. |
+| F40 | Source mode | parity | CodeMirror 6. |
+| F41 | Live preview | parity | CodeMirror decorations: syntax is hidden outside the active line. |
+| F42 | Reading mode | parity | HTML rendering from the Rust core (pulldown-cmark), the same as export and publishing. |
+| F43 | Callouts `> [!note] Titre`, foldable `+/-` | parity | **Done**: drawn in reading mode and in live preview (source shown under the cursor), foldable with the mouse and the keyboard, checkboxes and links active. |
+| F44 | LaTeX math `$…$` and `$$…$$` | parity | KaTeX (MIT). |
+| F45 | Mermaid diagrams | better | Drawn in reading mode and in live preview, with zoom (Ctrl+wheel, buttons, keyboard) and panning by dragging or arrow keys, without an extension (forum requests with 51 and 19 replies). |
+| F46 | Code syntax highlighting | parity | |
+| F47 | Tables, task lists, footnotes, highlighting `==…==`, comments `%%…%%` | parity | |
+| F48 | Vim mode | parity | `@replit/codemirror-vim` (MIT). |
+| F49 | Slash commands `/` | parity | |
+| F50 | Word and character count | parity | |
+| F51 | Note outline (table of contents) | parity | |
+| F52 | Footnotes view | parity | |
+| F53 | Note composer (merge, extract a selection into a new note) | parity | |
+| F54 | Skip Markdown auto-completion inside math blocks | better | Forum request: no automatic closing of `*`, `_` or `[[` inside `$…$`. |
 
-## 6. Navigation et interface
+## 6. Navigation and interface
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F60 | Onglets | parité | |
-| F61 | Panneaux divisés | parité | |
-| F62 | Fenêtres multiples | parité | Fenêtres Tauri natives. |
-| F63 | Sélecteur rapide (ouvrir/créer une note) | meilleur | Index flou côté Rust, insensible aux accents, < 5 ms sur 100 000 notes. |
-| F64 | Palette de commandes | parité | |
-| F65 | Raccourcis personnalisables | meilleur | Détection des conflits, export/import. |
-| F66 | Signets (notes, titres, recherches, dossiers) | parité | |
-| F67 | Espaces de travail (dispositions enregistrées) | parité | |
-| F68 | Note aléatoire | parité | |
-| F69 | Note unique horodatée (Zettelkasten) | parité | |
-| F70 | Navigateur web intégré | hors périmètre | Ouvrir un navigateur dans l'app ajoute une grosse surface d'attaque ; les liens externes s'ouvrent dans le navigateur du système (portail xdg). |
+| F60 | Tabs | parity | |
+| F61 | Split panes | parity | |
+| F62 | Multiple windows | parity | Native Tauri windows. |
+| F63 | Quick switcher (open/create a note) | better | Fuzzy index on the Rust side, accent-insensitive, < 5 ms over 100,000 notes. |
+| F64 | Command palette | parity | |
+| F65 | Customizable shortcuts | better | Conflict detection, export/import. |
+| F66 | Bookmarks (notes, headings, searches, folders) | parity | |
+| F67 | Workspaces (saved layouts) | parity | |
+| F68 | Random note | parity | |
+| F69 | Unique timestamped note (Zettelkasten) | parity | |
+| F70 | Built-in web browser | out of scope | Opening a browser inside the app adds a large attack surface; external links open in the system browser (xdg portal). |
 
-## 7. Recherche
+## 7. Search
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F75 | Recherche plein texte, ET implicite, `OR`, `-`, guillemets, parenthèses | meilleur | Index inversé en Rust ; objectif < 50 ms sur 100 000 notes. |
-| F76 | Opérateurs `file:`, `path:`, `content:`, `tag:`, `line:`, `block:`, `section:`, `task:`, `task-todo:`, `task-done:`, `match-case:`, `ignore-case:` | parité | |
-| F77 | Propriétés `[prop]`, `[prop:valeur]`, `[prop:null]`, `[prop:<5]` | parité | |
-| F78 | Expressions régulières `/…/` | parité | Moteur `regex` Rust (temps linéaire, pas de ReDoS). |
-| F79 | Bloc de requête intégré dans une note | meilleur | Le même bloc accepte aussi des requêtes de type table (remplace Dataview, voir PAIN_POINTS). |
-| F80 | Expliquer la requête | parité | |
-| F81 | Recherche/remplacement dans tout le vault | meilleur | Natif, avec aperçu des remplacements et annulation via l'historique. |
+| F75 | Full-text search, implicit AND, `OR`, `-`, quotes, parentheses | better | Inverted index in Rust; target < 50 ms over 100,000 notes. |
+| F76 | Operators `file:`, `path:`, `content:`, `tag:`, `line:`, `block:`, `section:`, `task:`, `task-todo:`, `task-done:`, `match-case:`, `ignore-case:` | parity | |
+| F77 | Properties `[prop]`, `[prop:valeur]`, `[prop:null]`, `[prop:<5]` | parity | |
+| F78 | Regular expressions `/…/` | parity | Rust `regex` engine (linear time, no ReDoS). |
+| F79 | Query block embedded in a note | better | The same block also accepts table-type queries (replaces Dataview, see PAIN_POINTS). |
+| F80 | Explain the query | parity | |
+| F81 | Vault-wide search/replace | better | Native, with a preview of the replacements and undo through the history. |
 
-## 8. Productivité
+## 8. Productivity
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F85 | Notes quotidiennes (format de date, dossier, modèle) | meilleur | **Fait.** Aussi hebdomadaires, mensuelles, trimestrielles et annuelles ; panneau calendrier natif (points selon la longueur, tâches ouvertes, numéros de semaine, clavier complet) ; formats de date FR/EN avec aperçu en direct ; note précédente/suivante existante (Alt+Maj+←/→). Voir docs/TEMPLATES.md. |
-| F86 | Modèles avec `{{date}}`, `{{time}}`, `{{title}}` | meilleur | **Fait.** Variables avec format et décalage (`{{date+1w:dddd}}`), `{{cursor}}`, invites et choix, liens vers la note précédente/suivante ; propriétés du modèle fusionnées dans la note sans écraser les siennes ; nouvelle note depuis un modèle — sans exécuter de code. |
-| F87 | Canvas (format ouvert JSON Canvas) | parité | Lecture/écriture JSON Canvas 1.0 en préservant les clés inconnues. |
-| F88 | Diapositives depuis une note (`---` séparateur) | parité | |
-| F89 | Enregistreur audio | parité | |
-| F90 | Importeur (depuis d'autres apps) | hors périmètre (v1) | Tessella lit déjà nativement les vaults Obsidian ; l'import Notion/Evernote est prévu après la v1. |
+| F85 | Daily notes (date format, folder, template) | better | **Done.** Also weekly, monthly, quarterly and yearly; native calendar panel (dots by length, open tasks, week numbers, full keyboard); FR/EN date formats with live preview; previous/next existing note (Alt+Shift+←/→). See docs/TEMPLATES.md. |
+| F86 | Templates with `{{date}}`, `{{time}}`, `{{title}}` | better | **Done.** Variables with format and offset (`{{date+1w:dddd}}`), `{{cursor}}`, prompts and choices, links to the previous/next note; template properties merged into the note without overwriting its own; new note from a template — without running code. |
+| F87 | Canvas (open JSON Canvas format) | parity | JSON Canvas 1.0 read/write, preserving unknown keys. |
+| F88 | Slides from a note (`---` separator) | parity | |
+| F89 | Audio recorder | parity | |
+| F90 | Importer (from other apps) | out of scope (v1) | Tessella already reads Obsidian vaults natively; Notion/Evernote import is planned after v1. |
 
-## 9. Apparence et extensibilité
+## 9. Appearance and extensibility
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F95 | Thèmes clair/sombre | meilleur | Suit le thème clair/sombre d'Ubuntu en direct ; accent fixe. |
-| F96 | Thèmes communautaires | parité (format propre) | Thèmes = un fichier CSS de variables documentées. Les thèmes Obsidian ne sont pas compatibles : leur CSS cible un DOM différent. |
-| F97 | Snippets CSS | parité | Dossier `$XDG_CONFIG_HOME/tessella/snippets` (hors du vault, ADR 0013), activés un par un, rechargés à chaud ; règles qui chargent des ressources distantes retirées. |
-| F98 | Plugins communautaires | meilleur | **Fait** (ADR 0018, docs/PLUGINS.md). Plugins isolés (Web Worker sans DOM, aucune API Node), permissions explicites (lecture/écriture fichiers, réseau par domaine) affichées avant activation, API TypeScript typée, extension arrêtée si elle cesse de répondre. Les plugins Obsidian ne sont pas compatibles (API différente). |
+| F95 | Light/dark themes | better | Follows Ubuntu's light/dark theme live; fixed accent. |
+| F96 | Community themes | parity (own format) | Themes = one CSS file of documented variables. Obsidian themes are not compatible: their CSS targets a different DOM. |
+| F97 | CSS snippets | parity | Folder `$XDG_CONFIG_HOME/tessella/snippets` (outside the vault, ADR 0013), enabled one by one, hot-reloaded; rules that load remote resources are removed. |
+| F98 | Community plugins | better | **Done** (ADR 0018, docs/PLUGINS.md). Isolated plugins (Web Worker without DOM, no Node API), explicit permissions (file read/write, network by domain) shown before activation, typed TypeScript API, extension stopped if it stops responding. Obsidian plugins are not compatible (different API). |
 
-## 10. Synchronisation, publication, export
+## 10. Sync, publishing, export
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F100 | Sync (payant chez Obsidian) | meilleur | **Fait** (ADR 0017, docs/SYNC.md) : gratuite, chiffrée de bout en bout (XChaCha20-Poly1305, clé dérivée Argon2id), serveur auto-hébergeable (binaire + image Docker) et P2P sur le réseau local. Conflits : les deux versions sont gardées et fusionnées, aucune perte ; garde contre les suppressions massives ; synchro en ligne de commande. |
-| F101 | Publish (payant) | meilleur | **Fait** (docs/PUBLISH.md) : export gratuit en site statique, HTML, liens résolus, graphe et recherche côté client, depuis l'application ou `tessella publish`. |
-| F102 | Export PDF | parité | Via l'impression de la WebView. |
-| F103 | Historique de versions | meilleur | Voir F06 + intégration Git native (commit, journal, diff, push/pull) sans plugin. |
+| F100 | Sync (paid at Obsidian) | better | **Done** (ADR 0017, docs/SYNC.md): free, end-to-end encrypted (XChaCha20-Poly1305, Argon2id-derived key), self-hostable server (binary + Docker image) and P2P on the local network. Conflicts: both versions are kept and merged, no loss; guard against mass deletions; command-line sync. |
+| F101 | Publish (paid) | better | **Done** (docs/PUBLISH.md): free export as a static site, HTML, resolved links, client-side graph and search, from the application or `tessella publish`. |
+| F102 | PDF export | parity | Through WebView printing. |
+| F103 | Version history | better | See F06 + native Git integration (commit, log, diff, push/pull) without a plugin. |
 
-## 11. Système et accessibilité
+## 11. System and accessibility
 
-| # | Fonction | Cible | Comment faire mieux |
+| # | Feature | Target | How to do better |
 |---|---|---|---|
-| F110 | URI `obsidian://` | parité (schéma propre) | `tessella://open`, `tessella://new`, `tessella://search` (docs/URI.md) ; seulement vers un vault récent, et `new` montre la note avant de la créer. |
-| F111 | Ouvrir un `.md` depuis le gestionnaire de fichiers | meilleur | Type MIME `text/markdown` déclaré dans le `.desktop`. |
-| F112 | Wayland / X11 / HiDPI | meilleur | WebKitGTK natif, pas d'Electron. |
-| F113 | Notifications natives | meilleur | Notification du bureau par D-Bus (org.freedesktop.Notifications) quand une synchronisation en arrière-plan échoue ou laisse des conflits, fenêtre non active ; désactivable dans les réglages. |
-| F114 | Lecteur d'écran et clavier | meilleur | Rôles ARIA sur tous les composants, tous les panneaux accessibles au clavier, test automatisé axe-core (WCAG 2.1 A et AA) dans le vrai WebKit, à zéro violation grave. |
-| F115 | Traduction | parité | Français et anglais complets ; fichiers de traduction JSON. |
-| F116 | Télémétrie | meilleur | Aucune. Aucune requête réseau sauf sync/plugins explicitement autorisés. |
+| F110 | `obsidian://` URI | parity (own scheme) | `tessella://open`, `tessella://new`, `tessella://search` (docs/URI.md); only toward a recent vault, and `new` shows the note before creating it. |
+| F111 | Open a `.md` from the file manager | better | `text/markdown` MIME type declared in the `.desktop`. |
+| F112 | Wayland / X11 / HiDPI | better | Native WebKitGTK, no Electron. |
+| F113 | Native notifications | better | Desktop notification over D-Bus (org.freedesktop.Notifications) when a background sync fails or leaves conflicts, window not active; can be turned off in the settings. |
+| F114 | Screen reader and keyboard | better | ARIA roles on all components, all panels keyboard-accessible, automated axe-core test (WCAG 2.1 A and AA) in the real WebKit, with zero serious violations. |
+| F115 | Translation | parity | Complete French and English; JSON translation files. |
+| F116 | Telemetry | better | None. No network request except explicitly allowed sync/plugins. |
 
-## 12. Compatibilité des formats
+## 12. Format compatibility
 
-| Format | Lecture | Écriture |
+| Format | Read | Write |
 |---|---|---|
-| CommonMark + GFM | oui | oui |
-| Frontmatter YAML | oui | oui, édition clé par clé sans reformater le reste |
-| Wikilinks, embeds, blocs `^id`, callouts, `==surlignage==`, `%%commentaires%%` | oui | oui |
-| JSON Canvas 1.0 (`.canvas`) | oui | oui, clés inconnues préservées |
-| `.base` (Bases) | filtres, formules traduisibles, colonnes, groupes, tris ; vues tableau, cartes, liste | non (Tessella enregistre ses vues en `.tql`) |
-| Dossier `.obsidian/` | non (sert seulement à reconnaître la racine du vault, ADR 0013) | jamais |
+| CommonMark + GFM | yes | yes |
+| YAML frontmatter | yes | yes, key-by-key editing without reformatting the rest |
+| Wikilinks, embeds, `^id` blocks, callouts, `==surlignage==`, `%%commentaires%%` | yes | yes |
+| JSON Canvas 1.0 (`.canvas`) | yes | yes, unknown keys preserved |
+| `.base` (Bases) | filters, translatable formulas, columns, groups, sorts; table, card, list views | no (Tessella saves its views as `.tql`) |
+| `.obsidian/` folder | no (only used to recognize the vault root, ADR 0013) | never |

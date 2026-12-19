@@ -1,9 +1,9 @@
-# Vues : tableau, cartes, kanban, calendrier
+# Views: table, cards, kanban, calendar
 
-Une vue montre le résultat d'une requête TQL (voir [TQL.md](TQL.md)) sous la
-forme la plus utile. On l'écrit dans un fichier `.tql` (commande **Nouvelle
-vue**) ou dans un bloc ```` ```tql ```` d'une note. Les options sont des
-commentaires placés avant la requête : la requête reste utilisable telle quelle.
+A view shows the result of a TQL query (see [TQL.md](TQL.md)) in the
+most useful form. You write it in a `.tql` file (the **New
+view** command) or in a ```` ```tql ```` block of a note. The options are
+comments placed before the query: the query stays usable as it is.
 
 ```
 // view: kanban
@@ -16,53 +16,53 @@ TABLE échéance FROM #projet GROUP BY statut
 TABLE couverture, auteur FROM "Lectures"
 ```
 
-Un fichier `.tql` peut contenir plusieurs vues séparées par une ligne `---` ;
-chacune a son onglet. **Modifier la requête** affiche le texte du fichier.
+A `.tql` file can contain several views separated by a `---` line;
+each one has its own tab. **Edit the query** shows the file's text.
 
-| Option | Valeurs | Effet |
+| Option | Values | Effect |
 |---|---|---|
-| `view` (`vue`) | `table`, `cards`, `list`, `kanban`, `calendar` (aussi en français) | forme de la vue |
-| `name` (`nom`) | texte | titre de l'onglet |
-| `columns` (`colonnes`) | valeurs séparées par des virgules ; `-` pour « sans valeur » | ordre des colonnes du kanban, affichées même vides |
-| `date` | nom d'une colonne | colonne qui place chaque note dans le calendrier |
-| `cover` (`couverture`) | nom d'une colonne | image en tête de chaque carte |
+| `view` (`vue`) | `table`, `cards`, `list`, `kanban`, `calendar` (also in French) | form of the view |
+| `name` (`nom`) | text | tab title |
+| `columns` (`colonnes`) | comma-separated values; `-` for "(no value)" | order of the kanban columns, shown even when empty |
+| `date` | name of a column | column that places each note in the calendar |
+| `cover` (`couverture`) | name of a column | image at the top of each card |
 
-## Tableau
+## Table
 
-Les colonnes qui montrent une propriété telle quelle (`statut`,
-`prop("Mon statut")`) se modifient sur place : double-clic, Entrée ou F2, puis
-Entrée pour enregistrer et Échap pour annuler. Une cellule vidée retire la
-propriété. Seule la ligne de cette propriété change dans la note ; le reste du
-fichier reste identique à l'octet près.
+Columns that show a property as it is (`statut`,
+`prop("Mon statut")`) can be edited in place: double-click, Enter or F2, then
+Enter to save and Esc to cancel. An emptied cell removes the
+property. Only the line of that property changes in the note; the rest of the
+file stays identical, byte for byte.
 
 ## Kanban
 
-Une colonne par valeur de la propriété de `GROUP BY`. Glisser une carte dans
-une autre colonne, ou Alt+← / Alt+→ quand le titre de la carte a le focus,
-change la propriété de la note. La colonne « sans valeur » retire la propriété.
+One column per value of the `GROUP BY` property. Dragging a card into
+another column, or Alt+← / Alt+→ when the card's title has focus,
+changes the note's property. The "(no value)" column removes the property.
 
-## Calendrier
+## Calendar
 
-Chaque note est placée au jour de la colonne `date`, ou de la première colonne
-qui contient des dates. Le pied indique combien de notes n'ont pas de date.
+Each note is placed on the day of the `date` column, or of the first column
+that contains dates. The footer shows how many notes have no date.
 
-## Cartes
+## Cards
 
-Une carte par note avec ses champs. Une image n'est affichée que si elle est
-dans le vault : aucune image n'est chargée depuis le web.
+One card per note with its fields. An image is shown only if it is
+in the vault: no image is loaded from the web.
 
-## Fichiers `.base` d'Obsidian
+## Obsidian `.base` files
 
-Un fichier `.base` s'ouvre en lecture seule, chaque vue dans son onglet. Tessella
-lit les filtres (`and`, `or`, `not`, comparaisons, `&&`, `||`, `!`,
+A `.base` file opens read-only, each view in its own tab. Tessella
+reads the filters (`and`, `or`, `not`, comparisons, `&&`, `||`, `!`,
 `file.hasTag`, `file.inFolder`, `file.hasLink`, `file.hasProperty`,
 `.contains`, `.startsWith`, `.endsWith`, `.isEmpty`, `date()`, `today()`,
-`now()`, `if()`, durées comme `"1 week"`), les formules (recopiées dans la
-requête), `order`, `displayName`, `groupBy`, `sort` et `limit`, pour les vues
-`table`, `cards` et `list`.
+`now()`, `if()`, durations such as `"1 week"`), the formulas (copied into the
+query), `order`, `displayName`, `groupBy`, `sort` and `limit`, for the
+`table`, `cards` and `list` views.
 
-Ce qui ne peut pas être traduit est dit, jamais ignoré en silence : une colonne
-non traduite est retirée avec un avertissement ; un filtre non traduit empêche
-la vue de s'afficher, avec la raison, plutôt que de montrer de mauvaises notes.
-**Enregistrer en vue Tessella** écrit un fichier `.tql` à côté ; le `.base`
-n'est jamais modifié.
+What cannot be translated is stated, never silently ignored: an untranslated
+column is removed with a warning; an untranslated filter prevents
+the view from being displayed, with the reason, rather than showing the wrong notes.
+**Save as a Tessella view** writes a `.tql` file next to it; the `.base`
+is never modified.

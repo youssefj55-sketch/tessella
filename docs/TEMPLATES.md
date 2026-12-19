@@ -1,85 +1,85 @@
-# Notes du jour, calendrier et modèles
+# Daily notes, calendar and templates
 
-## Notes périodiques
+## Periodic notes
 
-Réglages → **Notes périodiques**. Chaque période (jour, semaine, mois, trimestre,
-année) a son interrupteur, son dossier, son format de nom et son modèle. L'aperçu sous
-le format montre le nom qu'aurait la note d'aujourd'hui.
+Settings → **Periodic notes**. Each period (day, week, month, quarter,
+year) has its own switch, folder, name format and template. The preview under
+the format shows the name today's note would have.
 
-| Période | Format par défaut | Exemple |
+| Period | Default format | Example |
 |---|---|---|
-| Jour | `YYYY-MM-DD` | `2026-12-13` |
-| Semaine | `gggg-[W]ww` | `2026-W50` |
-| Mois | `YYYY-MM` | `2026-12` |
-| Trimestre | `YYYY-[Q]Q` | `2026-Q4` |
-| Année | `YYYY` | `2026` |
+| Day | `YYYY-MM-DD` | `2026-12-13` |
+| Week | `gggg-[W]ww` | `2026-W50` |
+| Month | `YYYY-MM` | `2026-12` |
+| Quarter | `YYYY-[Q]Q` | `2026-Q4` |
+| Year | `YYYY` | `2026` |
 
-Un format peut contenir des dossiers : `YYYY/MM/YYYY-MM-DD` range les notes par mois.
-Un nom de fichier n'est reconnu comme note périodique que si le format redonne
-exactement ce nom : `2026-12-13 brouillon.md` reste une note ordinaire.
+A format can contain folders: `YYYY/MM/YYYY-MM-DD` files notes by month.
+A file name is recognized as a periodic note only if the format gives back
+exactly that name: `2026-12-13 brouillon.md` stays an ordinary note.
 
-Les réglages sont rangés hors du vault (`~/.config/tessella/vaults/`), jamais dans
-`.obsidian/` ni dans les notes.
+Settings are stored outside the vault (`~/.config/tessella/vaults/`), never in
+`.obsidian/` or in the notes.
 
-### Commandes
+### Commands
 
-| Commande | Raccourci |
+| Command | Shortcut |
 |---|---|
-| Note du jour | Alt+D |
-| Note d'hier / de demain | — |
-| Note périodique précédente / suivante qui existe | Alt+Maj+← / Alt+Maj+→ |
-| Période précédente / suivante (crée la note) | — |
-| Note de la semaine, du mois, du trimestre, de l'année | — |
-| Afficher le calendrier | — |
+| Daily note | Alt+D |
+| Yesterday's / tomorrow's note | — |
+| Previous / next existing periodic note | Alt+Shift+← / Alt+Shift+→ |
+| Previous / next period (creates the note) | — |
+| Note of the week, month, quarter, year | — |
+| Show the calendar | — |
 
-Tous les raccourcis se changent dans la palette de commandes.
+All shortcuts can be changed in the command palette.
 
-### Calendrier
+### Calendar
 
-Le panneau **Calendrier** de la barre latérale droite montre le mois : un point par
-tranche de 250 mots (trois au plus), un cercle quand la note a des tâches ouvertes. Un
-clic ouvre ou crée la note du jour ; Ctrl+clic l'ouvre dans un nouvel onglet. Le
-numéro de semaine et le titre du mois ouvrent les notes de la semaine et du mois si
-elles sont activées. Au clavier : flèches (jour, semaine), Page précédente/suivante
-(mois), Début/Fin (début et fin de semaine).
+The **Calendar** panel in the right sidebar shows the month: one dot per
+250 words (three at most), a circle when the note has open tasks. A
+click opens or creates the daily note; Ctrl+click opens it in a new tab. The
+week number and the month title open the week and month notes if
+they are enabled. With the keyboard: arrows (day, week), Page Up/Page Down
+(month), Home/End (start and end of week).
 
-## Modèles
+## Templates
 
-Un modèle est une note du dossier des modèles (`Templates` par défaut). Alt+T l'insère
-au curseur, Alt+N crée une note à partir d'un modèle. Un modèle choisi dans les
-réglages d'une période sert à chaque création de note de cette période.
+A template is a note in the templates folder (`Templates` by default). Alt+T inserts it
+at the cursor, Alt+N creates a note from a template. A template chosen in the
+settings of a period is used every time a note for that period is created.
 
 ### Variables
 
-| Variable | Donne |
+| Variable | Gives |
 |---|---|
-| `{{title}}` | le nom de la note |
-| `{{date}}` | la date de la note (le début de sa période pour une note périodique, sinon aujourd'hui), au format des réglages |
-| `{{date:dddd D MMMM}}` | la même date dans un autre format |
-| `{{date+1d}}`, `{{date-1w:YYYY-MM-DD}}` | une date décalée : `d`/`j` jours, `w`/`sem` semaines, `m`/`mo`/`mois` mois, `y`/`a`/`an` années |
-| `{{time}}`, `{{time:HH[h]mm}}` | l'heure actuelle |
-| `{{now}}` | date et heure actuelles (`YYYY-MM-DD HH:mm`) |
-| `{{cursor}}` | où placer le curseur après l'insertion |
-| `{{prompt:Sujet}}`, `{{prompt:Lieu\|Bureau}}` | une question posée à l'insertion, avec réponse par défaut |
-| `{{choice:Humeur\|bien\|moyen}}` | une liste de choix |
-| `{{previous}}`, `{{next}}` | un lien vers la note périodique précédente ou suivante |
+| `{{title}}` | the name of the note |
+| `{{date}}` | the date of the note (the start of its period for a periodic note, otherwise today), in the format from the settings |
+| `{{date:dddd D MMMM}}` | the same date in another format |
+| `{{date+1d}}`, `{{date-1w:YYYY-MM-DD}}` | a shifted date: `d`/`j` days, `w`/`sem` weeks, `m`/`mo`/`mois` months, `y`/`a`/`an` years |
+| `{{time}}`, `{{time:HH[h]mm}}` | the current time |
+| `{{now}}` | current date and time (`YYYY-MM-DD HH:mm`) |
+| `{{cursor}}` | where to place the cursor after insertion |
+| `{{prompt:Sujet}}`, `{{prompt:Lieu\|Bureau}}` | a question asked at insertion, with a default answer |
+| `{{choice:Humeur\|bien\|moyen}}` | a list of choices |
+| `{{previous}}`, `{{next}}` | a link to the previous or next periodic note |
 
-Une même question (même libellé) n'est posée qu'une fois. Une variable inconnue reste
-telle quelle : aucun code n'est exécuté.
+The same question (same label) is asked only once. An unknown variable stays
+as is: no code is executed.
 
-### Propriétés
+### Properties
 
-Si le modèle commence par un frontmatter, ses propriétés sont ajoutées à celles de la
-note. Une propriété que la note a déjà garde sa valeur.
+If the template starts with a frontmatter, its properties are added to those of the
+note. A property the note already has keeps its value.
 
-### Formats de date
+### Date formats
 
-| Jeton | Exemple (fr) | Jeton | Exemple (fr) |
+| Token | Example (fr) | Token | Example (fr) |
 |---|---|---|---|
 | `YYYY` / `YY` | 2026 / 26 | `dddd` / `ddd` / `dd` | dimanche / dim. / di |
-| `MMMM` / `MMM` | décembre / déc. | `d` / `E` | 0 (dimanche) / 7 (ISO) |
-| `MM` / `M` / `Mo` | 12 / 12 / 12 (1er en janvier) | `ww` / `w` / `wo` | semaine (début réglé) |
-| `DD` / `D` / `Do` | 13 / 13 / 13 (1er) | `WW` / `W` / `Wo` | semaine ISO |
-| `DDDD` / `DDD` | jour de l'année | `gggg` / `GGGG` | année de la semaine / ISO |
-| `Q` / `Qo` | trimestre | `HH` `hh` `mm` `ss` `A` `a` | heure |
-| `X` | horodatage Unix | `[texte]` | texte tel quel |
+| `MMMM` / `MMM` | décembre / déc. | `d` / `E` | 0 (Sunday) / 7 (ISO) |
+| `MM` / `M` / `Mo` | 12 / 12 / 12 (1er in January) | `ww` / `w` / `wo` | week (configured start) |
+| `DD` / `D` / `Do` | 13 / 13 / 13 (1er) | `WW` / `W` / `Wo` | ISO week |
+| `DDDD` / `DDD` | day of the year | `gggg` / `GGGG` | week year / ISO |
+| `Q` / `Qo` | quarter | `HH` `hh` `mm` `ss` `A` `a` | time |
+| `X` | Unix timestamp | `[texte]` | literal text |

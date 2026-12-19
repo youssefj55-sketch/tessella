@@ -1,28 +1,28 @@
-# ADR 0009 : interface en TypeScript sans framework
+# ADR 0009: interface in TypeScript without a framework
 
-Statut : accepté.
+Status: accepted.
 
-## Contexte
+## Context
 
-L'interface tourne dans WebKitGTK (Tauri 2). Le démarrage à froid et la RAM au repos
-sont des objectifs chiffrés (≤ 50 % d'Obsidian). L'essentiel de l'écran est l'éditeur
-CodeMirror 6, qui gère lui-même son DOM. Le reste (arbre de fichiers, onglets, panneaux,
-boîtes de dialogue) est petit et change peu à la fois.
+The interface runs in WebKitGTK (Tauri 2). Cold start and idle RAM
+are quantified targets (≤ 50% of Obsidian). Most of the screen is the
+CodeMirror 6 editor, which manages its own DOM. The rest (file tree, tabs, panels,
+dialogs) is small and changes little at a time.
 
-## Décision
+## Decision
 
-- TypeScript strict (`strict`, `noUncheckedIndexedAccess`), aucun framework d'interface :
-  un assistant `h()` crée les éléments, chaque composant possède son élément racine et le
-  met à jour lui-même.
-- Les panneaux qui attendent le cœur numérotent leurs rafraîchissements : seul le plus
-  récent dessine (un test unitaire et un test de bout en bout le vérifient).
-- KaTeX, mermaid et les grammaires de coloration sont chargés à la demande.
-- Accessibilité intégrée aux composants : rôles ARIA (tree, tablist, listbox, menu,
-  dialog), focus piégé dans les boîtes de dialogue, région `aria-live` pour les
-  notifications, chaque contrôle porte un nom (vérifié par un test de bout en bout).
+- Strict TypeScript (`strict`, `noUncheckedIndexedAccess`), no UI framework:
+  an `h()` helper creates the elements, each component owns its root element and
+  updates it itself.
+- Panels that wait on the core number their refreshes: only the most
+  recent one draws (a unit test and an end-to-end test check this).
+- KaTeX, mermaid and the syntax-highlighting grammars are loaded on demand.
+- Accessibility built into the components: ARIA roles (tree, tablist, listbox, menu,
+  dialog), focus trapped in dialogs, an `aria-live` region for
+  notifications, every control has a name (checked by an end-to-end test).
 
-## Conséquences
+## Consequences
 
-- Paquet JavaScript plus léger et aucune couche de rendu supplémentaire au démarrage.
-- Plus de code d'interface écrit à la main ; compensé par les tests unitaires (jsdom) et
-  les tests de bout en bout sur le binaire réel.
+- Smaller JavaScript bundle and no extra rendering layer at startup.
+- More hand-written interface code; offset by unit tests (jsdom) and
+  end-to-end tests on the real binary.

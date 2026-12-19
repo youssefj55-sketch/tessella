@@ -1,27 +1,27 @@
-# ADR 0008 : rien n'est écrit dans le vault sans action de l'utilisateur
+# ADR 0008: nothing is written in the vault without a user action
 
-Statut : accepté (remplace la mention de `.tessella/history` dans ARCHITECTURE.md). La phrase sur `.tessella/` est remplacée par l'ADR 0013 : les réglages d'un vault sont rangés hors du vault.
+Status: accepted (replaces the mention of `.tessella/history` in ARCHITECTURE.md). The sentence about `.tessella/` is superseded by ADR 0013: a vault's settings are stored outside the vault.
 
-## Contexte
+## Context
 
-Les vaults sont souvent synchronisés (Git, Syncthing, Nextcloud, Dropbox). Un historique
-ou un cache stocké dans le vault grossit, crée des conflits de synchronisation et pollue
-les dépôts Git. L'ouverture d'un vault Obsidian existant doit en plus le laisser
-strictement identique à l'octet près (ADR 0003).
+Vaults are often synced (Git, Syncthing, Nextcloud, Dropbox). A history
+or a cache stored in the vault grows, creates sync conflicts and clutters
+Git repositories. Opening an existing Obsidian vault must also leave it
+strictly identical, byte for byte (ADR 0003).
 
-## Décision
+## Decision
 
-- Cache d'index dans `$XDG_CACHE_HOME`, historique dans `$XDG_DATA_HOME`, indexés par un
-  identifiant dérivé du chemin du vault.
-- Le dossier `.tessella/` n'est créé dans le vault que lorsqu'un réglage propre au vault
-  est modifié.
-- Les seules écritures dans les notes sont celles demandées par l'utilisateur (édition,
-  renommage avec mise à jour des liens, édition de propriété), toujours atomiques et
-  limitées aux octets concernés ; les fichiers non UTF-8 ne sont jamais réécrits.
+- Index cache in `$XDG_CACHE_HOME`, history in `$XDG_DATA_HOME`, keyed by an
+  identifier derived from the vault's path.
+- The `.tessella/` folder is created in the vault only when a vault-specific setting
+  is changed.
+- The only writes to notes are those the user asks for (editing,
+  renaming with link updates, property editing), always atomic and
+  limited to the bytes concerned; non-UTF-8 files are never rewritten.
 
-## Conséquences
+## Consequences
 
-- Déplacer un vault sur le disque fait repartir le cache de zéro (reconstruction rapide)
-  et l'historique est retrouvé par l'utilisateur via « importer l'historique ».
-- Le test d'intégration `byte_preservation` vérifie qu'ouvrir, indexer, chercher, mettre en
-  cache et planifier un renommage ne modifie aucun fichier du vault.
+- Moving a vault on disk makes the cache start from scratch (fast rebuild)
+  and the user gets the history back through "importer l'historique" (import the history).
+- The `byte_preservation` integration test checks that opening, indexing, searching, caching
+  and planning a rename do not modify any file in the vault.

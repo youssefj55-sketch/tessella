@@ -1,50 +1,50 @@
-# ADR 0019 — Fonctions de parité de M10 : où vivent les données, ce qui est permis
+# ADR 0019 — M10 parity features: where data lives, what is allowed
 
-Statut : accepté.
+Status: accepted.
 
-## Contexte
+## Context
 
-M10 ajoute ce qui manquait pour la parité avec les fonctions publiques d'Obsidian :
-remplacement dans tout le coffre, extraits CSS, canevas JSON Canvas, diapositives,
-deuxième volet et fenêtres, raccourcis et dispositions enregistrées, liens
-`tessella://`, enregistreur audio. Chacune touche soit au disque, soit à la vie privée,
-soit à la sécurité ; cet ADR fixe ces points.
+M10 adds what was missing for parity with Obsidian's public features:
+replace across the whole vault, CSS snippets, JSON Canvas canvases, slides,
+second pane and windows, saved shortcuts and layouts, `tessella://`
+links, audio recorder. Each one touches either the disk, or privacy,
+or security; this ADR settles those points.
 
-## Décisions
+## Decisions
 
-- **Rien de nouveau dans le coffre** (suite de l'ADR 0008). Les extraits CSS sont dans
-  `$XDG_CONFIG_HOME/tessella/snippets/`, la liste de ceux qui sont actifs dans les réglages
-  du coffre (hors du coffre), les raccourcis dans `settings.json`, les dispositions dans le
-  stockage local de l'application, par coffre. Seuls les fichiers que l'utilisateur crée
-  (notes, `.canvas`, enregistrements audio) sont écrits dans le coffre.
-- **Extraits CSS** : `@import` et `url()` vers autre chose que `data:` ou `#` sont
-  remplacés par `none` à la lecture : un extrait ne peut rien charger du réseau. Taille
-  limitée à 512 Kio. Rechargement à chaud par empreinte BLAKE3 du dossier, vérifiée chaque
-  seconde.
-- **Canvas** : lu et écrit au format JSON Canvas 1.0 ; les clés inconnues et la mise en
-  forme du fichier (tabulations, espaces, compact) sont conservées. Renommer ou déplacer
-  une note met à jour la seule valeur `"file"` concernée, octet pour octet ailleurs. Les
-  cartes « lien web » n'ouvrent aucune connexion : elles affichent l'adresse.
-  Limite connue : les liens depuis un canevas ne comptent pas encore dans les rétroliens.
-- **Remplacement dans tout le coffre** : toujours un aperçu d'abord, puis une écriture
-  atomique par note, chaque note gardant sa version précédente dans l'historique ;
-  « annuler » ne rétablit que les notes qui n'ont pas été modifiées depuis.
-- **Fenêtres** : une deuxième fenêtre rejoint le coffre ouvert (même processus, même
-  index) ; les écritures sont annoncées aux autres fenêtres, qui rechargent.
-- **Liens `tessella://`** : voir docs/URI.md. Un lien ne peut viser qu'un coffre déjà
-  ouvert dans Tessella ; il ne peut ni ouvrir un dossier quelconque ni écrire sans
-  confirmation. Une seule instance : un second lancement (fichier ou lien) est transmis à
-  la fenêtre ouverte par D-Bus (`tauri-plugin-single-instance`) ; sans bus de session,
-  Tessella démarre normalement.
-- **Micro** : la vue web refuse toute demande de caméra, d'écran ou de micro, sauf une
-  demande audio seule dans les 10 secondes qui suivent un clic sur « Enregistrer », une
-  seule fois. L'enregistrement (Opus en WebM ou Ogg, via GStreamer) est écrit dans le
-  dossier des pièces jointes ; rien ne sort de l'ordinateur.
+- **Nothing new in the vault** (continuation of ADR 0008). CSS snippets are in
+  `$XDG_CONFIG_HOME/tessella/snippets/`, the list of active ones in the vault's settings
+  (outside the vault), shortcuts in `settings.json`, layouts in the
+  application's local storage, per vault. Only files the user creates
+  (notes, `.canvas`, audio recordings) are written in the vault.
+- **CSS snippets**: `@import` and `url()` pointing to anything other than `data:` or `#` are
+  replaced with `none` on read: a snippet cannot load anything from the network. Size
+  limited to 512 KiB. Hot reload by BLAKE3 hash of the folder, checked every
+  second.
+- **Canvas**: read and written in JSON Canvas 1.0 format; unknown keys and the
+  file's formatting (tabs, spaces, compact) are preserved. Renaming or moving
+  a note updates only the `"file"` value concerned, byte for byte everywhere else.
+  "Web link" cards open no connection: they display the address.
+  Known limitation: links from a canvas do not count in backlinks yet.
+- **Replace across the whole vault**: always a preview first, then one atomic
+  write per note, each note keeping its previous version in the history;
+  "Undo" only restores notes that have not been modified since.
+- **Windows**: a second window joins the open vault (same process, same
+  index); writes are announced to the other windows, which reload.
+- **`tessella://` links**: see docs/URI.md. A link can only target a vault already
+  opened in Tessella; it can neither open an arbitrary folder nor write without
+  confirmation. A single instance: a second launch (file or link) is forwarded to
+  the open window over D-Bus (`tauri-plugin-single-instance`); without a session bus,
+  Tessella starts normally.
+- **Microphone**: the web view refuses any camera, screen or microphone request, except a
+  single audio-only request within the 10 seconds following a click on "Enregistrer" (Record), only
+  once. The recording (Opus in WebM or Ogg, via GStreamer) is written to the
+  attachments folder; nothing leaves the computer.
 
-## Conséquences
+## Consequences
 
-- Les extraits et raccourcis suivent l'utilisateur d'un coffre à l'autre, pas le coffre
-  d'un ordinateur à l'autre ; l'export/import des raccourcis en JSON compense.
-- L'enregistreur dépend des greffons GStreamer recommandés par le paquet ; les tests
-  automatiques utilisent le micro de test de WebKit (`TESSELLA_MOCK_MEDIA=1`), pas un vrai
-  micro.
+- Snippets and shortcuts follow the user from one vault to another, not the vault
+  from one computer to another; JSON export/import of shortcuts makes up for it.
+- The recorder depends on the GStreamer plugins recommended by the package; the
+  automated tests use WebKit's test microphone (`TESSELLA_MOCK_MEDIA=1`), not a real
+  microphone.

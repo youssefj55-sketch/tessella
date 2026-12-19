@@ -1,82 +1,82 @@
 # ARCHITECTURE.md
 
-## Vue d'ensemble
+## Overview
 
 ```
-┌──────────────────────────────── tessella (binaire Tauri 2) ───────────────────────────────┐
-│  ui/ (TypeScript strict, Vite)                                                              │
-│   ├─ éditeur CodeMirror 6 (source / aperçu en direct) + rendu lecture (HTML du cœur)         │
-│   ├─ panneaux : fichiers, recherche, backlinks, plan, tags, propriétés, calendrier, graphe   │
-│   └─ hôte de plugins : Web Workers isolés + permissions                                      │
-│            │  IPC Tauri (commandes typées, JSON)                                            │
-│  app/src-tauri (Rust) — couche mince : commandes, fenêtres, portail XDG, notifications      │
-│            │                                                                                 │
-│  crates/tessella-core (Rust, sans dépendance graphique)                                      │
-│   ├─ parse    : Markdown → Document (titres, blocs, liens, embeds, tags, tâches, frontmatter)│
-│   ├─ vault    : parcours, résolution des liens, écritures atomiques, renommage + liens       │
-│   ├─ index    : backlinks, tags, propriétés, tâches, index plein texte, cache persistant     │
-│   ├─ query    : langage de recherche (opérateurs type Obsidian)                              │
-│   ├─ tql      : requêtes TABLE / LIST / TASK sur l'index (blocs de requête, ADR 0012)        │
-│   ├─ views    : options des vues (tableau, cartes, kanban, calendrier) (ADR 0014)            │
-│   ├─ bases    : lecture des `.base` traduits en TQL, sans réécriture (ADR 0014)              │
-│   ├─ periodic : notes du jour/semaine/mois/trimestre/année, formats de date FR/EN (ADR 0013) │
-│   ├─ template : modèles à variables, invites et curseur, sans code exécuté (ADR 0013)        │
-│   ├─ history  : historique des versions (blobs zstd dédupliqués)                             │
-│   ├─ watch    : surveillance inotify, détection des modifications externes, fusion 3 voies   │
-│   ├─ git      : `git` du système, non interactif ; synchro avec fusion sans perte (ADR 0011) │
-│   └─ render   : HTML (lecture, export, publication)                                           │
-│  crates/tessella-sync   : protocole chiffré E2E, client, serveur (binaire + Docker), P2P LAN │
-│  crates/tessella-export : site statique                                                       │
-│  crates/tessella-bench  : générateur de vaults, mesures du cœur                               │
-└─────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────── tessella (Tauri 2 binary) ────────────────────────────────────┐
+│  ui/ (strict TypeScript, Vite)                                                                   │
+│   ├─ CodeMirror 6 editor (source / live preview) + reading view (HTML from the core)             │
+│   ├─ panels: files, search, backlinks, outline, tags, properties, calendar, graph                │
+│   └─ plugin host: isolated Web Workers + permissions                                             │
+│            │  Tauri IPC (typed commands, JSON)                                                   │
+│  app/src-tauri (Rust) — thin layer: commands, windows, XDG portal, notifications                 │
+│            │                                                                                     │
+│  crates/tessella-core (Rust, no graphical dependency)                                            │
+│   ├─ parse    : Markdown → Document (headings, blocks, links, embeds, tags, tasks, frontmatter)  │
+│   ├─ vault    : traversal, link resolution, atomic writes, rename + links                        │
+│   ├─ index    : backlinks, tags, properties, tasks, full-text index, persistent cache            │
+│   ├─ query    : search language (Obsidian-style operators)                                       │
+│   ├─ tql      : TABLE / LIST / TASK queries on the index (query blocks, ADR 0012)                │
+│   ├─ views    : view options (table, cards, kanban, calendar) (ADR 0014)                         │
+│   ├─ bases    : reading `.base` files translated into TQL, without rewriting (ADR 0014)          │
+│   ├─ periodic : daily/weekly/monthly/quarterly/yearly notes, FR/EN date formats (ADR 0013)       │
+│   ├─ template : templates with variables, prompts and cursor, no code executed (ADR 0013)        │
+│   ├─ history  : version history (deduplicated zstd blobs)                                        │
+│   ├─ watch    : inotify watching, detection of external changes, 3-way merge                     │
+│   ├─ git      : the system's `git`, non-interactive; sync with lossless merge (ADR 0011)         │
+│   └─ render   : HTML (reading, export, publishing)                                               │
+│  crates/tessella-sync   : E2E encrypted protocol, client, server (binary + Docker), LAN P2P      │
+│  crates/tessella-export : static site                                                            │
+│  crates/tessella-bench  : vault generator, core measurements                                     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## Principes
+## Principles
 
-1. **Le cœur ne dépend de rien de graphique** : testable seul, utilisable en CLI, fuzzable.
-2. **Le disque est la vérité** : l'index est un cache reconstructible ; on ne stocke jamais
-   une information qui n'existe que dans l'index.
-3. **Ne jamais réécrire ce que l'utilisateur n'a pas édité** : ouvrir/indexer = lecture seule.
-   Une modification de propriété réécrit uniquement les octets de cette clé.
-4. **Écritures atomiques** partout (`vault::atomic_write`) : temporaire dans le même dossier,
-   `fsync`, `rename`, `fsync` du dossier parent ; version précédente enregistrée dans
-   l'historique avant écrasement.
-5. **Sécurité par défaut** : aucune requête réseau sans action explicite ; plugins isolés ;
-   pas d'exécution de code dans les modèles ni les requêtes ; regex en temps linéaire.
+1. **The core depends on nothing graphical**: testable on its own, usable from a CLI, fuzzable.
+2. **The disk is the truth**: the index is a rebuildable cache; we never store
+   a piece of information that exists only in the index.
+3. **Never rewrite what the user has not edited**: opening/indexing = read-only.
+   A property change rewrites only the bytes of that key.
+4. **Atomic writes** everywhere (`vault::atomic_write`): a temporary file in the same folder,
+   `fsync`, `rename`, `fsync` of the parent folder; previous version saved in
+   the history before overwriting.
+5. **Secure by default**: no network request without an explicit action; isolated plugins;
+   no code execution in templates or queries; linear-time regex.
 
-## Modèle de données du cœur
+## Core data model
 
-- `NoteId` = chemin relatif normalisé (séparateur `/`), clé stable tant que le fichier ne bouge pas.
-- `Document` : `frontmatter` (YAML brut + plage d'octets + valeurs parsées), `headings`
-  (niveau, texte, plage), `blocks` (plage, `^id` éventuel), `links` (cible, sous-chemin
-  `#titre`/`#^bloc`, alias, embed ?, plage), `tags`, `tasks` (statut, texte, dates, ligne).
-- `Index` : `notes: HashMap<NoteId, NoteMeta>`, `backlinks: HashMap<NoteId, Vec<LinkRef>>`,
-  `by_basename` (résolution des wikilinks au chemin le plus court), `tags`, `properties`,
-  index plein texte.
+- `NoteId` = normalized relative path (separator `/`), a stable key as long as the file does not move.
+- `Document`: `frontmatter` (raw YAML + byte range + parsed values), `headings`
+  (level, text, range), `blocks` (range, optional `^id`), `links` (target, subpath
+  `#titre`/`#^bloc`, alias, embed?, range), `tags`, `tasks` (status, text, dates, line).
+- `Index`: `notes: HashMap<NoteId, NoteMeta>`, `backlinks: HashMap<NoteId, Vec<LinkRef>>`,
+  `by_basename` (wikilink resolution to the shortest path), `tags`, `properties`,
+  full-text index.
 
-## Index plein texte
+## Full-text index
 
-Index inversé maison : tokens normalisés (minuscules, NFD sans diacritiques) →
-liste triée de `(note, positions)`. Les requêtes de sous-chaîne (comportement attendu
-par les utilisateurs d'Obsidian) se résolvent par : index de trigrammes → candidats →
-vérification sur le texte. Ce choix évite Tantivy (plus lourd, orienté pertinence) ;
-voir docs/adr/0004.
+In-house inverted index: normalized tokens (lowercase, NFD without diacritics) →
+sorted list of `(note, positions)`. Substring queries (the behaviour expected
+by Obsidian users) are resolved by: trigram index → candidates →
+verification on the text. This choice avoids Tantivy (heavier, relevance-oriented);
+see docs/adr/0004.
 
-## Concurrence
+## Concurrency
 
-Indexation initiale parallèle (`rayon`). L'index est derrière un `RwLock` ; les mises
-à jour issues du watcher sont incrémentales (une note = ré-analyse de la note + mise à jour
-de ses arêtes).
+Parallel initial indexing (`rayon`). The index sits behind a `RwLock`; updates
+coming from the watcher are incremental (one note = re-parse of the note + update
+of its edges).
 
-## Persistance
+## Persistence
 
-Rien n'est écrit dans le vault en dehors des notes que l'utilisateur modifie (ADR 0008) :
+Nothing is written in the vault apart from the notes the user modifies (ADR 0008):
 
-- cache d'index : `$XDG_CACHE_HOME/tessella/vaults/<id>/index.bin` (zstd, somme blake3,
-  version du format ; ouverture incrémentale par taille et date de modification) ;
-- historique des versions : `$XDG_DATA_HOME/tessella/vaults/<id>/history/` (objets zstd
-  adressés par blake3, journal `log.jsonl` en ajout seul, rétention configurable) ;
-- réglages propres au vault : `.tessella/` dans le vault, créé seulement au premier réglage
-  modifié (pour qu'ils voyagent avec le vault quand on le synchronise).
+- index cache: `$XDG_CACHE_HOME/tessella/vaults/<id>/index.bin` (zstd, blake3 checksum,
+  format version; incremental opening by size and modification date);
+- version history: `$XDG_DATA_HOME/tessella/vaults/<id>/history/` (zstd objects
+  addressed by blake3, append-only `log.jsonl` journal, configurable retention);
+- vault-specific settings: `.tessella/` in the vault, created only when the first setting
+  is changed (so that they travel with the vault when it is synced).
 
-`<id>` = 16 premiers caractères hexadécimaux du blake3 du chemin absolu du vault.
+`<id>` = first 16 hexadecimal characters of the blake3 of the vault's absolute path.

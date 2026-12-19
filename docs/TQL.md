@@ -1,8 +1,7 @@
-# TQL : interroger ses notes
+# TQL: querying your notes
 
-TQL (Tessella Query Language) affiche dans une note un tableau, une liste ou
-une liste de tâches calculés à partir de tout le vault. On l'écrit dans un bloc
-de code :
+TQL (Tessella Query Language) shows, inside a note, a table, a list or a task
+list computed from the whole vault. You write it in a code block:
 
 ````markdown
 ```tql
@@ -13,20 +12,20 @@ SORT échéance ASC
 ```
 ````
 
-Le résultat se met à jour quand une note du vault change. En aperçu en
-direct, placer le curseur dans le bloc (ou cliquer sur `</>`) montre la
-requête ; en mode lecture, seul le résultat est affiché.
+The result updates when a note in the vault changes. In live preview,
+placing the cursor in the block (or clicking `</>`) shows the query; in
+reading mode, only the result is shown.
 
-Un bloc ```` ```query ```` contient une recherche (même syntaxe que le panneau
-Recherche) et affiche les notes et les lignes trouvées. Les blocs
-```` ```dataview ```` d'un vault existant sont lus comme du TQL : la forme de
-base (`TABLE`/`LIST`/`TASK`, `FROM`, `WHERE`, `SORT`, `GROUP BY`, `LIMIT`) est
-la même. Le JavaScript (blocs `dataviewjs`) n'est jamais exécuté.
+A ```` ```query ```` block contains a search (same syntax as the Search
+panel) and shows the notes and lines found. The ```` ```dataview ```` blocks
+of an existing vault are read as TQL: the basic form
+(`TABLE`/`LIST`/`TASK`, `FROM`, `WHERE`, `SORT`, `GROUP BY`, `LIMIT`) is the
+same. JavaScript (`dataviewjs` blocks) is never executed.
 
-L'exécution se fait dans le cœur Rust, à partir de l'index : aucune note n'est
-relue sur le disque, une requête ne peut ni écrire ni lancer de programme.
+Execution happens in the Rust core, from the index: no note is read from disk
+again, and a query can neither write nor launch a program.
 
-## Forme d'une requête
+## Shape of a query
 
 ```
 TABLE [WITHOUT ID] expr [AS "nom"], …   |   LIST [expr]   |   TASK
@@ -37,91 +36,93 @@ TABLE [WITHOUT ID] expr [AS "nom"], …   |   LIST [expr]   |   TASK
 [LIMIT n]
 ```
 
-Les clauses peuvent venir dans n'importe quel ordre. Les mots-clés ne tiennent
-pas compte de la casse. `//` commence un commentaire jusqu'à la fin de la ligne.
+(In the block above, "peut être répété" means "can be repeated".)
 
-- `TABLE` : une ligne par note, une colonne par expression. La première colonne
-  est la note, sauf avec `WITHOUT ID`.
-- `LIST` : une note par ligne, suivie de la valeur de l'expression s'il y en a
-  une.
-- `TASK` : une ligne par tâche (`- [ ]`). Cocher une case dans le résultat
-  modifie la ligne dans la note d'origine, même si elle n'est pas ouverte ;
-  si la ligne a changé entre-temps, rien n'est modifié. Une tâche qui porte une
-  date (`📅`, `⏳`, `🛫`, `due::`…) reçoit `✅ AAAA-MM-JJ` quand on la coche, et
-  la perd quand on la décoche.
+Clauses can come in any order. Keywords are not case-sensitive. `//` starts a
+comment that runs to the end of the line.
+
+- `TABLE`: one row per note, one column per expression. The first column is
+  the note, except with `WITHOUT ID`.
+- `LIST`: one note per line, followed by the value of the expression if there
+  is one.
+- `TASK`: one row per task (`- [ ]`). Checking a box in the result changes
+  the line in the original note, even if it is not open; if the line has
+  changed in the meantime, nothing is changed. A task that carries a date
+  (`📅`, `⏳`, `🛫`, `due::`…) gets `✅ AAAA-MM-JJ` when it is checked, and
+  loses it when it is unchecked.
 
 ## Sources (`FROM`)
 
-| Source | Notes retenues |
+| Source | Notes selected |
 |---|---|
-| `#projet` | notes avec le tag (sous-tags `#projet/…` compris) |
-| `"Travail"` | notes du dossier (sous-dossiers compris) ou la note `Travail.md` |
-| `[[Note]]` | notes qui ont un lien vers Note |
-| `outgoing([[Note]])` | notes vers lesquelles Note a un lien |
-| `search("…")` | notes trouvées par une recherche |
+| `#projet` | notes with the tag (sub-tags `#projet/…` included) |
+| `"Travail"` | notes in the folder (subfolders included) or the note `Travail.md` |
+| `[[Note]]` | notes that link to Note |
+| `outgoing([[Note]])` | notes that Note links to |
+| `search("…")` | notes found by a search |
 
-Les sources se combinent avec `AND`, `OR`, `NOT` (ou `-`, `!`) et des
-parenthèses : `FROM #projet AND -"Archives"`.
+Sources combine with `AND`, `OR`, `NOT` (or `-`, `!`) and parentheses:
+`FROM #projet AND -"Archives"`.
 
-## Valeurs
+## Values
 
-- Texte : `"…"` ou `'…'`. Nombre : `12`, `3.5`. Booléen : `true`/`false`
-  (`vrai`/`faux`). Absence de valeur : `null`.
-- Date : `2026-12-31`, `2026-12-31T08:30`. Durée : `7d`, `2w`, `3h`, `30min`,
-  `1mo`, `1y` (aussi `j`, `jours`, `semaines`, `mois`, `ans`).
-- Lien : `[[Note]]`.
-- Propriété : son nom (`statut`), `prop("nom avec espaces")` pour tout nom,
-  `auteur.nom` dans une propriété composée. Une propriété texte écrite comme
-  une date est une date.
-- Note contenant la requête : `this.statut`, `this.file.name`.
+- Text: `"…"` or `'…'`. Number: `12`, `3.5`. Boolean: `true`/`false`
+  (`vrai`/`faux`). No value: `null`.
+- Date: `2026-12-31`, `2026-12-31T08:30`. Duration: `7d`, `2w`, `3h`, `30min`,
+  `1mo`, `1y` (also `j`, `jours`, `semaines`, `mois`, `ans`).
+- Link: `[[Note]]`.
+- Property: its name (`statut`), `prop("nom avec espaces")` for any name,
+  `auteur.nom` inside a compound property. A text property written as a date
+  is a date.
+- Note containing the query: `this.statut`, `this.file.name`.
 
-### Champs de fichier
+### File fields
 
 `file.name`, `file.path`, `file.folder`, `file.ext`, `file.link`, `file.size`,
-`file.mtime` (date et heure de modification), `file.mday` (jour de
-modification), `file.tags`, `file.aliases`, `file.headings`, `file.words`,
-`file.lines`, `file.outlinks`, `file.inlinks` (nombre de notes qui y mènent),
-`file.tasks`, `file.day` (date tirée d'un nom comme `2026-12-13`).
+`file.mtime` (modification date and time), `file.mday` (modification day),
+`file.tags`, `file.aliases`, `file.headings`, `file.words`,
+`file.lines`, `file.outlinks`, `file.inlinks` (number of notes that lead to
+it), `file.tasks`, `file.day` (date taken from a name such as `2026-12-13`).
 
-### Champs de tâche (requêtes `TASK`)
+### Task fields (`TASK` queries)
 
-`text`, `status`, `completed` (`[x]`), `checked` (toute case non vide), `due`,
-`scheduled`, `start`, `done`, `priority` (0 à 5, de `⏬` à `🔺`),
-`recurrence`, `line` (à partir de 1), `tags`. On peut aussi écrire `task.due`.
+`text`, `status`, `completed` (`[x]`), `checked` (any non-empty box), `due`,
+`scheduled`, `start`, `done`, `priority` (0 to 5, from `⏬` to `🔺`),
+`recurrence`, `line` (starting at 1), `tags`. You can also write `task.due`.
 
-## Opérateurs
+## Operators
 
-`+ - * /`, `= != < <= > >=`, `contains` (et `not contains`), `AND`, `OR`,
-`NOT`/`!`, parenthèses.
+`+ - * /`, `= != < <= > >=`, `contains` (and `not contains`), `AND`, `OR`,
+`NOT`/`!`, parentheses.
 
-- La comparaison de textes ignore la casse ; les nombres dans un texte sont
-  comparés par valeur (« note 2 » avant « note 10 »).
-- Une valeur absente n'est ni plus petite ni plus grande que rien :
-  `WHERE échéance < today()` ne retient pas les notes sans échéance.
-- Date ± durée donne une date, date − date donne une durée.
-- `liste contains x` : un élément vaut x (`file.tags contains #projet` compte
-  les sous-tags). `texte contains x` : x apparaît dans le texte.
+- Text comparison ignores case; numbers inside text are compared by value
+  ("note 2" before "note 10").
+- A missing value is neither smaller nor larger than anything:
+  `WHERE échéance < today()` does not select notes without a due date.
+- Date ± duration gives a date, date − date gives a duration.
+- `liste contains x`: an element equals x (`file.tags contains #projet` counts
+  sub-tags). `texte contains x`: x appears in the text.
 
-## Fonctions
+## Functions
 
-| Fonction | Résultat |
+| Function | Result |
 |---|---|
-| `today()`, `now()` | date du jour, date et heure (fuseau de l'ordinateur) |
-| `date(x)` | date depuis un texte, un lien de note quotidienne, ou `today`, `tomorrow`, `yesterday` (`demain`, `hier`) |
-| `dur("1 week")` | durée depuis un texte |
-| `year(d)`, `month(d)`, `day(d)` | parties d'une date |
+| `today()`, `now()` | today's date, date and time (computer's time zone) |
+| `date(x)` | date from a text, a daily note link, or `today`, `tomorrow`, `yesterday` (`demain`, `hier`) |
+| `dur("1 week")` | duration from a text |
+| `year(d)`, `month(d)`, `day(d)` | parts of a date |
 | `number(x)`, `string(x)` | conversions |
-| `lower`, `upper`, `length`, `replace(t, a, b)` | textes et listes |
+| `lower`, `upper`, `length`, `replace(t, a, b)` | texts and lists |
 | `contains(a, b)`, `startswith`, `endswith`, `regextest(motif, texte)` | tests |
-| `default(x, sinon)`, `choice(cond, si, sinon)` | valeurs de repli |
-| `round(n, chiffres)`, `min(…)`, `max(…)`, `sum(…)` | calculs (sur des valeurs ou une liste) |
-| `join(liste, séparateur)`, `list(…)`, `link(chemin, texte)` | listes et liens |
+| `default(x, sinon)`, `choice(cond, si, sinon)` | fallback values |
+| `round(n, chiffres)`, `min(…)`, `max(…)`, `sum(…)` | calculations (on values or a list) |
+| `join(liste, séparateur)`, `list(…)`, `link(chemin, texte)` | lists and links |
 
-## Résultats
+## Results
 
-Le tri place les valeurs absentes en dernier, dans les deux sens. Avec
-`GROUP BY`, les groupes sont triés par clé, le groupe sans valeur en dernier.
-Au-delà de 5 000 résultats, l'affichage s'arrête et indique le total.
+Sorting puts missing values last, in both directions. With `GROUP BY`, groups
+are sorted by key, with the group without a value last. Beyond 5,000 results,
+the display stops and shows the total.
 
-Une erreur de syntaxe est affichée à la place du résultat, avec la position
-du problème.
+A syntax error is shown in place of the result, with the position of the
+problem.

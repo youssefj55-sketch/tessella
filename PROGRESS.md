@@ -1,971 +1,971 @@
-# Avancement
+# Progress
 
-Ce fichier est mis à jour à la fin de chaque jalon (voir ROADMAP.md). Les chiffres sont
-mesurés, jamais estimés ; les résultats bruts sont dans `bench-results/`.
+This file is updated at the end of each milestone (see ROADMAP.md). The figures are
+measured, never estimated; the raw results are in `bench-results/`.
 
-## Machine de mesure (jalon M1)
+## Measurement machine (milestone M1)
 
-Conteneur Ubuntu 24.04.5, 4 cœurs Intel Xeon 2,1 GHz, 15 Go de RAM, disque virtuel.
-Rust 1.97 (profil release, LTO thin). Vaults synthétiques produits par
-`tessella-bench gen` (graine fixe), voir BENCHMARK_PROTOCOL.md.
+Ubuntu 24.04.5 container, 4 Intel Xeon cores at 2.1 GHz, 15 GB of RAM, virtual disk.
+Rust 1.97 (release profile, thin LTO). Synthetic vaults produced by
+`tessella-bench gen` (fixed seed), see BENCHMARK_PROTOCOL.md.
 
-## M0 — Phase 0 : terminé
+## M0 — Phase 0: done
 
 FEATURES.md (F01–F116), PAIN_POINTS.md (P01–P30), BENCHMARK_PROTOCOL.md, CLEANROOM.md,
 ARCHITECTURE.md, ROADMAP.md, ADR 0001–0008.
 
-## M1 — Cœur Rust : terminé
+## M1 — Rust core: done
 
-Crate `tessella-core` (sans dépendance graphique, `#![forbid(unsafe_code)]`) :
+Crate `tessella-core` (no graphical dependency, `#![forbid(unsafe_code)]`):
 
-- analyse Markdown (CommonMark + GFM via pulldown-cmark, plus wikilinks, intégrations,
-  tags, identifiants de blocs, tâches, commentaires `%%`, frontmatter YAML typé) ;
-- index : identifiants stables, chaînes internées, liens résolus avec les mêmes règles
-  qu'un vault Obsidian (chemin absolu, relatif, nom le plus proche), rétroliens, liens non
-  résolus, mentions non liées, tags hiérarchiques, propriétés, tâches ;
-- recherche plein texte avec opérateurs (`tag:`, `path:`, `file:`, `line:`, `section:`,
-  `task-todo:`, `[prop:valeur]`, comparaisons, regex, OR, négation, guillemets) ;
-- cache d'index hors du vault (somme de contrôle, réouverture incrémentale) ;
-- historique des versions hors du vault (dédupliqué, compressé, rétention configurable,
-  diff, restauration) et fusion à trois voies ;
-- surveillance du dossier (modifications externes, renommages, suppressions) qui ignore
-  ses propres écritures ;
-- écritures atomiques (fichier temporaire, fsync, renommage, fsync du dossier) ;
-- renommage et déplacement de notes et de dossiers, renommage de titres et
-  d'identifiants de blocs, avec réécriture minimale des liens (wikilinks, liens Markdown
-  encodés ou entre chevrons, intégrations, alias, sous-chemins) ; aperçu avant
-  application, refus si un fichier a changé entre-temps ;
-- édition de propriétés (ajout, modification, suppression, renommage de clé, renommage
-  dans tout le vault) qui ne touche que les lignes concernées et vérifie le résultat en
-  le relisant.
+- Markdown parsing (CommonMark + GFM via pulldown-cmark, plus wikilinks, embeds,
+  tags, block identifiers, tasks, `%%` comments, typed YAML frontmatter);
+- index: stable identifiers, interned strings, links resolved with the same rules
+  as an Obsidian vault (absolute path, relative path, closest name), backlinks, unresolved
+  links, unlinked mentions, hierarchical tags, properties, tasks;
+- full-text search with operators (`tag:`, `path:`, `file:`, `line:`, `section:`,
+  `task-todo:`, `[prop:valeur]`, comparisons, regex, OR, negation, quotes);
+- index cache outside the vault (checksum, incremental reopening);
+- version history outside the vault (deduplicated, compressed, configurable retention,
+  diff, restore) and three-way merge;
+- folder watching (external changes, renames, deletions) that ignores
+  its own writes;
+- atomic writes (temporary file, fsync, rename, fsync of the folder);
+- renaming and moving notes and folders, renaming headings and
+  block identifiers, with minimal rewriting of links (wikilinks, Markdown links that are
+  encoded or in angle brackets, embeds, aliases, subpaths); preview before
+  applying, refusal if a file changed in the meantime;
+- property editing (add, change, delete, key rename, rename
+  across the whole vault) that touches only the affected lines and checks the result by
+  reading it back.
 
 ### Tests
 
-- 74 tests unitaires, 2 tests d'intégration de préservation octet par octet (vault avec
-  CRLF, BOM, fichier Latin-1, binaires, `.obsidian/`, frontmatter invalide), 5 tests de
-  fuzzing par propriétés (analyse Markdown, analyse Unicode arbitraire, requêtes,
-  éditions de propriétés, renommages sur des vaults aléatoires).
-- Fuzzing long : 20 000 cas par propriété, aucun échec après corrections (deux défauts
-  trouvés et corrigés : guillemets YAML insuffisants pour `a:` et `,`).
-- Couverture des lignes du cœur : **93,3 %** (cargo-llvm-cov), objectif ≥ 85 %.
-- clippy sans avertissement, rustfmt.
+- 74 unit tests, 2 byte-for-byte preservation integration tests (vault with
+  CRLF, BOM, Latin-1 file, binaries, `.obsidian/`, invalid frontmatter), 5 property-based
+  fuzzing tests (Markdown parsing, parsing of arbitrary Unicode, queries,
+  property edits, renames on random vaults).
+- Long fuzzing: 20,000 cases per property, no failure after fixes (two defects
+  found and fixed: insufficient YAML quoting for `a:` and `,`).
+- Core line coverage: **93.3%** (cargo-llvm-cov), target ≥ 85%.
+- clippy with no warnings, rustfmt.
 
-### Mesures du cœur (médianes, sans interface)
+### Core measurements (medians, no interface)
 
-| Vault | Indexation complète | RSS après indexation | Réouverture depuis le cache | RSS après réouverture | Requête la plus lente (18 requêtes) |
+| Vault | Full indexing | RSS after indexing | Reopening from the cache | RSS after reopening | Slowest query (18 queries) |
 |---|---|---|---|---|---|
-| 1 000 notes | 76 ms | 43 Mo | 12 ms | 8,5 Mo | 1,6 ms |
-| 10 000 notes | 781 ms | 114 Mo | 132 ms | 38 Mo | 2,2 ms |
-| 100 000 notes (378 Mo de texte) | 10,1 s | 403 Mo | 1,24 s | 313 Mo | 19,4 ms |
+| 1,000 notes | 76 ms | 43 MB | 12 ms | 8.5 MB | 1.6 ms |
+| 10,000 notes | 781 ms | 114 MB | 132 ms | 38 MB | 2.2 ms |
+| 100,000 notes (378 MB of text) | 10.1 s | 403 MB | 1.24 s | 313 MB | 19.4 ms |
 
-Objectif « recherche < 50 ms sur 100 000 notes » : atteint (19,4 ms pour la pire requête
-mesurée, un mot de deux lettres qui correspond à presque tout le vault).
+Target "search < 50 ms on 100,000 notes": met (19.4 ms for the worst query
+measured, a two-letter word that matches almost the whole vault).
 
-Ces chiffres ne comparent rien encore : la comparaison avec Obsidian (démarrage, RAM,
-latence de frappe, graphe) se fait au niveau de l'application, aux jalons suivants, et
-sera rapportée dans BENCHMARK_REPORT.md.
+These figures do not compare anything yet: the comparison with Obsidian (startup, RAM,
+typing latency, graph) is done at the application level, in the following milestones, and
+will be reported in BENCHMARK_REPORT.md.
 
-### Limites connues
+### Known limits
 
-- Les fichiers qui ne sont pas en UTF-8 sont lus (de façon tolérante) et indexés, mais
-  jamais réécrits ; un renommage signale leurs liens au lieu de les modifier.
-- Les liens Markdown « par référence » (`[a][ref]`) sont signalés lors d'un renommage
-  plutôt que modifiés.
+- Files that are not UTF-8 are read (tolerantly) and indexed, but
+  never rewritten; a rename reports their links instead of changing them.
+- Markdown "reference" links (`[a][ref]`) are reported during a rename
+  rather than changed.
 
-## M2 — Application et éditeur : terminé
+## M2 — Application and editor: done
 
-Crate `tessella-app` (Tauri 2) et interface `ui/` (TypeScript strict, CodeMirror 6, sans
-framework, voir ADR 0009) :
+Crate `tessella-app` (Tauri 2) and interface `ui/` (strict TypeScript, CodeMirror 6, no
+framework, see ADR 0009):
 
-- ouverture d'un vault (dossier, ou fichier `.md` passé en argument : le vault est
-  trouvé en remontant jusqu'à `.tessella/` ou `.obsidian/`), vaults récents, état des
-  onglets et des barres latérales gardé par vault ;
-- éditeur avec aperçu en direct (balises masquées hors de la ligne du curseur, liens,
-  cases à cocher cliquables, formules KaTeX, propriétés affichées en tableau), mode
-  source, mode lecture (rendu du cœur, callouts, mermaid, coloration du code) ;
-- complétion des liens `[[`, des titres `[[note#` et des tags ; raccourcis de mise en
-  forme ;
-- arbre de fichiers accessible au clavier avec glisser-déposer, onglets avec historique
-  précédent/suivant, sélecteur rapide flou (alias compris), palette de commandes ;
-- panneaux : recherche (avec durée affichée), tags, liens (rétroliens, sortants, mentions
-  non liées avec bouton « Lier »), plan, propriétés typées, historique des versions avec
-  diff et restauration ;
-- renommage depuis le titre avec mise à jour des liens, suppression vers la corbeille du
-  système, nouvelle note ;
-- enregistrement automatique avec fusion à trois voies si un autre programme a modifié le
-  fichier ; mise à jour de la note ouverte quand elle change sur le disque ;
-- réglages : langue (français, anglais, système), thème clair/sombre/système, couleur
-  d'accent avec contraste vérifié (WCAG 4,5:1), taille du texte, largeur de lecture,
-  numéros de ligne, correcteur, médias distants désactivés par défaut ;
-- sécurité : CSP stricte, protocole `asset:` limité au dossier du vault, aucun accès
-  réseau sauf images distantes si l'utilisateur l'active.
+- opening a vault (a folder, or a `.md` file passed as an argument: the vault is
+  found by walking up to `.tessella/` or `.obsidian/`), recent vaults, state of
+  tabs and sidebars kept per vault;
+- editor with live preview (markup hidden outside the cursor line, links,
+  clickable checkboxes, KaTeX formulas, properties shown as a table), source
+  mode, reading mode (rendered by the core, callouts, mermaid, code highlighting);
+- completion of `[[` links, `[[note#` headings and tags; formatting
+  shortcuts;
+- keyboard-accessible file tree with drag and drop, tabs with back/forward
+  history, fuzzy quick switcher (aliases included), command palette;
+- panels: search (with duration shown), tags, links (backlinks, outgoing, unlinked
+  mentions with a "Link" button), outline, typed properties, version history with
+  diff and restore;
+- renaming from the title with link updates, deletion to the system
+  trash, new note;
+- automatic saving with three-way merge if another program changed the
+  file; refresh of the open note when it changes on disk;
+- settings: language (French, English, system), light/dark/system theme, accent
+  color with checked contrast (WCAG 4.5:1), text size, reading width,
+  line numbers, spell checker, remote media off by default;
+- security: strict CSP, `asset:` protocol limited to the vault folder, no network
+  access except remote images if the user turns them on.
 
 ### Tests
 
-- Interface : 31 tests unitaires (vitest + jsdom) ; tsc et eslint strict sans erreur.
-- Application : 7 tests Rust, clippy sans avertissement.
-- Bout en bout (ADR 0010) : **17 scénarios sur le binaire release, 17 réussis** (trois
-  exécutions de suite) : ouverture par argument, aperçu en direct, frappe enregistrée sur
-  le disque, case cochée, sélecteur Ctrl+O, lien suivi et retour Alt+←, rétroliens et
-  mentions, recherche Ctrl+Maj+F, renommage qui réécrit les liens, modification externe,
-  fusion avec une modification externe, mode lecture Ctrl+E, fichier Latin-1 en lecture
-  seule et intact, Ctrl+N puis suppression vers la corbeille, historique hors du vault,
-  langue et thème, nom accessible de chaque contrôle.
-- Défauts trouvés par ces tests et corrigés : nouvelle note créée sans point avant
-  l'extension, panneau de liens dessiné deux fois lors de rafraîchissements rapprochés,
-  cases à cocher sans nom accessible, langage d'un bloc de code coloré comme un tag.
-- Couverture des lignes du cœur : **93,5 %**. Couverture des lignes de l'interface par
-  les tests unitaires : 38 % (le reste, `app.ts` et les panneaux, est couvert par les
-  tests de bout en bout).
-- Licences : 693 dépendances (Rust et npm), toutes compatibles GPL-3.0
+- Interface: 31 unit tests (vitest + jsdom); tsc and strict eslint with no errors.
+- Application: 7 Rust tests, clippy with no warnings.
+- End to end (ADR 0010): **17 scenarios on the release binary, 17 passed** (three
+  runs in a row): opening by argument, live preview, typing saved to
+  disk, checkbox ticked, Ctrl+O switcher, link followed and back with Alt+←, backlinks and
+  mentions, search with Ctrl+Shift+F, rename that rewrites links, external change,
+  merge with an external change, reading mode with Ctrl+E, Latin-1 file read-only
+  and intact, Ctrl+N then deletion to the trash, history outside the vault,
+  language and theme, accessible name of every control.
+- Defects found by these tests and fixed: new note created without a dot before
+  the extension, links panel drawn twice during close refreshes,
+  checkboxes without an accessible name, a code block's language highlighted as a tag.
+- Core line coverage: **93.5%**. Interface line coverage by
+  unit tests: 38% (the rest, `app.ts` and the panels, is covered by the
+  end-to-end tests).
+- Licenses: 693 dependencies (Rust and npm), all compatible with GPL-3.0
   (`scripts/third_party.py --check`).
 
-### Captures
+### Screenshots
 
-`docs/screenshots/` : aperçu en direct, sélecteur rapide, recherche, mode lecture,
-thème sombre en français.
+`docs/screenshots/`: live preview, quick switcher, search, reading mode,
+dark theme in French.
 
-### Limites connues (traitées aux jalons indiqués)
+### Known limits (handled in the milestones shown)
 
-- ~~Commentaires `%%…%%` sur plusieurs lignes masqués dans l'aperçu en direct~~ : fait en M10.
-- ~~Couleur d'accent du système lue depuis GNOME~~ : fait en M10.
-- ~~Canvas~~ : fait en M10.
-- Mesures de l'application entière (démarrage à froid, RAM au repos, latence de frappe)
-  et comparaison avec Obsidian : M11, dans BENCHMARK_REPORT.md.
+- ~~Multi-line `%%…%%` comments hidden in live preview~~: done in M10.
+- ~~System accent color read from GNOME~~: done in M10.
+- ~~Canvas~~: done in M10.
+- Measurements of the whole application (cold startup, idle RAM, typing latency)
+  and comparison with Obsidian: M11, in BENCHMARK_REPORT.md.
 
-## M3 — Paquet .deb et intégration Ubuntu : terminé
+## M3 — .deb package and Ubuntu integration: done
 
-`packaging/build-deb.sh` produit `tessella_<version>_<arch>.deb` (amd64 natif, arm64 en
-compilation croisée) :
+`packaging/build-deb.sh` produces `tessella_<version>_<arch>.deb` (native amd64, arm64 by
+cross-compilation):
 
-- binaire strippé dans `/usr/bin`, fichier `.desktop` (FR/EN, `MimeType=text/markdown`,
-  ouverture des `.md` depuis Fichiers), métadonnées AppStream, icônes 16 à 512 px et SVG,
-  page de manuel `tessella(1)`, copyright DEP-5, changelog, `THIRD_PARTY.md` ;
-- dépendances calculées par `dpkg-shlibdeps` (WebKitGTK 4.1, GTK 3…), `git` et
-  `gstreamer1.0-plugins-good` recommandés ;
-- ligne de commande : `--help`, `--version`, `tessella <dossier|fichier.md>`, options GTK
-  ignorées, code 2 pour une option inconnue.
+- stripped binary in `/usr/bin`, `.desktop` file (FR/EN, `MimeType=text/markdown`,
+  opening `.md` files from Files), AppStream metadata, icons from 16 to 512 px and SVG,
+  `tessella(1)` man page, DEP-5 copyright, changelog, `THIRD_PARTY.md`;
+- dependencies computed by `dpkg-shlibdeps` (WebKitGTK 4.1, GTK 3…), `git` and
+  `gstreamer1.0-plugins-good` recommended;
+- command line: `--help`, `--version`, `tessella <dossier|fichier.md>`, GTK options
+  ignored, exit code 2 for an unknown option.
 
-### Vérifications
+### Checks
 
-- lintian `--fail-on error,warning` : aucune erreur ni avertissement (amd64 et arm64),
-  une seule surcharge documentée (faux positif « libyaml embarquée » : yaml-rust2 reprend
-  ses messages d'erreur). `desktop-file-validate` sans remarque ; `appstreamcli validate` :
-  un seul avertissement, pas d'URL de site, car aucune adresse publique n'existe encore.
-- Test en conteneur vierge (`packaging/test-deb-container.sh`) : installation, page de
-  manuel, type MIME et icônes enregistrés, lancement sous écran virtuel avec une fenêtre
-  « Tessella » sur un vault, vault inchangé à l'octet près, mise à jour 0.1.0 → 0.1.1,
-  purge sans fichier restant :
-  - amd64 : **réussi sur Ubuntu 24.04.5 LTS et 26.04.1 LTS** ;
-  - arm64 (sous émulation qemu) : **réussi sur Ubuntu 24.04.5 LTS** ; **réussi sur Ubuntu 26.04.1 LTS** (installation, lancement sur un vault, mise à jour 0.1.0 → 0.1.1, désinstallation sans fichier restant ; sous qemu).
-- Dépôt APT signé (`packaging/apt-repo.sh`, `test-apt-repo.sh`) : dépôt construit avec
-  `apt-ftparchive`, signé avec une clé jetable créée pour le test, installé puis mis à jour
-  par `apt` dans un conteneur ; une clé absente est bien refusée. La vraie clé et
-  l'hébergement du dépôt restent à choisir par le propriétaire : rien n'a été signé avec
-  une vraie clé ni publié.
-- CI écrite (`.github/workflows/ci.yml`) : format, clippy, couverture ≥ 85 %, contrôle de
-  performance, licences, interface, bout en bout, paquet, tests en conteneur amd64 et
-  arm64. Aucun dépôt GitHub n'est relié : elle a été exécutée localement, étape par étape.
+- lintian `--fail-on error,warning`: no error or warning (amd64 and arm64),
+  a single documented override (false positive "embedded libyaml": yaml-rust2 reuses
+  its error messages). `desktop-file-validate` with no remarks; `appstreamcli validate`:
+  a single warning, no website URL, because no public address exists yet.
+- Test in a clean container (`packaging/test-deb-container.sh`): installation, man
+  page, MIME type and icons registered, launch on a virtual display with a
+  "Tessella" window on a vault, vault unchanged to the byte, upgrade 0.1.0 → 0.1.1,
+  purge with no file left:
+  - amd64: **passed on Ubuntu 24.04.5 LTS and 26.04.1 LTS**;
+  - arm64 (under qemu emulation): **passed on Ubuntu 24.04.5 LTS**; **passed on Ubuntu 26.04.1 LTS** (installation, launch on a vault, upgrade 0.1.0 → 0.1.1, uninstallation with no file left; under qemu).
+- Signed APT repository (`packaging/apt-repo.sh`, `test-apt-repo.sh`): repository built with
+  `apt-ftparchive`, signed with a throwaway key created for the test, installed then upgraded
+  by `apt` in a container; a missing key is correctly refused. The real key and
+  the hosting of the repository are left for the owner to choose: nothing has been signed with
+  a real key or published.
+- CI written (`.github/workflows/ci.yml`): format, clippy, coverage ≥ 85%, performance
+  check, licenses, interface, end to end, package, container tests on amd64 and
+  arm64. No GitHub repository is connected: it was run locally, step by step.
 
-## M4 — Historique, fusion, Git natif, renommages : terminé
+## M4 — History, merge, native Git, renames: done
 
-L'historique hors du vault, la surveillance externe et la fusion à trois voies étaient
-faits en M1/M2. Ajouts de M4 :
+History outside the vault, external watching and three-way merge were
+done in M1/M2. Added in M4:
 
-- **Git natif** (ADR 0011) : panneau Git (branche suivie, en avance/en retard, liste des
-  modifications cliquables, message, Commit, Synchroniser, commits récents), création de
-  dépôt sur demande, commits Git d'une note dans son panneau Historique avec diff et
-  restauration, commandes de palette, commit automatique optionnel (5 à 60 min) suivi ou
-  non d'une synchronisation. Synchronisation sans perte : fusion ligne par ligne, sinon
-  copie de conflit de la version distante, commitée. Vault en sous-dossier d'un dépôt :
-  seul le vault est commité.
-- **Renommer un titre** (F2 ou clic droit dans le plan, ou palette), **un identifiant de
-  bloc** `^id` et **une propriété dans toutes les notes**, avec mise à jour de tous les
-  liens et rapport des liens non modifiables.
+- **Native Git** (ADR 0011): Git panel (tracked branch, ahead/behind, list of
+  clickable changes, message, Commit, Synchronise, recent commits), repository
+  creation on request, Git commits of a note in its History panel with diff and
+  restore, palette commands, optional automatic commit (5 to 60 min) followed or
+  not by a sync. Lossless sync: line-by-line merge, otherwise a
+  conflict copy of the remote version, committed. Vault in a subfolder of a repository:
+  only the vault is committed.
+- **Rename a heading** (F2 or right-click in the outline, or the palette), **a block
+  identifier** `^id` and **a property in every note**, with all
+  links updated and a report of the links that cannot be changed.
 
 ### Tests
 
-- Cœur : 88 tests unitaires (dont 6 pour Git sur de vrais dépôts : deux clones et un dépôt
-  nu, même note modifiée des deux côtés, suppression contre modification, vault en
-  sous-dossier) + 2 préservation d'octets + 7 fuzz. Couverture des lignes : **93,4 %**.
-- Le fuzz a trouvé un faux positif dans son propre contrôle (texte échappé dans un
-  attribut entre guillemets) : contrôle corrigé, cas ajouté en test de régression.
-- Interface : 36 tests unitaires (5 nouveaux pour le panneau Git).
-- Bout en bout : **19/19** sur le binaire release (deux exécutions de suite), dont
-  renommage d'un titre et d'un bloc avec liens réécrits, et Git : création du dépôt depuis
-  l'interface, commit, puis synchronisation réelle avec un autre clone (réception de sa
-  modification dans la note ouverte, envoi de la modification locale).
-- Capture : `docs/screenshots/git-panel.png`.
+- Core: 88 unit tests (including 6 for Git on real repositories: two clones and a bare
+  repository, the same note changed on both sides, deletion against change, vault in a
+  subfolder) + 2 byte preservation + 7 fuzz. Line coverage: **93.4%**.
+- The fuzz found a false positive in its own check (escaped text in a
+  quoted attribute): check fixed, case added as a regression test.
+- Interface: 36 unit tests (5 new ones for the Git panel).
+- End to end: **19/19** on the release binary (two runs in a row), including
+  renaming a heading and a block with links rewritten, and Git: creating the repository from
+  the interface, commit, then a real sync with another clone (receiving its
+  change in the open note, sending the local change).
+- Screenshot: `docs/screenshots/git-panel.png`.
 
-## M5 — Requêtes et organisation : terminé
+## M5 — Queries and organization: done
 
-### Fait : TQL, blocs de requête et tâches (ADR 0012, docs/TQL.md)
+### Done: TQL, query blocks and tasks (ADR 0012, docs/TQL.md)
 
-- Langage TQL écrit par le cœur Rust (`tql.rs`) : `TABLE [WITHOUT ID]`, `LIST`, `TASK`,
-  `FROM` (tags, dossiers, `[[liens]]`, `outgoing([[…]])`, recherche, `and`/`or`/`-`),
-  `WHERE` (comparaisons, `contains`, dates, durées, 26 fonctions), `SORT`, `GROUP BY`,
-  `LIMIT`. Champs `file.*`, propriétés du frontmatter et champs en ligne, champs de tâche
-  (`due`, `scheduled`, `start`, `done`, `priority`, `recurrence`, `tags`…). Messages
-  d'erreur en clair avec la position. Pas d'exécution de JavaScript.
-- Blocs ```` ```tql ````, ```` ```query ```` et ```` ```dataview ```` rendus en aperçu en
-  direct et en mode lecture, avec liens cliquables (Ctrl+clic : nouvel onglet) ; résultats
-  rafraîchis après chaque enregistrement ou modification externe.
-- Cocher une tâche dans un résultat modifie la note source (même ouverte ailleurs), ajoute
-  `✅ date` et vérifie d'abord que la ligne n'a pas changé ; aucun autre octet modifié.
+- TQL language written in the Rust core (`tql.rs`): `TABLE [WITHOUT ID]`, `LIST`, `TASK`,
+  `FROM` (tags, folders, `[[liens]]`, `outgoing([[…]])`, search, `and`/`or`/`-`),
+  `WHERE` (comparisons, `contains`, dates, durations, 26 functions), `SORT`, `GROUP BY`,
+  `LIMIT`. `file.*` fields, frontmatter properties and inline fields, task fields
+  (`due`, `scheduled`, `start`, `done`, `priority`, `recurrence`, `tags`…). Plain-language error
+  messages with the position. No JavaScript execution.
+- ```` ```tql ````, ```` ```query ```` and ```` ```dataview ```` blocks rendered in live
+  preview and in reading mode, with clickable links (Ctrl+click: new tab); results
+  refreshed after each save or external change.
+- Ticking a task in a result changes the source note (even when open elsewhere), adds
+  `✅ date` and first checks that the line has not changed; no other byte is changed.
 
-### Fait : notes périodiques, calendrier et modèles (ADR 0013, docs/TEMPLATES.md)
+### Done: periodic notes, calendar and templates (ADR 0013, docs/TEMPLATES.md)
 
-- Notes du jour, de la semaine, du mois, du trimestre et de l'année : dossier, format de
-  date et modèle propres à chaque période ; semaine commençant le lundi (ISO) ou le
-  dimanche ; ouverture de la note du jour au démarrage en option.
-- Formats de date écrits par le cœur (`periodic.rs`) : jetons usuels (`YYYY`, `MMMM`,
-  `dddd`, `Do`, `gggg-[W]ww`, `Q`…), noms FR/EN, lecture stricte d'un nom de fichier
-  (un fichier n'est reconnu que s'il redonne exactement le même nom).
-- Panneau calendrier dans la barre latérale droite : un point par tranche de 250 mots,
-  un cercle pour les tâches ouvertes, numéros de semaine cliquables, titre du mois
-  cliquable, navigation complète au clavier, noms lus par Orca.
-- Modèles (`template.rs`) : `{{title}}`, `{{date[±N][:format]}}`, `{{time}}`, `{{now}}`,
-  `{{cursor}}`, `{{prompt:…}}`, `{{choice:…}}`, `{{previous}}`, `{{next}}` ; insertion au
-  curseur (Alt+T) qui fusionne les propriétés ; nouvelle note depuis un modèle (Alt+N).
-- Commandes : Alt+D (aujourd'hui), hier, demain, Alt+Maj+←/→ (note voisine existante),
-  période précédente/suivante, semaine, mois, trimestre, année.
-- Réglages rangés hors du vault (`$XDG_CONFIG_HOME/tessella/vaults/<id>.json`).
+- Daily, weekly, monthly, quarterly and yearly notes: folder, date
+  format and template specific to each period; week starting on Monday (ISO) or
+  Sunday; optional opening of the daily note at startup.
+- Date formats written in the core (`periodic.rs`): usual tokens (`YYYY`, `MMMM`,
+  `dddd`, `Do`, `gggg-[W]ww`, `Q`…), FR/EN names, strict reading of a file name
+  (a file is recognized only if it gives back exactly the same name).
+- Calendar panel in the right sidebar: one dot per 250 words,
+  a circle for open tasks, clickable week numbers, clickable month
+  title, full keyboard navigation, names read by Orca.
+- Templates (`template.rs`): `{{title}}`, `{{date[±N][:format]}}`, `{{time}}`, `{{now}}`,
+  `{{cursor}}`, `{{prompt:…}}`, `{{choice:…}}`, `{{previous}}`, `{{next}}`; insertion at the
+  cursor (Alt+T) that merges properties; new note from a template (Alt+N).
+- Commands: Alt+D (today), yesterday, tomorrow, Alt+Shift+←/→ (existing neighbouring note),
+  previous/next period, week, month, quarter, year.
+- Settings stored outside the vault (`$XDG_CONFIG_HOME/tessella/vaults/<id>.json`).
 
-### Fait : vues tableau, cartes, liste, kanban, calendrier et fichiers `.base` (ADR 0014, docs/VIEWS.md)
+### Done: table, cards, list, kanban and calendar views, and `.base` files (ADR 0014, docs/VIEWS.md)
 
-- Une requête TQL précédée de lignes `// vue: kanban`, `// colonnes: …`, `// date: …`,
-  `// image: …` devient une vue : tableau dont les cellules de propriétés se modifient
-  sur place (Entrée ou double clic, Échap annule), cartes avec image de couverture tirée
-  du vault (jamais d'Internet), liste, kanban regroupé par une propriété, calendrier du
-  mois sur une propriété date.
-- Kanban : déplacer une carte (glisser-déposer, ou Alt+←/→ au clavier avec annonce)
-  change la propriété dans la note, sans toucher aux autres octets ; ordre des colonnes
-  fixé par `// colonnes:`, colonnes vides gardées.
-- Fichiers `.tql` : plusieurs vues séparées par `---`, onglets au clavier, source
-  modifiable dans l'onglet (Ctrl+S). Commande « Nouvelle vue ».
-- Fichiers `.base` d'Obsidian (format public décrit dans sa documentation) : lus et
-  affichés en lecture seule, jamais réécrits. Filtres `and`/`or`/`not`, formules,
-  noms d'affichage, colonnes, tri, regroupement, limite, vues tableau, cartes et liste.
-  Ce qui ne se traduit pas est signalé dans la vue, sans échec silencieux. Bouton
-  « Enregistrer comme vue Tessella » qui crée un `.tql` à côté.
+- A TQL query preceded by lines `// vue: kanban`, `// colonnes: …`, `// date: …`,
+  `// image: …` becomes a view: a table whose property cells can be edited
+  in place (Enter or double-click, Esc cancels), cards with a cover image taken
+  from the vault (never from the internet), list, kanban grouped by a property, month
+  calendar on a date property.
+- Kanban: moving a card (drag and drop, or Alt+←/→ on the keyboard with an announcement)
+  changes the property in the note, without touching the other bytes; column order
+  set by `// colonnes:`, empty columns kept.
+- `.tql` files: several views separated by `---`, tabs usable from the keyboard, source
+  editable in the tab (Ctrl+S). "New view" command.
+- Obsidian `.base` files (public format described in its documentation): read and
+  shown read-only, never rewritten. `and`/`or`/`not` filters, formulas,
+  display names, columns, sorting, grouping, limit, table, cards and list views.
+  What does not translate is reported in the view, with no silent failure. "Save as a
+  Tessella view" button that creates a `.tql` next to it.
 
-### Fait : pièces jointes collées ou déposées (docs/ATTACHMENTS.md)
+### Done: pasted or dropped attachments (docs/ATTACHMENTS.md)
 
-- Coller ou déposer un ou plusieurs fichiers dans une note les enregistre dans le vault
-  (écriture atomique, jamais de remplacement : un numéro est ajouté) et insère le lien à
-  l'endroit du curseur ou du dépôt. Les octets passent en corps brut entre l'interface
-  et le cœur, sans encodage JSON.
-- Réglage par vault, hors du vault : racine, dossier de la note, sous-dossier ou dossier
-  fixe ; lien wiki ou Markdown relatif. Un dossier hors du vault est refusé.
-- Une image de capture d'écran reçoit un nom daté ; un fichier déposé garde son nom ;
-  les caractères qui casseraient un lien sont remplacés.
+- Pasting or dropping one or more files into a note saves them in the vault
+  (atomic write, never a replacement: a number is added) and inserts the link at
+  the cursor or drop position. The bytes travel as a raw body between the interface
+  and the core, without JSON encoding.
+- Per-vault setting, stored outside the vault: root, note's folder, subfolder or fixed
+  folder; wiki link or relative Markdown link. A folder outside the vault is refused.
+- A screenshot image gets a dated name; a dropped file keeps its name;
+  characters that would break a link are replaced.
 
-### Fait : encadrés et diagrammes en aperçu en direct
+### Done: callouts and diagrams in live preview
 
-- Les encadrés (`> [!type]`) et les blocs Mermaid sont dessinés dans l'aperçu en direct
-  comme en mode lecture ; la source réapparaît sous le curseur ou avec le bouton `</>`.
-- Encadrés repliables (`+`/`-`) à la souris et au clavier, en lecture comme en direct ;
-  dans un encadré, les cases à cocher modifient la ligne de la note et les liens
-  s'ouvrent.
-- Défauts trouvés par le test de bout en bout et corrigés : un clic sur un lien d'un
-  bloc dessiné faisait quitter l'application à la vue web (le comportement par défaut
-  du lien n'était pas annulé) ; les cases à cocher du mode lecture n'avaient pas de nom
-  pour les lecteurs d'écran (elles portent maintenant le texte de la tâche).
+- Callouts (`> [!type]`) and Mermaid blocks are drawn in live preview
+  as in reading mode; the source reappears under the cursor or with the `</>` button.
+- Collapsible callouts (`+`/`-`) with the mouse and the keyboard, in reading as in live mode;
+  inside a callout, checkboxes change the note's line and links
+  open.
+- Defects found by the end-to-end test and fixed: a click on a link in a
+  drawn block made the web view leave the application (the link's default behaviour
+  was not cancelled); reading-mode checkboxes had no name
+  for screen readers (they now carry the task's text).
 
-### Tests et mesures
+### Tests and measurements
 
-- Pièces jointes : 3 tests unitaires du cœur (dossiers, noms, liens), 1 test de
-  l'application (nom libre, sous-dossier, lien Markdown, dossier hors du vault refusé
-  sans rien écrire), 4 tests d'interface, 1 test de bout en bout (une image collée
-  enregistrée à l'octet près et affichée, un PDF déposé). Couverture : attach.rs 94,6 %.
-- Encadrés et diagrammes : 3 tests d'interface, 1 test de bout en bout (encadré replié
-  puis ouvert, case cochée sans autre octet modifié, source affichée, diagramme dessiné,
-  lien suivi sans quitter l'application).
-- Vues : 3 tests unitaires du cœur (lecture des options, traduction des `.base` et
-  exécution sur un vault réel), 2 fuzz (`.base` quelconques et expressions aléatoires,
-  40 000 cas : le fuzz a trouvé deux traductions invalides, `!` devant une comparaison
-  et `hasLink` dans une égalité, corrigées), 7 tests d'interface, 1 test de bout en bout
-  (déplacement au clavier vérifié dans le fichier, cellule modifiée, `.base` affiché avec
-  son nom de colonne, erreur claire pour une formule non traduite, enregistrement en
-  `.tql`). Le test de bout en bout a aussi révélé un kanban écrasé à la largeur d'une
-  colonne : corrigé et vérifié. Couverture : bases.rs 91,4 %, views.rs 99,0 %, cœur 92,7 %.
-- Notes périodiques et modèles : 7 tests unitaires du cœur, 2 fuzz (formats et
-  modèles quelconques, 40 000 cas sans panique, aller-retour format → lecture vérifié),
-  1 test de l'application, 8 tests d'interface, 1 test de bout en bout (réglages, invite
-  du modèle, note du jour, calendrier, note de la semaine, insertion d'un modèle).
-  Couverture : periodic.rs 89,6 %, template.rs 96,1 %, cœur 92,7 %.
-- Cœur : 110 tests unitaires (8 pour TQL), 13 fuzz dont 2 pour TQL qui génèrent des
-  requêtes aléatoires (aucune panique sur 20 000 cas). Le fuzz a trouvé un découpage au
-  milieu d'un caractère UTF-8 dans la lecture rapide des champs de tâche : corrigé.
-  Couverture des lignes du cœur : **92,8 %** (tql.rs 89,4 %).
-- Application : 12 tests ; interface : 69 tests (11 pour les blocs de requête, 8 pour le calendrier et les modèles, 7 pour les vues, 7 pour les pièces jointes et les encadrés).
-- Bout en bout : **24/24** sur le binaire release (22/22 avant les pièces jointes et les encadrés, 21/21 avant les vues, 20/20 avant les notes périodiques), dont un bloc tableau et un bloc de
-  tâches réels, une tâche cochée dans une autre note, et la navigation par lien.
-- Sur 100 000 notes et 349 000 tâches (médianes, `tessella-bench tql`) : 43 à 78 ms pour
-  les requêtes sur les propriétés, liens et groupes, 12 ms avec `FROM #tag … LIMIT 50`,
-  56 ms pour `TASK WHERE !completed`, 112 ms pour `TASK WHERE due <= …` (lecture des dates
-  de chaque tâche, 280 ms avant optimisation).
-- Captures : `docs/screenshots/query-blocks.png`, `docs/screenshots/calendar.png`,
+- Attachments: 3 core unit tests (folders, names, links), 1 application
+  test (free name, subfolder, Markdown link, folder outside the vault refused
+  without writing anything), 4 interface tests, 1 end-to-end test (a pasted image
+  saved to the byte and shown, a dropped PDF). Coverage: attach.rs 94.6%.
+- Callouts and diagrams: 3 interface tests, 1 end-to-end test (callout collapsed
+  then opened, checkbox ticked with no other byte changed, source shown, diagram drawn,
+  link followed without leaving the application).
+- Views: 3 core unit tests (reading options, translating `.base` files and
+  running on a real vault), 2 fuzz (arbitrary `.base` files and random expressions,
+  40,000 cases: the fuzz found two invalid translations, `!` in front of a comparison
+  and `hasLink` in an equality, fixed), 7 interface tests, 1 end-to-end test
+  (keyboard move checked in the file, cell edited, `.base` shown with
+  its column name, clear error for an untranslated formula, saving as
+  `.tql`). The end-to-end test also revealed a kanban squeezed to the width of one
+  column: fixed and checked. Coverage: bases.rs 91.4%, views.rs 99.0%, core 92.7%.
+- Periodic notes and templates: 7 core unit tests, 2 fuzz (arbitrary formats and
+  templates, 40,000 cases with no panic, format → reading round trip checked),
+  1 application test, 8 interface tests, 1 end-to-end test (settings, template
+  prompt, daily note, calendar, weekly note, template insertion).
+  Coverage: periodic.rs 89.6%, template.rs 96.1%, core 92.7%.
+- Core: 110 unit tests (8 for TQL), 13 fuzz including 2 for TQL that generate
+  random queries (no panic on 20,000 cases). The fuzz found a split in the
+  middle of a UTF-8 character in the fast reading of task fields: fixed.
+  Core line coverage: **92.8%** (tql.rs 89.4%).
+- Application: 12 tests; interface: 69 tests (11 for query blocks, 8 for the calendar and templates, 7 for views, 7 for attachments and callouts).
+- End to end: **24/24** on the release binary (22/22 before attachments and callouts, 21/21 before views, 20/20 before periodic notes), including a real table block and a real
+  task block, a task ticked in another note, and navigation by link.
+- On 100,000 notes and 349,000 tasks (medians, `tessella-bench tql`): 43 to 78 ms for
+  queries on properties, links and groups, 12 ms with `FROM #tag … LIMIT 50`,
+  56 ms for `TASK WHERE !completed`, 112 ms for `TASK WHERE due <= …` (reading the dates
+  of every task, 280 ms before optimization).
+- Screenshots: `docs/screenshots/query-blocks.png`, `docs/screenshots/calendar.png`,
   `docs/screenshots/views-kanban.png`, `docs/screenshots/live-callouts.png`.
 
-### Reste après M5
+### Remaining after M5
 
-~~Zoom et déplacement des diagrammes Mermaid (F45, « meilleur »)~~ : fait en M10.
+~~Zooming and panning Mermaid diagrams (F45, "better")~~: done in M10.
 
-## M6 — Graphe global et local : terminé (ADR 0015, docs/GRAPH.md)
+## M6 — Global and local graph: done (ADR 0015, docs/GRAPH.md)
 
-### Fait
+### Done
 
-- Cœur : `graph.rs` construit le graphe à partir de l'index (notes, pièces jointes, liens
-  non résolus, étiquettes avec leurs niveaux), filtré avec la syntaxe de la recherche,
-  avec groupes de couleur (le premier qui correspond) et graphe local par parcours en
-  largeur (profondeur, liens entrants et sortants). Les erreurs de syntaxe d'un filtre ou
-  d'un groupe sont affichées, jamais ignorées.
-- Interface :
-  - disposition par forces (Barnes–Hut) dans un Web Worker ;
-  - rendu WebGL2 instancié, avec un repli Canvas 2D ;
-  - noms sans chevauchement ;
-  - graphe global dans un onglet (Ctrl+G) et graphe local dans la barre de droite
-    (Ctrl+Maj+G) ;
-  - réglages par vault hors du vault : filtre, affichages, groupes, taille, forces,
-    profondeur.
-- Clavier et lecteur d'écran : les flèches vont de nœud lié en nœud lié, Entrée ouvre,
-  chaque déplacement est annoncé (nom, type, nombre de liens, voisins).
-- Qualité adaptative : quand les images arrivent à moins d'environ 45 par seconde
-  pendant un mouvement, le rendu s'allège automatiquement.
-  - Les liens sont dessinés en résolution réduite.
-  - Sur un très grand graphe, seul un échantillon régulier de 60 000 liens est dessiné.
-  - Pendant un zoom ou un déplacement, l'image des liens est déplacée au lieu d'être
-    redessinée.
-  - Une image exacte est dessinée dès que la vue s'arrête.
-- Défauts trouvés par les tests et corrigés :
-  - Ctrl+Maj+G ouvrait aussi la recherche de l'éditeur, et Ctrl+G sa recherche suivante.
-    Ces raccourcis de l'éditeur sont laissés aux commandes de l'application ; F3 reste
-    disponible.
-  - Le graphe gardait pour lui des raccourcis avec Ctrl (Ctrl+0, Ctrl+−).
-  - Au changement de langue, un dialogue ouvert pendant la réouverture des onglets était
-    refermé.
-  - Le panneau du graphe local de l'ancienne disposition n'était pas libéré.
+- Core: `graph.rs` builds the graph from the index (notes, attachments, unresolved
+  links, tags with their levels), filtered with the search syntax,
+  with color groups (the first that matches) and a local graph by breadth-first
+  traversal (depth, incoming and outgoing links). Syntax errors in a filter or
+  a group are shown, never ignored.
+- Interface:
+  - force-directed layout (Barnes–Hut) in a Web Worker;
+  - instanced WebGL2 rendering, with a Canvas 2D fallback;
+  - non-overlapping labels;
+  - global graph in a tab (Ctrl+G) and local graph in the right sidebar
+    (Ctrl+Shift+G);
+  - per-vault settings stored outside the vault: filter, display options, groups, size, forces,
+    depth.
+- Keyboard and screen reader: the arrows go from linked node to linked node, Enter opens,
+  every move is announced (name, type, number of links, neighbours).
+- Adaptive quality: when frames arrive at less than about 45 per second
+  during a movement, rendering is lightened automatically.
+  - Links are drawn at reduced resolution.
+  - On a very large graph, only a regular sample of 60,000 links is drawn.
+  - During a zoom or a pan, the links image is moved instead of being
+    redrawn.
+  - An exact image is drawn as soon as the view stops.
+- Defects found by the tests and fixed:
+  - Ctrl+Shift+G also opened the editor's search, and Ctrl+G its find-next.
+    These editor shortcuts are left to the application's commands; F3 remains
+    available.
+  - The graph kept Ctrl shortcuts for itself (Ctrl+0, Ctrl+−).
+  - When the language changed, a dialog opened while tabs were being reopened was
+    closed.
+  - The local graph panel of the previous layout was not released.
 
 ### Tests
 
-- Cœur : 6 tests de `graph.rs` (filtres, options, groupes, profondeur et sens du graphe
-  local, options JSON partielles). Couverture de `graph.rs` : 99,2 % ; cœur : 92,9 %.
-- Interface : 20 tests du graphe.
-  - Disposition : convergence, déterminisme, points confondus, nœud épinglé, erreur de
-    Barnes–Hut contre le calcul exact (médiane < 5 %).
-  - Moteur et worker, caméra, sélection au clavier, noms sans chevauchement.
-  - Échantillon des liens, qualité adaptative.
-  - Onglet du graphe et graphe local avec de fausses réponses du cœur.
-  - Total : 89 tests d'interface.
-- Bout en bout : **25/25** sur le binaire release.
-  - Le graphe est rendu en WebGL2 et sa disposition tourne dans un worker.
-  - Navigation au clavier annoncée et note ouverte avec Entrée.
-  - Graphe local de la note ouverte.
-  - Pas de recherche de l'éditeur ouverte par le raccourci.
-  - Captures : `docs/screenshots/graph.png`, `docs/screenshots/local-graph.png`.
+- Core: 6 tests of `graph.rs` (filters, options, groups, depth and direction of the local
+  graph, partial JSON options). Coverage of `graph.rs`: 99.2%; core: 92.9%.
+- Interface: 20 graph tests.
+  - Layout: convergence, determinism, coincident points, pinned node, Barnes–Hut
+    error against the exact computation (median < 5%).
+  - Engine and worker, camera, keyboard selection, non-overlapping labels.
+  - Link sample, adaptive quality.
+  - Graph tab and local graph with fake core responses.
+  - Total: 89 interface tests.
+- End to end: **25/25** on the release binary.
+  - The graph is rendered with WebGL2 and its layout runs in a worker.
+  - Keyboard navigation announced and note opened with Enter.
+  - Local graph of the open note.
+  - No editor search opened by the shortcut.
+  - Screenshots: `docs/screenshots/graph.png`, `docs/screenshots/local-graph.png`.
 
-### Mesures
+### Measurements
 
-Conteneur sans GPU (pas de `/dev/dri`) : WebGL passe par le rasteriseur logiciel de Mesa,
-sous Xvfb, fenêtre 1600×1000, 4 cœurs. C'est un cas défavorable ; aucune mesure sur un
-vrai GPU n'a pu être faite ici. Résultats bruts : `bench-results/graph-*.json`
+Container without a GPU (no `/dev/dri`): WebGL goes through Mesa's software rasterizer,
+under Xvfb, 1600×1000 window, 4 cores. This is an unfavourable case; no measurement on a
+real GPU could be made here. Raw results: `bench-results/graph-*.json`
 (`ui/e2e/graph-bench.mjs`).
 
-Construction du graphe dans le cœur (`tessella-bench graph`, médianes) :
+Graph construction in the core (`tessella-bench graph`, medians):
 
-| Vault | Graphe global | Avec étiquettes et liens non résolus | Graphe local, profondeur 2 |
+| Vault | Global graph | With tags and unresolved links | Local graph, depth 2 |
 |---|---|---|---|
-| 10 000 notes | 8,5 ms (10 000 nœuds, 59 197 liens) | 18 ms | 10,9 ms |
-| 100 000 notes | 75 ms (100 000 nœuds, 596 746 liens) | 167 ms | 109 ms (73 024 nœuds) |
+| 10,000 notes | 8.5 ms (10,000 nodes, 59,197 links) | 18 ms | 10.9 ms |
+| 100,000 notes | 75 ms (100,000 nodes, 596,746 links) | 167 ms | 109 ms (73,024 nodes) |
 
-Dans l'application (rendu logiciel) :
+In the application (software rendering):
 
-| Vault | Graphe affiché | Pendant la disposition | Disposition stable après | Zoom sur graphe stable | Sélection au clavier |
+| Vault | Graph shown | During layout | Layout stable after | Zoom on stable graph | Keyboard selection |
 |---|---|---|---|---|---|
-| 10 000 notes | 0,7 à 1,5 s | 15 i/s | 6,9 s | 32 à 35 i/s, image 12 ms (p95 17 ms) | 93 à 112 ms |
-| 100 000 notes | 3,9 s | 6,8 i/s | 122 s | 11,6 i/s, image 56 ms (p95 73 ms) | 0,5 s |
+| 10,000 notes | 0.7 to 1.5 s | 15 fps | 6.9 s | 32 to 35 fps, frame 12 ms (p95 17 ms) | 93 to 112 ms |
+| 100,000 notes | 3.9 s | 6.8 fps | 122 s | 11.6 fps, frame 56 ms (p95 73 ms) | 0.5 s |
 
-Avant les optimisations, le zoom sur 10 000 nœuds tournait à 8 i/s, avec 100 ms par
-image. Le gain vient des étapes suivantes :
+Before the optimizations, zooming on 10,000 nodes ran at 8 fps, with 100 ms per
+frame. The gain comes from the following steps:
 
-- sans anticrénelage matériel : 17 i/s ;
-- liens en résolution réduite : 21 i/s ;
-- image des liens déplacée pendant le zoom : 32 à 35 i/s.
+- without hardware antialiasing: 17 fps;
+- links at reduced resolution: 21 fps;
+- links image moved during the zoom: 32 to 35 fps.
 
-À 100 000 nœuds, pendant la disposition, l'échantillon de liens fait passer le graphe
-de 1,6 à 6,8 i/s.
+At 100,000 nodes, during layout, the link sample takes the graph
+from 1.6 to 6.8 fps.
 
-### Ce qui reste
+### What remains
 
-- **L'objectif de 60 i/s avec 10 000 nœuds n'est pas vérifié.** Sans GPU, le zoom
-  atteint 32 à 35 i/s. Le temps de dessin (12 ms) est sous le budget de 16 ms d'une
-  image ; l'écart vient de la présentation des images par la vue web sous Xvfb. Il faut
-  une mesure sur une machine Ubuntu avec un vrai GPU.
-- À 100 000 nœuds, le graphe reste utilisable (zoom à 11 i/s en rendu logiciel), mais la
-  disposition met 2 minutes à se stabiliser, à 0,4 s par pas.
-- Pistes, non faites :
-  - disposition en Rust compilé en WebAssembly, ou en plusieurs workers ;
-  - première position des nœuds par dossier ;
-  - transfert binaire du graphe au lieu de JSON (10 Mo à 100 000 nœuds).
+- **The target of 60 fps with 10,000 nodes is not verified.** Without a GPU, zooming
+  reaches 32 to 35 fps. The drawing time (12 ms) is under the 16 ms budget of a
+  frame; the gap comes from how the web view presents frames under Xvfb. A
+  measurement on an Ubuntu machine with a real GPU is needed.
+- At 100,000 nodes, the graph remains usable (zoom at 11 fps with software rendering), but the
+  layout takes 2 minutes to stabilize, at 0.4 s per step.
+- Ideas, not done:
+  - layout in Rust compiled to WebAssembly, or in several workers;
+  - initial node positions by folder;
+  - binary transfer of the graph instead of JSON (10 MB at 100,000 nodes).
 
-## M7 — Publication en site statique : terminé (ADR 0016, docs/PUBLISH.md)
+## M7 — Static site publishing: done (ADR 0016, docs/PUBLISH.md)
 
-### Fait
+### Done
 
-- Export d'un vault en site HTML statique par le cœur Rust (`publish.rs`), sans
-  service payant ni compte : commande « Publier le site » dans l'application et
-  `tessella publish` en ligne de commande (page de manuel mise à jour).
-- Sélection : par défaut, seules les notes avec `publish: true` partent ; option
-  « toutes les notes » avec filtre. Un lien vers une note non publiée devient du texte
-  simple, sans nom de cible dans la page ; un lien mort aussi. Les requêtes TQL sont
-  exécutées au moment de l'export.
-- Contenu : liens résolus en chemins relatifs, encadrés repliables, KaTeX, coloration du
-  code, Mermaid, backlinks, propriétés, pages de tags, graphe, recherche côté client.
-  Le site marche ouvert depuis `file://` et sur tout hébergeur statique ; chaque page
-  porte une politique de sécurité (CSP) et ne charge rien hors du dossier.
-- Sortie atomique (dossier temporaire puis échange) et déterministe ; pages rendues en
-  parallèle et écrites au fil de l'eau.
-- Grands sites : au-delà de 40 Mo de texte, l'index de recherche garde le début de
-  chaque note et un index de mots par préfixe, chargé à la demande, couvre le reste.
-- Licences de toutes les bibliothèques embarquées (112 paquets) copiées dans
+- Export of a vault as a static HTML site by the Rust core (`publish.rs`), with no
+  paid service or account: "Publier le site" (Publish the site) command in the application and
+  `tessella publish` on the command line (man page updated).
+- Selection: by default, only notes with `publish: true` go out; "Every note"
+  option with a filter. A link to an unpublished note becomes plain
+  text, with no target name in the page; so does a dead link. TQL queries are
+  run at export time.
+- Content: links resolved to relative paths, collapsible callouts, KaTeX, code
+  highlighting, Mermaid, backlinks, properties, tag pages, graph, client-side search.
+  The site works when opened from `file://` and on any static host; every page
+  carries a security policy (CSP) and loads nothing from outside the folder.
+- Atomic output (temporary folder then swap) and deterministic; pages rendered in
+  parallel and written as they go.
+- Large sites: above 40 MB of text, the search index keeps the beginning of
+  each note, and a prefix word index, loaded on demand, covers the rest.
+- Licenses of all embedded libraries (112 packages) copied into
   `_site/LICENSES.txt`.
-- Boîte de dialogue « Publier » : aperçu du nombre de notes, dossier de sortie, options,
-  bouton pour ouvrir le site exporté.
+- "Publish" dialog: preview of the number of notes, output folder, options,
+  button to open the exported site.
 
 ### Tests
 
-- Cœur : 6 tests d'export (confidentialité des liens, h1 unique, index de mots,
-  coupe des textes aux limites de caractères). Couverture `publish.rs` 93,94 % des
-  lignes ; cœur 92,97 %.
-- Application : test d'ouverture limité aux sites exportés.
-- UI : tests vitest du dialogue et de la recherche du site.
-- e2e application : export depuis le dialogue (26/26).
-- e2e site (`ui/e2e/site.mjs`, MiniBrowser) : fichiers attendus, aucun texte privé,
-  liens, encadrés, maths, code, Mermaid, backlinks, recherche, graphe, aucune requête
-  hors du dossier.
+- Core: 6 export tests (link privacy, single h1, word index,
+  cutting text at character boundaries). `publish.rs` coverage 93.94% of
+  lines; core 92.97%.
+- Application: opening test limited to exported sites.
+- UI: vitest tests of the dialog and of the site search.
+- Application e2e: export from the dialog (26/26).
+- Site e2e (`ui/e2e/site.mjs`, MiniBrowser): expected files, no private text,
+  links, callouts, math, code, Mermaid, backlinks, search, graph, no request
+  outside the folder.
 
-### Mesures
+### Measurements
 
-Export par le cœur (`tessella-bench publish`, médiane) :
+Export by the core (`tessella-bench publish`, median):
 
-| Vault | Export | Taille | Mémoire max |
+| Vault | Export | Size | Max memory |
 |---|---|---|---|
-| 1 000 notes | 125 ms | 12 Mo | 51 Mo |
-| 10 000 notes | 1,5 à 1,7 s | 130 Mo | 137 Mo |
-| 100 000 notes | 25,5 s | 1,08 Go | 1 014 Mo |
+| 1,000 notes | 125 ms | 12 MB | 51 MB |
+| 10,000 notes | 1.5 to 1.7 s | 130 MB | 137 MB |
+| 100,000 notes | 25.5 s | 1.08 GB | 1,014 MB |
 
-Site ouvert dans MiniBrowser (rendu logiciel, `ui/e2e/site-bench.mjs`) :
+Site opened in MiniBrowser (software rendering, `ui/e2e/site-bench.mjs`):
 
-| Mesure | 10 000 notes | 100 000 notes |
+| Measurement | 10,000 notes | 100,000 notes |
 |---|---|---|
-| Page de note prête (DOMContentLoaded) | 7 ms | 8 ms |
-| Page de note chargée | 87 ms | 472 ms |
-| Ouverture de la recherche | 1,1 s | 1,6 s |
-| Requête (saisie comprise) | 191 à 216 ms | 344 à 410 ms |
-| Page du graphe | 0,4 s | 4,0 s |
+| Note page ready (DOMContentLoaded) | 7 ms | 8 ms |
+| Note page loaded | 87 ms | 472 ms |
+| Opening the search | 1.1 s | 1.6 s |
+| Query (typing included) | 191 to 216 ms | 344 to 410 ms |
+| Graph page | 0.4 s | 4.0 s |
 
-Les requêtes trouvent le bon nombre de notes (1, 10 et 100) aux deux tailles.
+The queries find the right number of notes (1, 10 and 100) at both sizes.
 
-### Ce qui reste
+### What remains
 
-- À 100 000 notes, l'export prend 25 s et 1 Go de mémoire ; les données de navigation
-  pèsent 5,3 Mo et retardent l'événement `load` (472 ms).
-- Au-delà de 40 Mo de texte, la recherche trouve les mots par leur début seulement,
-  hors du début de chaque note.
-- Un site minimal pèse 7,7 Mo à cause de KaTeX, Mermaid et des langages de code.
-- Pas encore de thème personnalisable pour le site.
+- At 100,000 notes, the export takes 25 s and 1 GB of memory; the navigation data
+  weighs 5.3 MB and delays the `load` event (472 ms).
+- Above 40 MB of text, the search finds words by their beginning only,
+  outside the beginning of each note.
+- A minimal site weighs 7.7 MB because of KaTeX, Mermaid and the code languages.
+- No customizable theme for the site yet.
 
-## M8 — Synchronisation chiffrée de bout en bout : terminé (ADR 0017, docs/SYNC.md)
+## M8 — End-to-end encrypted sync: done (ADR 0017, docs/SYNC.md)
 
-### Fait
+### Done
 
-- Nouveau crate `tessella-sync` (Rust, `#![forbid(unsafe_code)]` pour la bibliothèque) :
-  - entrées chiffrées (XChaCha20-Poly1305 après compression zstd), identifiants
-    blake3 avec clé, clé maîtresse Argon2id puis sous-clés ;
-  - requêtes signées Ed25519 ; le serveur ne garde que la clé publique ;
-  - journal en ajout seul avec somme de contrôle par enregistrement, réparé au démarrage
-    après une coupure ;
-  - fusion à trois voies sans perte : copie de conflit quand les modifications se
-    recouvrent, une modification l'emporte sur une suppression ;
-  - garde contre les suppressions massives (plus de la moitié du coffre et au moins
-    20 fichiers), vérifiée avant toute écriture ;
-  - les dossiers cachés (`.git`, `.obsidian`…) ne sont jamais synchronisés.
-- Serveur `tessella-sync-server` : options `--data`, `--listen`, `--workers`, `--ping`,
-  code d'invitation (`TESSELLA_INVITE`), arrêt propre sur SIGINT/SIGTERM.
-  - Image Docker non root (119 Mo) avec vérification de santé, `compose.yaml` avec
-    Caddy pour HTTPS.
-  - Paquet `tessella-sync-server` séparé de l'application : unité systemd durcie
-    (utilisateur dynamique, système en lecture seule), page de manuel, lintian propre.
-- Réseau local sans serveur : annonce et découverte mDNS (`_tessella._tcp`), étiquette
-  tirée de la clé du coffre, chaque appareil sert son propre journal.
-- Code pour rejoindre (`TSL1-…`) avec somme de contrôle ; il ne contient aucun secret.
-- Application :
-  - panneau Synchro (activer, rejoindre, état, conflits, réglages, code, désactiver) ;
-  - indicateur dans la barre d'état et commande « Synchroniser maintenant » ;
-  - synchro au démarrage, 3 s après une modification, à intervalle régulier et à la
-    demande ;
-  - chaque version écrite par la synchro, et la version locale qu'elle remplace, entrent
-    dans l'historique de la note.
-- Ligne de commande : `tessella sync join|now|status|code` ; pages de manuel
-  `tessella(1)` et `tessella-sync-server(1)`.
+- New crate `tessella-sync` (Rust, `#![forbid(unsafe_code)]` for the library):
+  - encrypted entries (XChaCha20-Poly1305 after zstd compression), keyed blake3
+    identifiers, Argon2id master key then subkeys;
+  - Ed25519-signed requests; the server keeps only the public key;
+  - append-only log with a checksum per record, repaired at startup
+    after a power cut;
+  - lossless three-way merge: conflict copy when the changes
+    overlap, a change wins over a deletion;
+  - guard against mass deletions (more than half of the vault and at least
+    20 files), checked before any write;
+  - hidden folders (`.git`, `.obsidian`…) are never synced.
+- Server `tessella-sync-server`: options `--data`, `--listen`, `--workers`, `--ping`,
+  invitation code (`TESSELLA_INVITE`), clean shutdown on SIGINT/SIGTERM.
+  - Non-root Docker image (119 MB) with a health check, `compose.yaml` with
+    Caddy for HTTPS.
+  - `tessella-sync-server` package separate from the application: hardened systemd unit
+    (dynamic user, read-only system), man page, clean lintian.
+- Local network without a server: mDNS announcement and discovery (`_tessella._tcp`), label
+  derived from the vault key, each device serves its own log.
+- Join code (`TSL1-…`) with a checksum; it contains no secret.
+- Application:
+  - Sync panel (turn on, join, status, conflicts, settings, code, turn off);
+  - indicator in the status bar and "Sync now" command;
+  - sync at startup, 3 s after a change, at regular intervals and on
+    request;
+  - every version written by the sync, and the local version it replaces, go
+    into the note's history.
+- Command line: `tessella sync join|now|status|code`; man pages
+  `tessella(1)` and `tessella-sync-server(1)`.
 
 ### Tests
 
-- `tessella-sync` : 21 tests unitaires, 2 du serveur, 16 d'intégration (fusions,
-  conflits, suppressions, coupures, mauvaise phrase secrète, horloge décalée, garde
-  contre les suppressions massives, premier envoi en plusieurs lots), 2 sur le réseau
-  local réel (mDNS), 1 contre un serveur externe (passé contre l'image Docker, 200 notes).
-  Couverture : 92,34 % des lignes.
-- Application : 3 tests du service de synchro (deux coffres par un serveur, avec
-  historique et index ; boucle au démarrage, après modification et à la demande ; échec
-  rapporté sans plantage) et tests de la ligne de commande.
-- UI : 6 tests vitest du panneau.
-- e2e application (27/27) : synchro mise en place depuis l'interface, aucun texte clair
-  dans les données du serveur, octets identiques sur un second appareil (y compris un
-  fichier Latin-1), `.git` non synchronisé, modification distante reçue dans l'éditeur,
-  modification locale envoyée seule.
-- Paquet serveur : installé dans un conteneur Ubuntu 24.04 qui démarre systemd ; le
-  service démarre sous un utilisateur dynamique, lit son code d'invitation, répond,
-  s'arrête et se désinstalle proprement (`packaging/test-server-deb.sh`). Sur Ubuntu
-  26.04, installé, lancé et arrêté à la main, unité validée par `systemd-analyze verify`.
+- `tessella-sync`: 21 unit tests, 2 for the server, 16 integration tests (merges,
+  conflicts, deletions, power cuts, wrong passphrase, skewed clock, guard
+  against mass deletions, first upload in several batches), 2 on the real local
+  network (mDNS), 1 against an external server (passed against the Docker image, 200 notes).
+  Coverage: 92.34% of lines.
+- Application: 3 tests of the sync service (two vaults through a server, with
+  history and index; loop at startup, after a change and on request; failure
+  reported without a crash) and command-line tests.
+- UI: 6 vitest tests of the panel.
+- Application e2e (27/27): sync set up from the interface, no plain text
+  in the server's data, identical bytes on a second device (including a
+  Latin-1 file), `.git` not synced, remote change received in the editor,
+  local change sent on its own.
+- Server package: installed in an Ubuntu 24.04 container that boots systemd; the
+  service starts under a dynamic user, reads its invitation code, responds,
+  stops and uninstalls cleanly (`packaging/test-server-deb.sh`). On Ubuntu
+  26.04, installed, started and stopped by hand, unit validated by `systemd-analyze verify`.
 
-### Mesures
+### Measurements
 
-`tessella-bench sync` : serveur et deux appareils dans le même processus, sur la même
-machine (conteneur Linux, disque local). Premier envoi et premier téléchargement : un
-essai ; cycle sans changement et modification : médianes de 5 essais (3 à 100 000 notes).
+`tessella-bench sync`: server and two devices in the same process, on the same
+machine (Linux container, local disk). First upload and first download: one
+run; cycle with no change and change: medians of 5 runs (3 at 100,000 notes).
 
-| Coffre | Premier envoi | Premier téléchargement | Cycle sans changement | Modification reçue par l'autre appareil | Journal | Mémoire |
+| Vault | First upload | First download | Cycle with no change | Change received by the other device | Log | Memory |
 |---|---|---|---|---|---|---|
-| 1 000 notes | 0,12 s | 1,0 s | 6 ms | 59 ms | 2,2 Mo | 28 Mo |
-| 10 000 notes | 1,5 s | 11,9 s | 40 ms | 85 ms | 22 Mo | 127 Mo |
-| 100 000 notes | 11,8 s | 62,7 s | 312 ms | 620 ms | 223 Mo | 344 Mo |
+| 1,000 notes | 0.12 s | 1.0 s | 6 ms | 59 ms | 2.2 MB | 28 MB |
+| 10,000 notes | 1.5 s | 11.9 s | 40 ms | 85 ms | 22 MB | 127 MB |
+| 100,000 notes | 11.8 s | 62.7 s | 312 ms | 620 ms | 223 MB | 344 MB |
 
-- Avant les lots de 8 Mio dans l'analyse du disque, le premier envoi de 100 000 notes
-  prenait 35 s et 942 Mo de mémoire.
-- Le premier téléchargement est limité par le `fsync` de chaque note écrite (écriture
-  atomique) ; c'est voulu, pour qu'une coupure ne laisse pas de note à moitié écrite.
+- Before the 8 MiB batches in the disk scan, the first upload of 100,000 notes
+  took 35 s and 942 MB of memory.
+- The first download is limited by the `fsync` of each note written (atomic
+  write); this is intended, so that a power cut does not leave a half-written note.
 
-### Ce qui reste
+### What remains
 
-- Le journal ne se purge pas : il garde tout l'historique.
-- À 100 000 notes, un cycle sans changement prend 0,3 s (parcours et `stat` de chaque
-  fichier) ; on pourrait s'appuyer sur la surveillance du disque au lieu de tout
-  parcourir.
-- Un renommage est une suppression suivie d'une création.
-- Le démarrage de systemd dans un conteneur Ubuntu 26.04 n'a pas pu être testé ici
-  (limite du bac à sable : `RLIMIT_CORE`) ; la CI ne le lance que sur Ubuntu 24.04.
+- The log is not purged: it keeps the whole history.
+- At 100,000 notes, a cycle with no change takes 0.3 s (walking and `stat` of every
+  file); it could rely on disk watching instead of walking
+  everything.
+- A rename is a deletion followed by a creation.
+- Booting systemd in an Ubuntu 26.04 container could not be tested here
+  (sandbox limit: `RLIMIT_CORE`); the CI runs it only on Ubuntu 24.04.
 
-## M9 — Extensions isolées et API typée : terminé (ADR 0018, docs/PLUGINS.md)
+## M9 — Isolated plugins and typed API: done (ADR 0018, docs/PLUGINS.md)
 
-### Fait
+### Done
 
-- Côté Rust (`tessella-app/src/plugins.rs`) : manifeste vérifié, installation copiée de
-  façon atomique (fichiers ordinaires seulement, 16 Mio au plus), activation coffre par
-  coffre hors du coffre avec la liste exacte des permissions acceptées, données propres à
-  chaque extension (1 Mio), désactivation d'une mise à jour qui demande une permission de
-  plus.
-- Réseau des extensions (`plugin_fetch`) : `https://` vers un nom d'hôte de la liste,
-  sans redirection, adresses IP publiques seulement (résolveur qui refuse réseau local,
-  boucle locale et adresses réservées), en-têtes qui changent la cible refusés, réponse
-  coupée à 10 Mio.
-- Côté application : chaque extension dans son propre Web Worker (script d'amorçage qui
-  retire réseau et stockage, API figée), politique de sécurité `worker-src 'self' blob:`,
-  hôte qui vérifie chaque appel (permissions, chemins, types, limites), surveillance par
-  « ping » qui arrête une extension bloquée.
-- API 1 : commandes, barre d'état, notifications, blocs de code dessinés (dans l'aperçu
-  en direct et la vue lecture), coffre (liste, lecture, recherche, écriture, corbeille),
-  éditeur, événements (ouverture, enregistrement, changement du coffre), données, réseau.
-  Types publiés dans `examples/plugins/tessella.d.ts`.
-- Réglages → Extensions : installer depuis un dossier, permissions affichées en clair
-  avant l'activation, état (« démarrée en N ms », « a cessé de répondre »), revoir,
-  désactiver, retirer.
-- Trois exemples : barres de progression, temps de lecture, résumé Wikipédia ; leurs types
-  sont vérifiés par `npm run typecheck` (donc en CI).
-- Correction de vie privée trouvée en route : la vue lecture chargeait les images
-  distantes même quand le réglage « médias distants » était coupé. Une image distante y
-  devient maintenant un lien, et le nettoyage retire tout `src` distant ; le rendu d'une
-  extension n'affiche jamais de média distant.
-
-### Tests
-
-- Rust : 8 tests des extensions (manifeste, permissions, installation, activation, mise à
-  jour avec nouvelle permission, données, hôtes et adresses refusés, en-têtes) et 1 test
-  du rendu sans médias distants.
-- UI : 9 tests vitest (chemins et hôtes, langages de blocs, amorçage qui retire les
-  globales, API conforme au fichier de types, appels accordés et refusés, événements,
-  données, réseau, extension qui ne répond plus, rendu trop lent, erreur de syntaxe).
-- e2e application (28/28) dans le vrai WebKit : installation avec consentement depuis les
-  réglages, extension sonde qui vérifie que `fetch`, `XMLHttpRequest`, `WebSocket` et
-  `importScripts` sont absents, qu'`eval` est bloqué, que le réseau et l'écriture sans
-  permission sont refusés et que `.git/` est inaccessible ; commande lancée depuis la
-  palette ; bloc dessiné en aperçu en direct et en vue lecture ; extension bloquée arrêtée
-  pendant que l'application reste utilisable.
-
-### Mesures
-
-| Mesure | Résultat |
-|---|---|
-| Démarrage d'une extension (du chargement du script à « prête ») | 9 ms et 7 ms (e2e, build release sous Xvfb, `bench-results/plugins.json`) |
-
-### Ce qui reste
-
-- Pas de catalogue ni de mise à jour en un clic (voir PAIN_POINTS P16).
-- Une extension ne peut pas ajouter de panneau ni de vue.
-- Une extension qui consomme beaucoup de mémoire tout en répondant aux « pings » n'est
-  pas arrêtée.
-
-## M10 — Parité des fonctions courantes : terminé (ADR 0019, docs/URI.md)
-
-### Fait
-
-- Éditeur : mode Vim (F48, `@replit/codemirror-vim`), commandes slash `/` (F49), aperçu
-  au survol des liens (F19), notes de bas de page avec leur vue (F47, F52), commentaires
-  `%%…%%` masqués en aperçu en direct sauf sur la ligne du curseur.
-- Notes : signets de notes, titres, recherches et dossiers (F66), note aléatoire (F68),
-  note unique horodatée (F69), extraire une sélection vers une note, fusionner deux notes.
-- Rechercher et remplacer dans tout le vault (F81) : aperçu par fichier avant d'écrire,
-  casse, expressions régulières, limite à un dossier, annulation par l'historique.
-- Canvas JSON Canvas 1.0 (F87) : cartes texte, notes et liens, flèches, déplacement et
-  zoom, clés inconnues gardées, liens mis à jour au renommage.
-- Diapositives depuis une note (F88) et export PDF par l'impression (F102).
-- Snippets CSS hors du vault, rechargés à chaud (F97).
-- Second volet à côté de la note et fenêtres multiples sur le même vault.
-- Raccourcis personnalisables (F65) : capture d'une touche, conflits signalés avec choix
-  de reprendre la touche, réinitialisation, export et import.
-- Dispositions enregistrées (F67) : onglets, volet latéral et barres latérales par vault.
-- Liens `tessella://` (F110) : application en un seul exemplaire, schéma déclaré dans le
-  `.desktop` et vérifié dans le conteneur d'installation ; seuls les vaults récents sont
-  joignables, et une note créée par un lien est montrée avant d'être écrite.
-- Diagrammes Mermaid zoomables et déplaçables à la souris et au clavier (F45).
-- Enregistreur audio (F89) : le micro n'est accordé que pendant 10 secondes après un clic
-  sur « Enregistrer », audio seul ; tout autre accès caméra, micro ou écran est refusé.
-- ~~Couleur d'accent du système (GNOME 47 et plus, ou thème Yaru d'Ubuntu 24.04)~~ :
-  retirée en décembre 2026, l'accent est fixe.
-- Accessibilité (F114) : test axe-core (WCAG 2.1 A et AA) sur cinq états de l'application.
-  Corrigés en route : contrastes des tags, du code et des résultats de recherche, champs
-  de réglages sans étiquette, bouton imbriqué dans les onglets (fermeture au clavier par
-  Suppr), focus perdu dans l'éditeur de raccourcis, Échap qui ne fermait pas toujours les
-  diapositives.
+- Rust side (`tessella-app/src/plugins.rs`): checked manifest, installation copied
+  atomically (regular files only, 16 MiB at most), activation vault by
+  vault, stored outside the vault with the exact list of accepted permissions, data specific to
+  each plugin (1 MiB), deactivation of an update that asks for one more
+  permission.
+- Plugin network access (`plugin_fetch`): `https://` to a host name on the list,
+  no redirects, public IP addresses only (resolver that refuses the local network,
+  loopback and reserved addresses), headers that change the target refused, response
+  cut at 10 MiB.
+- Application side: each plugin in its own Web Worker (bootstrap script that
+  removes network and storage, frozen API), security policy `worker-src 'self' blob:`,
+  host that checks every call (permissions, paths, types, limits), "ping"
+  watchdog that stops a stuck plugin.
+- API 1: commands, status bar, notifications, drawn code blocks (in live
+  preview and reading view), vault (list, read, search, write, trash),
+  editor, events (open, save, vault change), data, network.
+  Types published in `examples/plugins/tessella.d.ts`.
+- Settings → Plugins: install from a folder, permissions shown in plain language
+  before activation, status ("started in N ms", "a cessé de répondre" (stopped responding)), review,
+  turn off, remove.
+- Three examples: progress bars, reading time, Wikipedia summary; their types
+  are checked by `npm run typecheck` (so in CI).
+- Privacy fix found along the way: the reading view loaded remote
+  images even when the "médias distants" (remote media) setting was off. A remote image there
+  now becomes a link, and sanitizing removes any remote `src`; a
+  plugin's rendering never shows remote media.
 
 ### Tests
 
-- Rust : 19 nouveaux tests (liens `tessella://`, snippets, plans de fusion et de
-  remplacement, canvas au renommage, micro accordé une seule fois, couleur d'accent).
-- UI : 15 nouveaux fichiers vitest (56 tests) ; 176 tests au total.
-- e2e application dans le vrai WebKit : 38 sur 39, 1 ignoré. Nouveaux : remplacement
-  avec aperçu, snippet, canvas, diapositives, second volet, seconde fenêtre, raccourci
-  changé puis réinitialisé, disposition restaurée, liens `tessella://` vers la fenêtre
-  ouverte, axe-core.
-- Ignoré : l'enregistreur audio. Le WebKitGTK 2.52 du conteneur de test ne déclare aucun
-  format d'enregistrement (`MediaRecorder.isTypeSupported` faux pour WebM, Ogg et MP4,
-  et un enregistrement sans format ne produit rien), alors que les greffons GStreamer sont
-  installés et que le micro de test fonctionne. Le test vérifie que l'application le dit
-  clairement ; l'enregistrement lui-même reste à vérifier sur un bureau Ubuntu réel.
+- Rust: 8 plugin tests (manifest, permissions, installation, activation, update
+  with a new permission, data, refused hosts and addresses, headers) and 1 test
+  of rendering without remote media.
+- UI: 9 vitest tests (paths and hosts, block languages, bootstrap that removes the
+  globals, API matching the types file, granted and refused calls, events,
+  data, network, plugin that no longer responds, rendering too slow, syntax error).
+- Application e2e (28/28) in the real WebKit: installation with consent from the
+  settings, probe plugin that checks that `fetch`, `XMLHttpRequest`, `WebSocket` and
+  `importScripts` are absent, that `eval` is blocked, that network access and writing without
+  permission are refused and that `.git/` is inaccessible; command run from the
+  palette; block drawn in live preview and in reading view; stuck plugin stopped
+  while the application stays usable.
 
-### Mesures
+### Measurements
 
-| Mesure | Résultat |
+| Measurement | Result |
 |---|---|
-| Violations axe-core graves ou critiques (5 états) | 0 (`bench-results/a11y.json`) |
-| Remplacement dans 2 notes, aperçu puis écriture (e2e) | 617 ms, clics compris |
+| Plugin startup (from script loading to "ready") | 9 ms and 7 ms (e2e, release build under Xvfb, `bench-results/plugins.json`) |
 
-### Ce qui reste
+### What remains
 
-- Enregistreur audio : à essayer sur un bureau réel (voir ci-dessus).
-- Le test de synchronisation sur le réseau local a échoué une fois sous charge (tous les
-  tests Rust en parallèle) puis est passé 4 fois de suite ; cause pas encore trouvée.
-- M11 : BENCHMARK_REPORT.md, README complet, audit de FEATURES.md.
-- Le test e2e Git (synchronisation avec un autre clone) a échoué une fois dans la suite
-  complète, puis est passé seul deux fois et dans la suite complète suivante ; cause pas
-  encore trouvée.
+- No catalogue and no one-click update (see PAIN_POINTS P16).
+- A plugin cannot add a panel or a view.
+- A plugin that uses a lot of memory while still answering "pings" is not
+  stopped.
 
-## M11 — Rapport final : en cours (pauses à la demande de l'utilisateur les 14 déc. à 21 h 45 et 22 h 35 ; reprise le 15 déc. à 7 h 20)
+## M10 — Parity of common features: done (ADR 0019, docs/URI.md)
 
-### Fait
+### Done
 
-- `scripts/bench/app.mjs` : mesures de l'application entière selon BENCHMARK_PROTOCOL.md
-  (démarrage à froid et à chaud jusqu'à la première note éditable, PSS de tous les
-  processus au repos et en charge, latence de frappe touche → deuxième image, dans une
-  note de 5 000 lignes). `TESSELLA_BENCH=1` fait écrire à l'application l'instant
-  « note éditable » ; sans cette variable, rien n'est écrit. `BENCH_DIAG=1` affiche le
-  détail du temps passé par touche.
-- Premier essai sur le vault de 1 000 notes (2 lancements, pas un résultat publiable) :
+- Editor: Vim mode (F48, `@replit/codemirror-vim`), slash commands `/` (F49), link preview
+  on hover (F19), footnotes with their view (F47, F52), `%%…%%` comments
+  hidden in live preview except on the cursor line.
+- Notes: bookmarks for notes, headings, searches and folders (F66), random note (F68),
+  timestamped unique note (F69), extract a selection to a note, merge two notes.
+- Find and replace across the whole vault (F81): per-file preview before writing,
+  case, regular expressions, limit to a folder, undo through the history.
+- JSON Canvas 1.0 canvas (F87): text, note and link cards, arrows, panning and
+  zooming, unknown keys kept, links updated on rename.
+- Slides from a note (F88) and PDF export through printing (F102).
+- CSS snippets outside the vault, hot-reloaded (F97).
+- Second pane next to the note and multiple windows on the same vault.
+- Customizable shortcuts (F65): key capture, conflicts reported with the choice
+  to take the key over, reset, export and import.
+- Saved layouts (F67): tabs, side pane and sidebars per vault.
+- `tessella://` links (F110): single-instance application, scheme declared in the
+  `.desktop` file and checked in the installation container; only recent vaults are
+  reachable, and a note created by a link is shown before being written.
+- Mermaid diagrams that can be zoomed and panned with the mouse and the keyboard (F45).
+- Audio recorder (F89): the microphone is granted only for 10 seconds after a click
+  on "Enregistrer" (Record), audio only; any other camera, microphone or screen access is refused.
+- ~~System accent color (GNOME 47 and later, or Ubuntu 24.04's Yaru theme)~~:
+  removed in December 2026, the accent is fixed.
+- Accessibility (F114): axe-core test (WCAG 2.1 A and AA) on five states of the application.
+  Fixed along the way: contrast of tags, code and search results, settings
+  fields without a label, button nested in tabs (closing from the keyboard with
+  Delete), focus lost in the shortcut editor, Esc that did not always close the
+  slides.
+
+### Tests
+
+- Rust: 19 new tests (`tessella://` links, snippets, merge and
+  replace plans, canvas on rename, microphone granted only once, accent color).
+- UI: 15 new vitest files (56 tests); 176 tests in total.
+- Application e2e in the real WebKit: 38 out of 39, 1 skipped. New: replace
+  with preview, snippet, canvas, slides, second pane, second window, shortcut
+  changed then reset, layout restored, `tessella://` links to the open
+  window, axe-core.
+- Skipped: the audio recorder. The test container's WebKitGTK 2.52 declares no
+  recording format (`MediaRecorder.isTypeSupported` false for WebM, Ogg and MP4,
+  and a recording without a format produces nothing), even though the GStreamer plugins are
+  installed and the test microphone works. The test checks that the application says so
+  clearly; the recording itself remains to be checked on a real Ubuntu desktop.
+
+### Measurements
+
+| Measurement | Result |
+|---|---|
+| Serious or critical axe-core violations (5 states) | 0 (`bench-results/a11y.json`) |
+| Replace in 2 notes, preview then write (e2e) | 617 ms, clicks included |
+
+### What remains
+
+- Audio recorder: to be tried on a real desktop (see above).
+- The local network sync test failed once under load (all
+  Rust tests in parallel) then passed 4 times in a row; cause not found yet.
+- M11: BENCHMARK_REPORT.md, complete README, audit of FEATURES.md.
+- The Git e2e test (sync with another clone) failed once in the
+  full suite, then passed twice on its own and in the next full suite; cause not
+  found yet.
+
+## M11 — Final report: in progress (paused at the user's request on Dec 14 at 21:45 and 22:35; resumed on Dec 15 at 7:20)
+
+### Done
+
+- `scripts/bench/app.mjs`: measurements of the whole application following BENCHMARK_PROTOCOL.md
+  (cold and warm startup until the first editable note, PSS of all
+  processes at idle and under load, typing latency key → second frame, in a
+  5,000-line note). `TESSELLA_BENCH=1` makes the application write the
+  "editable note" instant; without this variable, nothing is written. `BENCH_DIAG=1` shows the
+  breakdown of time spent per key.
+- First try on the 1,000-note vault (2 launches, not a publishable result):
   `bench-results/app-1000.json`.
-- Barre d'état : le décompte des mots et caractères relisait toute la note à chaque touche ;
-  il attend maintenant une pause de 300 ms.
+- Status bar: the word and character count reread the whole note on every key;
+  it now waits for a 300 ms pause.
 
-### Latence de frappe : cause trouvée et corrigée (reprise du 14 déc., 22 h 05)
+### Typing latency: cause found and fixed (resumed Dec 14, 22:05)
 
-- La cause n'était pas d'abord dans Tessella : en chronométrant chaque champ d'état dans
-  WebKit, 21 des 23 ms venaient de l'analyse Markdown. @lezer/markdown ne réutilise l'arbre
-  d'avant une modification que jusqu'à la dernière ligne vide ; une note sans lignes vides
-  (`texte` puis `## Titre`) était réanalysée depuis son début à chaque touche. Correctif
-  de la dépendance par pnpm (`ui/patches/@lezer__markdown@1.8.3.patch`, ADR 0020) : un titre
-  ATX en première colonne compte comme une ligne vide pour cette recherche. Vérifié par
-  `ui/tests/mdreuse.test.ts` (arbre incrémental = analyse complète ; 300 × 8 modifications
-  en CI, 6 000 × 8 à la main ; le test échoue si l'on réutilise sans limite).
-- Encadrés, diagrammes, blocs de requête (`ui/src/editor/blockmap.ts`) et commentaires `%%`
-  ne relisent plus la note quand la modification ne touche aucune ligne qui ouvre, ferme
-  ou prolonge un bloc (ou aucun `%`). Vérifié par `ui/tests/blockmap.test.ts` (fuzz contre
-  une relecture complète ; échoue si l'on saute la relecture à tort).
-- Mesure dans l'application (vault de 1 000 notes, note de 5 000 lignes, 300 touches,
-  `BENCH_DIAG=1`, un seul lancement, pas encore publiable) : calcul par touche 23 ms → 2 ms,
-  travail total par touche environ 4 ms ; touche → image qui dessine le caractère
-  13 ms (médiane), 21 ms (p95) ; touche → image suivante (borne haute) 28 ms (médiane),
-  40 ms (p95), contre 45 à 51 ms avant. Le reste est l'attente des images à 60 par seconde,
-  pas du calcul. Le rapport devra donner les deux mesures, pour Tessella comme pour Obsidian.
-- Tests au moment de la pause : vitest 180 réussis, tsc et eslint propres, e2e 38/39
-  (1 sauté : l'enregistreur audio, faute d'encodeur dans le conteneur), THIRD_PARTY à jour
-  (751 dépendances compatibles). Rust inchangé depuis la pause précédente.
+- The cause was not primarily in Tessella: by timing each state field in
+  WebKit, 21 of the 23 ms came from Markdown parsing. @lezer/markdown reuses the tree
+  from before a change only up to the last blank line; a note without blank lines
+  (`texte` then `## Titre`) was reparsed from its beginning on every key. Fix
+  of the dependency through pnpm (`ui/patches/@lezer__markdown@1.8.3.patch`, ADR 0020): an ATX
+  heading in the first column counts as a blank line for this search. Checked by
+  `ui/tests/mdreuse.test.ts` (incremental tree = full parse; 300 × 8 changes
+  in CI, 6,000 × 8 by hand; the test fails if the tree is reused without a limit).
+- Callouts, diagrams, query blocks (`ui/src/editor/blockmap.ts`) and `%%` comments
+  no longer reread the note when the change touches no line that opens, closes
+  or extends a block (or no `%`). Checked by `ui/tests/blockmap.test.ts` (fuzz against
+  a full reread; fails if the reread is wrongly skipped).
+- Measurement in the application (1,000-note vault, 5,000-line note, 300 keys,
+  `BENCH_DIAG=1`, a single launch, not yet publishable): computation per key 23 ms → 2 ms,
+  total work per key about 4 ms; key → frame that draws the character
+  13 ms (median), 21 ms (p95); key → next frame (upper bound) 28 ms (median),
+  40 ms (p95), against 45 to 51 ms before. The rest is waiting for frames at 60 per second,
+  not computation. The report will have to give both measurements, for Tessella as for Obsidian.
+- Tests at the time of the pause: vitest 180 passed, tsc and eslint clean, e2e 38/39
+  (1 skipped: the audio recorder, for lack of an encoder in the container), THIRD_PARTY up to date
+  (751 compatible dependencies). Rust unchanged since the previous pause.
 
-### Audit de FEATURES.md et PAIN_POINTS.md (15 déc. 2026, 8 h)
+### Audit of FEATURES.md and PAIN_POINTS.md (Dec 15, 2026, 8:00)
 
-En relisant chaque ligne contre le code, plusieurs fonctions marquées « parité »,
-« meilleur » ou « natif » n'étaient pas faites. Elles sont passées avant les mesures
-finales, qui portent sur le code final. Toutes sont faites :
+On rereading each line against the code, several features marked "parity",
+"better" or "native" were not done. They were done before the final
+measurements, which cover the final code. All of them are done:
 
-| Ligne | Manque relevé | État |
+| Line | Gap found | Status |
 |---|---|---|
-| F15, P13 | Intégration d'une plage de titres `![[Note#A..C]]` | fait (302ed3f), tests cœur + e2e |
-| F17 | « Lier » toutes les mentions non liées d'un coup | fait (4ea2bb2), vitest + e2e |
-| F33 | Vue des propriétés de tout le coffre (avec compteurs) | fait (db5eab0), cœur + e2e |
-| F54, P19 | Pas de fermeture automatique ni de suggestion de liens dans `$…$` | fait (948c631), vitest |
-| F80 | « Expliquer la requête » dans le panneau de recherche | fait (ab6cf88), vitest + e2e |
-| F96 | Variables CSS des thèmes documentées | fait (9b68ef3), docs/THEMES.md vérifié par un test |
-| F113 | Notifications du système | fait (4038da4), test D-Bus + vitest |
-| P07 | Annotation de PDF (surlignages et notes dans une note compagnon) | fait (f5d427a), vitest + e2e |
-| P17 | Comparer deux versions quelconques de l'historique | fait (95b65a6), vitest + e2e |
-| P18 | Réglage « correspondance exacte » pour les recherches floues | fait (8038d7a), cœur + vitest |
-| P29 | Commande « pièces jointes non utilisées » (vers la corbeille) | fait (6b2d274), cœur + vitest + e2e |
-| P30 | Panneau des liens non résolus avec création en un clic | fait (5e42fd6), cœur + vitest + e2e |
-| F63 | Sélecteur rapide < 5 ms sur 100 000 notes | fait (cbe96ac, 25b3afa) : médiane 0,9 à 3,9 ms ; un maximum isolé à 19,7 ms |
+| F15, P13 | Embedding a range of headings `![[Note#A..C]]` | done (302ed3f), core tests + e2e |
+| F17 | "Link" every unlinked mention at once | done (4ea2bb2), vitest + e2e |
+| F33 | View of the whole vault's properties (with counters) | done (db5eab0), core + e2e |
+| F54, P19 | No auto-closing and no link suggestions inside `$…$` | done (948c631), vitest |
+| F80 | "Explain the query" in the search panel | done (ab6cf88), vitest + e2e |
+| F96 | Theme CSS variables documented | done (9b68ef3), docs/THEMES.md checked by a test |
+| F113 | System notifications | done (4038da4), D-Bus test + vitest |
+| P07 | PDF annotation (highlights and notes in a companion note) | done (f5d427a), vitest + e2e |
+| P17 | Compare any two versions in the history | done (95b65a6), vitest + e2e |
+| P18 | "Exact matching" setting for fuzzy searches | done (8038d7a), core + vitest |
+| P29 | "Unused attachments" command (to the trash) | done (6b2d274), core + vitest + e2e |
+| P30 | Unresolved links panel with one-click creation | done (5e42fd6), core + vitest + e2e |
+| F63 | Quick switcher < 5 ms on 100,000 notes | done (cbe96ac, 25b3afa): median 0.9 to 3.9 ms; an isolated maximum at 19.7 ms |
 
-### Mesures finales (15 déc. 2026, 8 h 30 à 11 h)
+### Final measurements (Dec 15, 2026, 8:30 to 11:00)
 
-- Cœur : `bench-results/core-{1000,10000,100000}.json` refaits sur le code final, avec le
-  sélecteur rapide ; `scripts/bench_check.py` passe.
-- Sélecteur rapide (F63) : 45 à 75 ms sur 100 000 notes à la première mesure, au-dessus
-  de l'objectif de 5 ms. Chaque fichier garde maintenant son libellé replié, une recherche
-  d'octets écarte la plupart des fichiers avant le calcul du score, et le score se calcule
-  en parallèle : 0,9 à 3,6 ms en médiane.
-- **Erreur trouvée dans le banc de l'application.** `scripts/bench/app.mjs` lançait
-  l'application sur une note d'un sous-dossier ; sans dossier `.tessella` ni `.obsidian`,
-  l'application ouvrait ce sous-dossier (50 notes) comme coffre. Démarrage et RAM au repos
-  mesuraient donc 50 notes à toutes les tailles (1,2 s et 394 Mio partout). La frappe et
-  la RAM en charge, lancées sur une note à la racine, n'étaient pas touchées. Ces premiers
-  chiffres sont écartés et n'apparaissent pas dans le rapport.
-- Deux défauts de l'application corrigés au passage :
-  - une note ouverte depuis Fichiers dans un coffre sans dossier repère ouvrait son
-    dossier seul ; un coffre déjà ouvert compte maintenant comme repère ;
-  - l'index n'était écrit sur le disque qu'à la fermeture de la fenêtre ; une session
-    tuée ou fermée par la déconnexion le reconstruisait au lancement suivant (13 s à
-    100 000 notes). Il est maintenant écrit 3 s après l'ouverture quand la copie sur le
-    disque manque ou est en retard.
-- Le banc déclare le coffre comme déjà ouvert, laisse le premier lancement écrire l'index
-  et vérifie qu'un seul index, celui du coffre entier, a été écrit.
-- Recherche : Ctrl+Maj+F sélectionne la requête précédente, pour que la frappe la
-  remplace (trouvé par un test e2e).
-- Captures demandées par l'utilisateur : deux messages restaient en anglais dans
-  l'interface française. Le refus d'un lien `tessella://` donne maintenant un code que
-  la fenêtre traduit (`uri.why.*`) ; l'autre message était un avis affiché avant le
-  passage au français dans le test.
-- Réglages du coffre : la fenêtre gardait parfois l'ancienne version après plusieurs
-  changements rapides, et Alt+D juste après la fermeture des réglages pouvait ignorer le
-  modèle. Les enregistrements passent maintenant dans l'ordre, sur une copie, et les
-  commandes des notes périodiques et des modèles attendent le dernier.
-- Test e2e Git : attend que le panneau liste la modification locale avant de cliquer sur
-  Synchroniser (le panneau se redessinait sous le clic).
-- e2e complet deux fois de suite : 42 sur 43, l'enregistreur audio ignoré (pas de
-  greffons GStreamer Opus dans la machine de test).
-- Mesures de l'application refaites sur le commit `9a0e00f`, sans autre programme en
-  cours.
+- Core: `bench-results/core-{1000,10000,100000}.json` redone on the final code, with the
+  quick switcher; `scripts/bench_check.py` passes.
+- Quick switcher (F63): 45 to 75 ms on 100,000 notes at the first measurement, above
+  the 5 ms target. Each file now keeps its case-folded label, a byte search
+  rules out most files before the score is computed, and the score is computed
+  in parallel: 0.9 to 3.6 ms median.
+- **Error found in the application benchmark.** `scripts/bench/app.mjs` launched
+  the application on a note in a subfolder; with no `.tessella` or `.obsidian` folder,
+  the application opened that subfolder (50 notes) as the vault. Startup and idle RAM
+  were therefore measuring 50 notes at every size (1.2 s and 394 MiB everywhere). Typing and
+  RAM under load, run on a note at the root, were not affected. These first
+  figures are discarded and do not appear in the report.
+- Two application defects fixed along the way:
+  - a note opened from Files in a vault without a marker folder opened its
+    folder alone; a vault that is already open now counts as a marker;
+  - the index was written to disk only when the window closed; a session
+    that was killed or closed by logging out rebuilt it at the next launch (13 s at
+    100,000 notes). It is now written 3 s after opening when the copy on
+    disk is missing or out of date.
+- The benchmark declares the vault as already open, lets the first launch write the index
+  and checks that a single index, the one for the whole vault, was written.
+- Search: Ctrl+Shift+F selects the previous query, so that typing replaces it
+  (found by an e2e test).
+- Screenshots requested by the user: two messages were still in English in the
+  French interface. Refusing a `tessella://` link now gives a code that
+  the window translates (`uri.why.*`); the other message was a notice shown before the
+  switch to French in the test.
+- Vault settings: the window sometimes kept the old version after several
+  quick changes, and Alt+D right after closing the settings could ignore the
+  template. Saves now go through in order, on a copy, and the
+  periodic notes and templates commands wait for the last one.
+- Git e2e test: waits for the panel to list the local change before clicking
+  Synchronise (the panel was redrawing under the click).
+- Full e2e twice in a row: 42 out of 43, the audio recorder skipped (no
+  GStreamer Opus plugins on the test machine).
+- Application measurements redone on commit `9a0e00f`, with no other program
+  running.
 
-### Point de reprise (dans l'ordre)
+### Resume point (in order)
 
-1. ~~Mesures complètes sur 1 000, 10 000 et 100 000 notes.~~ Faites le 15 déc. sur
-   `9a0e00f` ; voir BENCHMARK_REPORT.md.
-2. ~~Mesurer Obsidian en boîte noire.~~ Abandonné le 15 déc. : les conditions d'utilisation
-   d'Obsidian (obsidian.md/terms) interdisent d'y accéder pour développer un produit
-   concurrent. Choix de l'utilisateur : comparer à des chiffres publiés par des tiers,
-   sources citées et marqués « non mesuré par nous ».
-3. ~~BENCHMARK_REPORT.md, README complet, audit de FEATURES.md et PAIN_POINTS.md.~~
-   Faits le 15 déc.
-5. Reste ouvert : RAM de la page à 100 000 notes (ne charger que les dossiers visibles) ;
-   graphe à 60 i/s à vérifier sur une machine avec GPU ; enregistreur audio à essayer sur
-   un vrai bureau ; un échec isolé du test réseau local de `tessella-sync`
-   (`devices_sync_directly_over_the_local_network`), non reproduit en une vingtaine
-   d'essais.
-4. Proposer le correctif de @lezer/markdown en amont seulement avec l'accord de
-   l'utilisateur (publication).
+1. ~~Complete measurements on 1,000, 10,000 and 100,000 notes.~~ Done on Dec 15 on
+   `9a0e00f`; see BENCHMARK_REPORT.md.
+2. ~~Measure Obsidian as a black box.~~ Abandoned on Dec 15: Obsidian's terms of use
+   (obsidian.md/terms) forbid accessing it to develop a competing
+   product. The user's choice: compare with figures published by third parties,
+   sources cited and marked "not measured by us".
+3. ~~BENCHMARK_REPORT.md, complete README, audit of FEATURES.md and PAIN_POINTS.md.~~
+   Done on Dec 15.
+5. Still open: page RAM at 100,000 notes (load only the visible folders);
+   graph at 60 fps to be checked on a machine with a GPU; audio recorder to be tried on
+   a real desktop; an isolated failure of the `tessella-sync` local network test
+   (`devices_sync_directly_over_the_local_network`), not reproduced in about twenty
+   tries.
+4. Propose the @lezer/markdown fix upstream only with the
+   user's agreement (publication).
 
-## Refonte « Apple Design Award » : en pause (2026-12-15 14:50, à la demande de l'utilisateur)
+## "Apple Design Award" redesign: paused (2026-12-15 14:50, at the user's request)
 
-Fait : Inter intégrée (OFL-1.1, THIRD_PARTY.md, copyright) ; fenêtre sans barre de titre
-(boutons dans la rangée du haut, zones de déplacement, double-clic pour agrandir) ; « + »
-avant « … », outils de fichiers dans « … » ; panneau droit replié au premier lancement puis
-mémorisé ; mode concentration (réglable) ; palette Ctrl+K unique (notes, création,
-commandes ; insérer un lien passe à Ctrl+Alt+K) ; aperçu de lien sans Ctrl ; état vide en
-mosaïque ; page posée sur le cadre (12 px, marge 8 px) ; couleurs des deux thèmes ; éditeur
-17 px, 1,65, colonne 680 px, 72 px en haut ; listes, tâches, citations, code, tableaux de la
-vue lecture ; variables d'espacement, rayons, ombres et durées (docs/THEMES.md) ; sélection
-glissante de la liste et d'Aperçu / Source / Lecture ; entrée de la page à l'ouverture ;
-tableaux dessinés en aperçu direct ; « > » des citations masqué hors de la ligne active.
-Vitest 209/209, tsc et eslint propres, tests Rust de tessella-app passés, visite
-(tour.mjs) sans problème sur le binaire précédent.
+Done: Inter embedded (OFL-1.1, THIRD_PARTY.md, copyright); window without a title bar
+(buttons in the top row, drag areas, double-click to maximize); "+"
+before "…", file tools in "…"; right panel collapsed at first launch then
+remembered; focus mode (configurable); single Ctrl+K palette (notes, creation,
+commands; insert link moves to Ctrl+Alt+K); link preview without Ctrl; mosaic empty
+state; page set on the frame (12 px, 8 px margin); colors of both themes; editor
+17 px, 1.65, 680 px column, 72 px at the top; lists, tasks, quotes, code, tables in the
+reading view; spacing, radius, shadow and duration variables (docs/THEMES.md); sliding
+selection in the list and in Preview / Source / Reading; page entrance on opening;
+tables drawn in live preview; quote ">" hidden outside the active line.
+Vitest 209/209, tsc and eslint clean, tessella-app Rust tests passed, tour
+(tour.mjs) with no problem on the previous binary.
 
-À reprendre :
-1. CSS : liens de la carte d'aperçu en couleur de lien (`.hover-body a`), titre h1 plus
-   petit dans la carte ; onglets : largeur minimale (≈ 64 px) pour ne pas disparaître dans
-   une fenêtre étroite ; barres latérales plafonnées vers 220 px sous 1100 px de large.
-2. Recompiler, puis e2e complet (`ui/e2e/run.mjs`) : la dernière série a échoué en cascade
-   parce que le test Ctrl+K cherchait « toggle reading » (corrigé en « switch between ») et
-   laissait la palette ouverte ; rendre ce test sûr (Échap dans un finally).
-3. Visite des deux thèmes, critique visuelle, corrections ; captures clair, sombre, état
-   vide, palette.
-4. clippy, cargo test complet, third_party --check, bench_check ; paquets .deb amd64 et
-   arm64 et tests en conteneur ; commit.
-5. Signaler : Ctrl+K pris par « insérer un lien », déplacé sur Ctrl+Alt+K ; barre de titre
-   fusionnée possible, mais sans ombre système autour de la fenêtre.
+To resume:
+1. CSS: links in the preview card in link color (`.hover-body a`), smaller h1 heading
+   in the card; tabs: minimum width (≈ 64 px) so they do not disappear in
+   a narrow window; sidebars capped at about 220 px below 1100 px of width.
+2. Rebuild, then full e2e (`ui/e2e/run.mjs`): the last series failed in a cascade
+   because the Ctrl+K test looked for "toggle reading" (fixed to "switch between") and
+   left the palette open; make this test safe (Esc in a finally).
+3. Tour of both themes, visual critique, fixes; screenshots of light, dark, empty
+   state, palette.
+4. clippy, full cargo test, third_party --check, bench_check; amd64 and
+   arm64 .deb packages and container tests; commit.
+5. Report: Ctrl+K taken by "Insert link", moved to Ctrl+Alt+K; merged title bar
+   possible, but without a system shadow around the window.
 
-## Mission « battre Obsidian » (2026-12-16) : en cours, arrêt à l'étape 2
+## "Beat Obsidian" mission (2026-12-16): in progress, stopped at step 2
 
-Fait :
-- Audit de vérité sur le .deb ceffccc : REALITY_CHECK.md, captures, mesures de départ
+Done:
+- Reality audit on the .deb ceffccc: REALITY_CHECK.md, screenshots, baseline measurements
   (docs/audit/baseline).
-- Bugs trouvés pendant l'audit et corrigés : Restaurer dans l'historique reprenait la
-  version actuelle (ordre inversé) ; le mode Vim avalait les raccourcis de l'app
-  (Ctrl+P…) ; la complétion des liens laissait le curseur avant des « ]] » déjà là et
-  attendait les alias en IPC ; la barre de zoom des diagrammes cachait le bouton
-  « </> » ; la carte de survol pouvait s'afficher en haut à gauche après un clic sur un
-  lien ; le pied des listes de choix annonçait un mauvais raccourci.
-- Export PDF, coffre deviné au premier lancement, perte de frappe bornée
-  (MAX_UNSAVED_MS), enregistrement WAV de secours.
-- Suite complète au vert : e2e 57/57, vitest 215/215, cargo test, clippy, fmt, eslint,
+- Bugs found during the audit and fixed: Restore in the history brought back the
+  current version (reversed order); Vim mode swallowed the app's shortcuts
+  (Ctrl+P…); link completion left the cursor before "]]" already there and
+  waited for aliases over IPC; the diagram zoom bar hid the
+  "</>" button; the hover card could appear at the top left after a click on a
+  link; the footer of choice lists announced a wrong shortcut.
+- PDF export, vault guessed at first launch, bounded typing loss
+  (MAX_UNSAVED_MS), fallback WAV recording.
+- Full suite green: e2e 57/57, vitest 215/215, cargo test, clippy, fmt, eslint,
   tsc, third_party, bench_check.
 
-Point d'arrêt (2026-12-16 11 h) : passe de finition de l'interface demandée par
-l'utilisateur, en commits séparés (voir DESIGN.md et la section suivante).
+Stopping point (2026-12-16 11:00): interface polish pass requested by
+the user, in separate commits (see DESIGN.md and the next section).
 
-Reste de la mission, dans l'ordre :
-1. Parcours automatisés (ui/e2e/journeys.mjs, 7 parcours) sur le binaire installé.
-2. Vérifier export PDF, enregistreur WAV, coffre deviné, contraste des touches (D3) ;
-   statuts et preuves dans REALITY_CHECK.md.
-3. Fonctions régulières puis rares ; retirer de l'interface et du README ce qui reste
-   partiel, avec une section « Retiré de l'interface » dans ROADMAP.md.
-4. Performance : frappe p95 < 16 ms, RAM (modèle de cache WebKit à mesurer), index
-   répété 10 fois, fps du graphe, BENCHMARK_REPORT.md.
-5. Paquets amd64 et arm64, dépôt apt signé avec la clé de test, conteneurs 24.04 et
-   26.04, lintian, Wayland, HiDPI, Fichiers, notifications ; nouvel audit complet.
+Rest of the mission, in order:
+1. Automated journeys (ui/e2e/journeys.mjs, 7 journeys) on the installed binary.
+2. Check PDF export, WAV recorder, guessed vault, key contrast (D3);
+   statuses and evidence in REALITY_CHECK.md.
+3. Regular then rare features; remove from the interface and the README what remains
+   partial, with a "Removed from the interface" section in ROADMAP.md.
+4. Performance: typing p95 < 16 ms, RAM (WebKit cache model to be measured), index
+   repeated 10 times, graph fps, BENCHMARK_REPORT.md.
+5. amd64 and arm64 packages, apt repository signed with the test key, 24.04 and
+   26.04 containers, lintian, Wayland, HiDPI, Files, notifications; new full audit.
 
-## Passe de finition de l'interface (DESIGN.md) : terminée (2026-12-17)
+## Interface polish pass (DESIGN.md): done (2026-12-17)
 
-Fait, en commits séparés : panneau droit sans syntaxe brute, rythme de l'éditeur (aperçu et
-lecture identiques au pixel), mode sombre à trois niveaux, barre du haut (groupes 4/16 px,
-modes discrets), barre latérale (compteur de tous les fichiers, badges sans extension,
-infobulle des titres longs, icônes jamais coupées), détails (cases à 3:1, chiffres
-tabulaires, rayons, 120/200 ms), contrôles du système remplacés (listes, nombres, sections,
-croix de recherche), extraits de recherche lisibles, cartes Canvas en Markdown de l'app.
+Done, in separate commits: right panel without raw syntax, editor rhythm (preview and
+reading identical to the pixel), three-level dark mode, top bar (4/16 px groups,
+discreet modes), sidebar (counter of all files, badges without extension,
+tooltip for long titles, icons never cut off), details (checkboxes at 3:1, tabular
+figures, radii, 120/200 ms), system controls replaced (lists, numbers, sections,
+search clear button), readable search excerpts, Canvas cards in the app's Markdown.
 
-Contrôle : 5 passes notées dans docs/design/POLISH.md ; captures « avant »
-(docs/design/before), « après » à 100 % (docs/design/after) et à 200 % (after/x2),
-comparaisons dans docs/design/compare. axe : aucune violation sur 68 captures. Orca
-(AT-SPI, fr et en) : aucun contrôle sans nom. Frappe dans une note de 10 000 lignes revenue
-au niveau d'avant la finition (panneau des liens par pages de 100, rythme limité à l'écran ;
-bench-results/polish-typing-scroll-10000.json). Suite complète au vert : e2e 57/57,
+Check: 5 passes recorded in docs/design/POLISH.md; "before" screenshots
+(docs/design/before), "after" at 100% (docs/design/after) and at 200% (after/x2),
+comparisons in docs/design/compare. axe: no violation on 68 screenshots. Orca
+(AT-SPI, fr and en): no control without a name. Typing in a 10,000-line note back
+to the level before the polish (links panel in pages of 100, rhythm limited to the screen;
+bench-results/polish-typing-scroll-10000.json). Full suite green: e2e 57/57,
 vitest 236/236, cargo test, clippy, fmt, eslint, tsc, third_party, bench_check.
 
-Défauts restants (fonctions, à traiter avec la mission principale) : statut de tâche « [/] »
-brut en aperçu ; liens par alias non résolus par le cœur ([[Home]] lu « À créer ») ;
-intégration d'un titre montrée comme lien en aperçu ; extension « .base » dans la palette ;
-ligne de liste plus haute avec une image en ligne ; graphe sans ses nœuds si la composition
-WebKit est coupée ; 99e centile de la frappe plus haut (enregistrement chaque seconde).
+Remaining defects (features, to be handled with the main mission): task status "[/]"
+raw in preview; alias links not resolved by the core ([[Home]] read as "To create");
+heading embed shown as a link in preview; ".base" extension in the palette;
+taller list line with an inline image; graph without its nodes if WebKit
+compositing is turned off; higher 99th percentile of typing (save every second).
 
-Suite : reprendre la mission principale à la liste « Reste de la mission » ci-dessus.
+Next: resume the main mission at the "Rest of the mission" list above.
 
-Écrans à traiter plus tard, quand leur fonction sera réelle : ceux marqués PARTIELLE ou
-NON VÉRIFIÉE dans REALITY_CHECK.md (enregistreur audio, export PDF à vérifier).
+Screens to handle later, once their feature is real: those marked PARTIAL or
+NOT VERIFIED in REALITY_CHECK.md (audio recorder, PDF export to be checked).
 
-## Pause du 17 déc. 2026, 16 h (à la demande de l'utilisateur)
+## Pause of Dec 17, 2026, 16:00 (at the user's request)
 
-Liste du 17 déc. 13:56 : points 1 à 7 faits et prouvés (commits aa079bc à 573d7ff).
-Le .deb installé dans `/usr/bin/tessella` est celui du commit 573d7ff : 50/50
-démarrages à froid, 7/7 parcours, e2e 58/58 (docs/audit/final/).
+List of Dec 17 13:56: items 1 to 7 done and proven (commits aa079bc to 573d7ff).
+The .deb installed in `/usr/bin/tessella` is the one from commit 573d7ff: 50/50
+cold startups, 7/7 journeys, e2e 58/58 (docs/audit/final/).
 
-Point 8, mesures faites sur le .deb installé (machine : Xeon 2,30 GHz, 4 cœurs, 16 Gio,
-Xvfb, sans GPU) :
+Item 8, measurements made on the installed .deb (machine: Xeon 2.30 GHz, 4 cores, 16 GiB,
+Xvfb, no GPU):
 
-- `bench-results/app-10000.json` (10 000 notes, 10 essais) : démarrage à froid médiane
-  1 345 ms (1 279 à 1 464) ; à chaud 1 243 ms ; RAM au repos 465 Mio PSS tous processus
-  (tessella 128, processus web WebKit 316, réseau WebKit 20) ; frappe dans une note de
-  10 000 lignes, touche → image qui dessine le caractère : médiane 10 ms, p95 18 ms ;
-  touche → image suivante : médiane 25 ms, p95 34 ms ; défilement p95 20 ms.
-  Objectifs < 1 s, < 250 Mo, < 16 ms au p95 : **non atteints**.
+- `bench-results/app-10000.json` (10,000 notes, 10 runs): cold startup median
+  1,345 ms (1,279 to 1,464); warm 1,243 ms; idle RAM 465 MiB PSS all processes
+  (tessella 128, WebKit web process 316, WebKit network 20); typing in a
+  10,000-line note, key → frame that draws the character: median 10 ms, p95 18 ms;
+  key → next frame: median 25 ms, p95 34 ms; scrolling p95 20 ms.
+  Targets < 1 s, < 250 MB, < 16 ms at p95: **not met**.
 - `bench-results/webkit-floor.jsonl` (`scripts/bench/webkit_floor.py --idle 60`,
-  5 lancements à froid) : une fenêtre GTK avec une page d'une ligne coûte déjà
-  295 Mio PSS au total, dont 204 à 205 Mio pour les seuls processus WebKit (web
-  184 Mio, réseau 20 Mio) ; première image à 296 à 340 ms. Il reste donc environ
-  45 Mio sous 250 Mo pour toute l'interface et l'index : preuve que l'objectif RAM
-  est irréaliste avec WebKitGTK.
+  5 cold launches): a GTK window with a one-line page already costs
+  295 MiB PSS in total, of which 204 to 205 MiB for the WebKit processes alone (web
+  184 MiB, network 20 MiB); first frame at 296 to 340 ms. That leaves about
+  45 MiB under 250 MB for the whole interface and the index: proof that the RAM target
+  is unrealistic with WebKitGTK.
 
-Point de reprise (dans cet ordre) :
+Resume point (in this order):
 
-1. Point 8 : recherche cœur sur 100 000 notes (`tessella-bench all /tmp/vault-100000
-   --runs 10`), graphe à 10 000 et 100 000 (`ui/e2e/graph-bench.mjs`), puis
-   BENCHMARK_REPORT.md (nouveaux chiffres, plancher WebKit) et README réécrit avec des
-   faits vérifiables seulement.
-2. Point 9 : télémétrie (strace connect), ouverture d'un `.md` depuis Fichiers
-   (xdg-mime, gio launch), section 9.1 de REALITY_CHECK.md (section 9 déjà écrite,
-   non commitée avant cette pause), ROADMAP.md, paquets amd64 et arm64 sur conteneurs
-   24.04 et 26.04 vierges (installation, mise à jour, purge), lintian.
-3. Captures finales sombre et clair (`ui/e2e/polish.mjs`, plans hover, focus et
-   nothing-open ajoutés, pas encore lancés), PROGRESS.md, rapport final.
+1. Item 8: core search on 100,000 notes (`tessella-bench all /tmp/vault-100000
+   --runs 10`), graph at 10,000 and 100,000 (`ui/e2e/graph-bench.mjs`), then
+   BENCHMARK_REPORT.md (new figures, WebKit floor) and README rewritten with
+   verifiable facts only.
+2. Item 9: telemetry (strace connect), opening a `.md` from Files
+   (xdg-mime, gio launch), section 9.1 of REALITY_CHECK.md (section 9 already written,
+   not committed before this pause), ROADMAP.md, amd64 and arm64 packages on clean
+   24.04 and 26.04 containers (installation, upgrade, purge), lintian.
+3. Final dark and light screenshots (`ui/e2e/polish.mjs`, hover, focus and
+   nothing-open shots added, not yet run), PROGRESS.md, final report.
 
-## Liste du 17 déc. : terminée (18 déc. 2026)
+## List of Dec 17: done (Dec 18, 2026)
 
-Reprise le 18 déc. à 10 h 44 sur le mot de l'utilisateur. Les neuf points sont faits ;
-le détail et les preuves sont dans REALITY_CHECK.md (section 9) et BENCHMARK_REPORT.md.
+Resumed on Dec 18 at 10:44 on the user's word. All nine items are done;
+the details and evidence are in REALITY_CHECK.md (section 9) and BENCHMARK_REPORT.md.
 
-- Point 8 : recherche sur 100 000 notes, pire médiane 28 ms (objectif < 50 ms atteint) ;
-  graphe mesuré à 10 000 et 100 000 nœuds (60 i/s non atteint sans GPU) ; démarrage,
-  RAM et frappe non atteints, avec les planchers de WebKitGTK mesurés. README réduit aux
-  faits vérifiés.
-- Point 9 : télémétrie (aucune connexion réseau), ouverture depuis Fichiers par
-  `gio open`, thème GTK, ROADMAP.md. Défaut trouvé pendant les captures et corrigé
-  (`f823084`) : les alias passaient sous les notes mal assorties dans les suggestions de
-  lien, et la liste était en police à chasse fixe. Paquet 0.1.2 construit et installé :
-  58/58 e2e, 7/7 parcours, 50/50 démarrages à froid, 22 écrans × 2 thèmes. Paquets
-  amd64 et arm64 0.1.2 réussis sur Ubuntu 24.04 et 26.04 vierges (arm64 en émulation
-  seulement).
+- Item 8: search on 100,000 notes, worst median 28 ms (target < 50 ms met);
+  graph measured at 10,000 and 100,000 nodes (60 fps not met without a GPU); startup,
+  RAM and typing not met, with the WebKitGTK floors measured. README reduced to
+  verified facts.
+- Item 9: telemetry (no network connection), opening from Files with
+  `gio open`, GTK theme, ROADMAP.md. Defect found during the screenshots and fixed
+  (`f823084`): aliases ranked below poorly matching notes in link
+  suggestions, and the list was in a monospace font. Package 0.1.2 built and installed:
+  58/58 e2e, 7/7 journeys, 50/50 cold startups, 22 screens × 2 themes. Packages
+  amd64 and arm64 0.1.2 passed on clean Ubuntu 24.04 and 26.04 (arm64 in emulation
+  only).
 
-Reste ouvert (ROADMAP.md, « Après le 18 déc. 2026 ») : objectifs de démarrage, RAM,
-frappe et graphe ; Wayland ; notifications sur un vrai bureau ; choix d'un dossier dans
-la boîte « Ouvrir un autre coffre » ; mesures sur vrai matériel arm64.
+Still open (ROADMAP.md, "After Dec 18, 2026"): startup, RAM,
+typing and graph targets; Wayland; notifications on a real desktop; choosing a folder in
+the "Open another vault" dialog; measurements on real arm64 hardware.
 
-## Mission « prête pour de vrais utilisateurs » (18 et 19 déc. 2026)
+## "Ready for real users" mission (Dec 18 and 19, 2026)
 
-Reçue le 18 déc. à 13 h 52 ; pause le 18 déc. à 18 h 04 ; reprise le 19 déc. à 10 h 47.
-Statut point par point et preuves : REALITY_CHECK.md, section 10. Mesures :
+Received on Dec 18 at 13:52; paused on Dec 18 at 18:04; resumed on Dec 19 at 10:47.
+Item-by-item status and evidence: REALITY_CHECK.md, section 10. Measurements:
 BENCHMARK_REPORT.md, section 0.
 
-- **Intégrité** : erreurs d'écriture (disque plein, lecture seule, permission refusée,
-  note supprimée) traitées sans perte ; enregistrement et analyse hors du chemin de la
-  frappe ; test d'endurance avec bilan d'intégrité chaque heure (2 h réussies sur 0.2.1,
-  puis la longue série de 10.8).
-- **Quotidien** : réglages `.obsidian/` lus, jamais écrits ; note vide, onglets du même
-  nom, intégrations de titres, suggestions de liens, extrait unique, export PDF direct,
-  boîte « Ouvrir un autre coffre » prouvée sous mutter avec gvfs.
-- **Synchro** : renommages, compactage, coupures, horloges décalées, serveur redémarré ;
-  test réseau local 100/100 ; test Git : trois causes trouvées (une dans l'app, deux dans
-  l'outil de test), toutes corrigées.
-- **Performance** : répartition du démarrage ; Vim chargé à la demande ; index lu pendant
-  le démarrage de WebKit ; mémoire rendue au système ; chaque série mesurée avec une
-  référence. Non atteints : démarrage < 1 s, frappe p99 < 25 ms, graphe à 32 i/s.
-- **Ubuntu** : Wayland sans écran (mutter, weston), vrai démon de notifications, Nautilus.
-- **Accessibilité** : 19 écrans, 4 passes (clair, sombre, animations réduites, texte à
-  200 %).
-- **Design** : couleurs de CodeMirror remplacées, bord de page, images dans les listes,
-  passe sur tous les écrans.
-- **Paquets** : 0.3.0 amd64 et arm64 (arm64 émulé), lintian propre ; dépôt APT,
-  rotation de clé testée avec une clé jetable, workflow de publication prêt, rien publié.
+- **Integrity**: write errors (disk full, read-only, permission denied,
+  note deleted) handled without loss; saving and parsing off the typing
+  path; endurance test with an integrity check every hour (2 h passed on 0.2.1,
+  then the long series of 10.8).
+- **Everyday use**: `.obsidian/` settings read, never written; empty note, tabs with the same
+  name, heading embeds, link suggestions, single excerpt, direct PDF export,
+  "Open another vault" dialog proven under mutter with gvfs.
+- **Sync**: renames, compaction, power cuts, skewed clocks, restarted server;
+  local network test 100/100; Git test: three causes found (one in the app, two in
+  the test tool), all fixed.
+- **Performance**: startup breakdown; Vim loaded on demand; index read during
+  WebKit startup; memory returned to the system; each series measured with a
+  baseline. Not met: startup < 1 s, typing p99 < 25 ms, graph at 32 fps.
+- **Ubuntu**: headless Wayland (mutter, weston), real notification daemon, Nautilus.
+- **Accessibility**: 19 screens, 4 passes (light, dark, reduced motion, text at
+  200%).
+- **Design**: CodeMirror colors replaced, page edge, images in lists,
+  pass over all screens.
+- **Packages**: 0.3.0 amd64 and arm64 (arm64 emulated), clean lintian; APT repository,
+  key rotation tested with a throwaway key, publishing workflow ready, nothing published.

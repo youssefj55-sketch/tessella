@@ -1,59 +1,60 @@
-# Publier une version de Tessella
+# Publishing a Tessella release
 
-Ce document liste les étapes que **toi seul** peux faire : créer le dépôt
-GitHub, créer la vraie clé de signature, choisir l'hébergement du dépôt APT et
-publier. Rien de cela n'a été fait ; tout le reste est prêt et testé avec des
-clés jetables.
+This document lists the steps that **only you** can do: create the GitHub
+repository, create the real signing key, choose where to host the APT
+repository, and publish. None of this has been done; everything else is ready
+and tested with throwaway keys.
 
-## Ce qui est prêt
+## What is ready
 
-| Élément | Où | Testé |
+| Item | Where | Tested |
 |---|---|---|
-| CI à chaque push et pull request : lint, tests Rust et UI, e2e, .deb amd64 et arm64, installation et mise à jour dans Ubuntu 24.04 et 26.04 vierges | `.github/workflows/ci.yml` | `actionlint` sans erreur ; les mêmes commandes passent ici |
-| Paquets d'une version, attachés à un **brouillon** de release (invisible du public) | `.github/workflows/release.yml` | `actionlint` sans erreur ; jamais lancé sur GitHub (pas de dépôt) |
-| Dépôt APT signé (suite `stable`, composant `main`, amd64 et arm64) | `packaging/apt-repo.sh` | `packaging/test-apt-repo.sh` : installation, mise à jour, refus d'une autre clé |
-| Signature par deux clés pour changer de clé | `KEY_ID="<ancienne> <nouvelle>" packaging/apt-repo.sh` | `packaging/test-key-rotation.sh` sur 24.04 et 26.04 (voir plus bas) |
+| CI on every push and pull request: lint, Rust and UI tests, e2e, amd64 and arm64 .deb, install and upgrade in clean Ubuntu 24.04 and 26.04 | `.github/workflows/ci.yml` | `actionlint` with no errors; the same commands pass here |
+| Packages for a release, attached to a **draft** release (not visible to the public) | `.github/workflows/release.yml` | `actionlint` with no errors; never run on GitHub (no repository) |
+| Signed APT repository (suite `stable`, component `main`, amd64 and arm64) | `packaging/apt-repo.sh` | `packaging/test-apt-repo.sh`: install, upgrade, rejection of another key |
+| Signing with two keys to change keys | `KEY_ID="<ancienne> <nouvelle>" packaging/apt-repo.sh` | `packaging/test-key-rotation.sh` on 24.04 and 26.04 (see below) |
 
-Le paquet arm64 n'a jamais tourné sur du vrai matériel arm64 : ici il est
-construit en compilation croisée et testé sous émulation qemu ; sur GitHub, il
-sera construit et testé sur un runner arm64 réel.
+The arm64 package has never run on real arm64 hardware: here it is
+cross-compiled and tested under qemu emulation; on GitHub, it will be built
+and tested on a real arm64 runner.
 
-## 1. Créer le dépôt GitHub (une fois)
+## 1. Create the GitHub repository (once)
 
-1. Crée un dépôt vide sur GitHub, sans README ni licence (ils existent déjà).
-   **Décision** : public ou privé. Les runners arm64 de GitHub sont gratuits
-   pour un dépôt public ; pour un dépôt privé ils sont disponibles depuis
-   janvier 2026 mais consomment les minutes de ton forfait.
-2. Dans le dossier `tessella` :
+1. Create an empty repository on GitHub, without a README or license (they
+   already exist).
+   **Decision**: public or private. GitHub's arm64 runners are free for a
+   public repository; for a private repository they have been available since
+   January 2026 but use the minutes of your plan.
+2. In the `tessella` folder:
    ```sh
    git remote add origin git@github.com:<ton-compte>/tessella.git
    git push -u origin main
    ```
-3. Ouvre l'onglet *Actions* : le workflow **CI** démarre tout seul. Il doit
-   finir au vert. S'il échoue, la cause est dans le journal de l'étape rouge.
+3. Open the *Actions* tab: the **CI** workflow starts on its own. It must
+   finish green. If it fails, the cause is in the log of the red step.
 
-## 2. Préparer une version
+## 2. Prepare a release
 
-1. Mets le numéro dans `Cargo.toml` (`[workspace.package] version`), par
-   exemple `0.3.0`.
-2. Ajoute une entrée en tête de `packaging/linux/changelog` et de `PROGRESS.md`.
-3. Commit, puis étiquette et pousse :
+1. Put the number in `Cargo.toml` (`[workspace.package] version`), for
+   example `0.3.0`.
+2. Add an entry at the top of `packaging/linux/changelog` and of `PROGRESS.md`.
+3. Commit, then tag and push:
    ```sh
    git commit -am "Tessella 0.3.0"
    git tag v0.3.0
    git push origin main v0.3.0
    ```
-4. Le workflow **Release packages** construit les deux `.deb`, les vérifie
-   (lintian, installation, mise à jour, désinstallation sur 24.04 et 26.04) et
-   crée un **brouillon** de release avec les paquets et leurs empreintes
-   `SHA256SUMS-amd64` et `SHA256SUMS-arm64`. Le tag doit être `v` suivi du
-   numéro de `Cargo.toml`, sinon le workflow s'arrête.
-5. Relis le brouillon (page *Releases*), puis clique sur *Publish release*
-   quand tu es prêt. **Décision** : c'est la publication.
+4. The **Release packages** workflow builds both `.deb` files, checks them
+   (lintian, install, upgrade, uninstall on 24.04 and 26.04) and creates a
+   **draft** release with the packages and their checksums
+   `SHA256SUMS-amd64` and `SHA256SUMS-arm64`. The tag must be `v` followed by
+   the number in `Cargo.toml`, otherwise the workflow stops.
+5. Review the draft (*Releases* page), then click *Publish release* when you
+   are ready. **Decision**: this is the publication.
 
-## 3. Créer la clé de signature APT (une fois)
+## 3. Create the APT signing key (once)
 
-Sur une machine hors ligne si possible. La clé privée ne va jamais dans le dépôt.
+On an offline machine if possible. The private key never goes into the repository.
 
 ```sh
 gpg --quick-gen-key "Tessella archive <ton-adresse>" ed25519 sign 2y
@@ -63,27 +64,31 @@ gpg --export-secret-keys --armor <empreinte> > cle-privee.asc  # sauvegarde, sur
 gpg --gen-revoke <empreinte> > revocation.asc                  # à garder hors ligne, ne sert qu'en cas de vol
 ```
 
-La clé expire au bout de 2 ans (`2y`) : avant l'échéance, suis « Changer de
-clé » ci-dessous, ou prolonge-la avec `gpg --quick-set-expire <empreinte> 2y`
-et republie la clé publique.
+(In the block above, the comments mean: the fingerprint; the public key, to
+publish; backup, on offline media; keep offline, used only if the key is
+stolen.)
 
-## 4. Construire et publier le dépôt APT
+The key expires after 2 years (`2y`): before it does, follow "Changing the
+key" below, or extend it with `gpg --quick-set-expire <empreinte> 2y` and
+publish the public key again.
 
-1. Récupère les `.deb` de la release (amd64 et arm64) dans un dossier, vérifie
-   les empreintes avec `sha256sum -c SHA256SUMS-amd64` (et arm64).
-2. Construis le dépôt :
+## 4. Build and publish the APT repository
+
+1. Download the release's `.deb` files (amd64 and arm64) into a folder, and
+   check the checksums with `sha256sum -c SHA256SUMS-amd64` (and arm64).
+2. Build the repository:
    ```sh
    KEY_ID=<empreinte> packaging/apt-repo.sh depot/ tessella_0.3.0_amd64.deb tessella_0.3.0_arm64.deb
    ```
-   Pour une version suivante, relance la même commande sur le même dossier
-   `depot/` avec les nouveaux paquets : les anciens restent dans `pool/`.
-3. **Décision** : l'hébergement. Il suffit d'un serveur web statique en HTTPS
-   (GitHub Pages, un serveur à toi…). Copie tout le dossier `depot/` et le
-   fichier `tessella-archive-keyring.gpg` à la racine.
-4. Vérifie depuis une machine Ubuntu vierge les commandes données aux
-   utilisateurs (section 5).
+   For a later release, run the same command again on the same `depot/`
+   folder with the new packages: the old ones stay in `pool/`.
+3. **Decision**: hosting. A static web server over HTTPS is enough (GitHub
+   Pages, a server of your own…). Copy the whole `depot/` folder and the
+   `tessella-archive-keyring.gpg` file to the root.
+4. From a clean Ubuntu machine, check the commands given to users
+   (section 5).
 
-## 5. Ce que les utilisateurs tapent
+## 5. What users type
 
 ```sh
 sudo install -d /usr/share/keyrings
@@ -93,46 +98,46 @@ echo "deb [signed-by=/usr/share/keyrings/tessella-archive-keyring.gpg] https://<
 sudo apt update && sudo apt install tessella
 ```
 
-## Changer de clé
+## Changing the key
 
-À faire avant l'expiration, ou tout de suite si la clé a fuité (dans ce cas,
-publie aussi `revocation.asc` et annonce-le).
+Do this before the key expires, or right away if the key has leaked (in that
+case, also publish `revocation.asc` and announce it).
 
-1. Crée la nouvelle clé (section 3).
-2. Publie un fichier de clés qui contient **les deux** :
+1. Create the new key (section 3).
+2. Publish a keyring file that contains **both** keys:
    ```sh
    gpg --export <ancienne> <nouvelle> > tessella-archive-keyring.gpg
    ```
-   et remplace celui de l'hébergement.
-3. Signe le dépôt avec les deux clés :
+   and replace the one on the host.
+3. Sign the repository with both keys:
    ```sh
    KEY_ID="<ancienne> <nouvelle>" packaging/apt-repo.sh depot/
    ```
-   (sans paquet nouveau, la commande re-signe l'index existant ; ajoute les
-   `.deb` d'une nouvelle version si tu en as).
-4. Annonce aux utilisateurs de relancer la commande `curl … | sudo tee …` de
-   la section 5, qui installe le fichier aux deux clés. Garde cette période de
-   transition plusieurs mois.
-5. Ensuite seulement, signe avec la nouvelle clé seule :
-   `KEY_ID=<nouvelle> packaging/apt-repo.sh depot/`, et publie un fichier de
-   clés qui ne contient plus que la nouvelle.
+   (with no new package, the command re-signs the existing index; add the
+   `.deb` files of a new release if you have any).
+4. Tell users to run the `curl … | sudo tee …` command from section 5 again,
+   which installs the file with both keys. Keep this transition period for
+   several months.
+5. Only then, sign with the new key alone:
+   `KEY_ID=<nouvelle> packaging/apt-repo.sh depot/`, and publish a keyring
+   file that contains only the new key.
 
-Ce que prouve `packaging/test-key-rotation.sh` (deux clés jetables, dans des
-conteneurs Ubuntu 24.04 et 26.04 vierges) :
+What `packaging/test-key-rotation.sh` proves (two throwaway keys, in clean
+Ubuntu 24.04 and 26.04 containers):
 
-1. une machine qui ne connaît que l'ancienne clé lit le dépôt signé par les deux ;
-2. avec le fichier aux deux clés, elle lit le dépôt signé par la nouvelle seule ;
-3. une machine qui n'a jamais reçu le nouveau fichier est refusée à ce
-   moment-là (d'où la période de transition) ;
-4. un dépôt signé par aucune clé connue est refusé.
+1. a machine that knows only the old key reads the repository signed by both;
+2. with the file containing both keys, it reads the repository signed by the new key alone;
+3. a machine that never received the new file is rejected at that point
+   (hence the transition period);
+4. a repository signed by no known key is rejected.
 
-## Récapitulatif des décisions qui t'attendent
+## Summary of the decisions waiting for you
 
-- Dépôt GitHub public ou privé.
-- Publication du brouillon de release.
-- Création et garde de la vraie clé de signature.
-- Hébergement du dépôt APT (et donc son adresse).
+- Public or private GitHub repository.
+- Publishing the draft release.
+- Creating and keeping the real signing key.
+- Hosting the APT repository (and therefore its address).
 
-Sources : disponibilité des runners arm64 —
+Sources: availability of arm64 runners —
 https://github.blog/changelog/2025-08-07-arm64-hosted-runners-for-public-repositories-are-now-generally-available/
-et https://github.blog/changelog/2026-01-29-arm64-standard-runners-are-now-available-in-private-repositories
+and https://github.blog/changelog/2026-01-29-arm64-standard-runners-are-now-available-in-private-repositories

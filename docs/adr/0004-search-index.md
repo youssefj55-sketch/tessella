@@ -1,7 +1,7 @@
-# ADR 0004 — Index de recherche maison plutôt que Tantivy
-Statut : accepté. Les utilisateurs d'Obsidian attendent une recherche par sous-chaîne
-(`ana` trouve `banana`) et des opérateurs structurels (`line:`, `block:`, `section:`, `task:`).
-Tantivy est un moteur de pertinence par termes entiers ; il faudrait une deuxième passe
-pour tout le reste. Décision : index de trigrammes sur le texte normalisé (minuscules, sans
-diacritiques) donnant des candidats, puis vérification exacte et évaluation des opérateurs
-sur la structure déjà parsée. Mesure de contrôle : < 50 ms sur 100 000 notes (BENCHMARK_REPORT).
+# ADR 0004 — In-house search index rather than Tantivy
+Status: accepted. Obsidian users expect substring search
+(`ana` finds `banana`) and structural operators (`line:`, `block:`, `section:`, `task:`).
+Tantivy is a relevance engine based on whole terms; it would need a second pass
+for everything else. Decision: a trigram index on normalized text (lowercase, without
+diacritics) that yields candidates, followed by exact verification and evaluation of the operators
+on the already parsed structure. Control measurement: < 50 ms on 100,000 notes (BENCHMARK_REPORT).

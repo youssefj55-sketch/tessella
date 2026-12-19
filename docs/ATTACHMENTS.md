@@ -1,33 +1,33 @@
-# Pièces jointes
+# Attachments
 
-Collez (Ctrl+V) ou déposez un ou plusieurs fichiers dans une note : Tessella les
-enregistre dans le vault et insère un lien à l'endroit du curseur, ou là où le fichier a
-été lâché.
+Paste (Ctrl+V) or drop one or more files into a note: Tessella
+saves them in the vault and inserts a link at the cursor position, or where the file was
+dropped.
 
-- Une image copiée depuis une capture d'écran (sans vrai nom) reçoit un nom daté :
-  `Image 2026-12-13 091502.png`. Un fichier déposé depuis Fichiers garde son nom.
-- Si le nom est déjà pris, un numéro est ajouté (`photo 2.png`) : aucun fichier n'est
-  jamais remplacé.
-- Les caractères qui gêneraient un lien (`[ ] | # ^ :` …) sont remplacés par `-`.
-- Images, sons, vidéos et PDF sont intégrés (`![[…]]`) ; les autres fichiers sont
-  liés (`[[…]]`).
-- Coller du texte reste un collage de texte ordinaire, même quand le presse-papiers
-  contient aussi une image.
+- An image copied from a screenshot (with no real name) gets a dated name:
+  `Image 2026-12-13 091502.png`. A file dropped from Files keeps its name.
+- If the name is already taken, a number is added (`photo 2.png`): no file is
+  ever replaced.
+- Characters that would break a link (`[ ] | # ^ :` …) are replaced with `-`.
+- Images, sounds, videos and PDFs are embedded (`![[…]]`); other files are
+  linked (`[[…]]`).
+- Pasting text stays an ordinary text paste, even when the clipboard
+  also holds an image.
 
-## Réglages (Réglages → Fichiers collés et déposés)
+## Settings (Settings → "Fichiers collés et déposés" (pasted and dropped files))
 
-| Dossier | Où vont les fichiers |
+| Folder | Where the files go |
 |---|---|
-| (vide) | à la racine du vault |
-| `./` | dans le dossier de la note |
-| `./images` | dans un sous-dossier `images` du dossier de la note (créé au besoin) |
-| `Pièces jointes` | dans ce dossier du vault |
+| (empty) | at the root of the vault |
+| `./` | in the note's folder |
+| `./images` | in an `images` subfolder of the note's folder (created if needed) |
+| `Pièces jointes` | in this folder of the vault |
 
-Un dossier qui sortirait du vault (`../`) est refusé.
+A folder that would leave the vault (`../`) is refused.
 
-Format des liens : `![[nom.png]]` (wiki, par défaut) ou `![nom](chemin%20relatif.png)`
-(Markdown, chemin relatif à la note). En lien wiki, le chemin complet n'est écrit que si
-un autre fichier porte le même nom.
+Link format: `![[nom.png]]` (wiki, the default) or `![nom](chemin%20relatif.png)`
+(Markdown, path relative to the note). In a wiki link, the full path is written only if
+another file has the same name.
 
-Ces réglages sont rangés hors du vault, comme les autres réglages propres à un vault
+These settings are stored outside the vault, like the other vault-specific settings
 (ADR 0013).

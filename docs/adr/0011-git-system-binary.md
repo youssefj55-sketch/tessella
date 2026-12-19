@@ -1,43 +1,43 @@
-# ADR 0011 : Git via le programme `git` du système, synchronisation sans perte
+# ADR 0011: Git through the system's `git` program, sync without loss
 
-Statut : accepté.
+Status: accepted.
 
-## Contexte
+## Context
 
-Le plugin Git est l'un des plus installés (PAIN_POINTS P05). Les utilisateurs veulent
-committer, voir l'historique d'une note et synchroniser avec un dépôt distant, sans
-configuration à part. Ils ont déjà une identité Git, des clés SSH, des assistants
-d'identification et parfois des hooks : tout cela doit marcher comme en ligne de commande.
+The Git plugin is one of the most installed (PAIN_POINTS P05). Users want to
+commit, see a note's history and sync with a remote repository, without
+separate configuration. They already have a Git identity, SSH keys, credential
+helpers and sometimes hooks: all of that must work as it does on the command line.
 
-## Décision
+## Decision
 
-- `tessella-core::git` appelle le programme `git` du système (paquet recommandé par le
-  .deb), jamais une réimplémentation : la configuration de l'utilisateur s'applique telle
-  quelle.
-- Chaque commande est non interactive : `GIT_TERMINAL_PROMPT=0`, `GIT_EDITOR=true`,
-  `ssh -o BatchMode=yes` (sauf `GIT_SSH_COMMAND` déjà défini), entrée standard fermée.
-  Une demande de mot de passe devient une erreur affichée, jamais une application figée.
-- Les commandes sont limitées au dossier du vault (`-- <dossier>`), qui peut être un
-  sous-dossier d'un dépôt plus grand : le code voisin n'est jamais commité.
-- Tessella ne crée un dépôt (`git init`) que sur demande explicite, confirmée.
-- Synchronisation : commit des changements du vault, `fetch`, `merge` de la branche suivie,
-  puis `push`. Pour chaque fichier en conflit, les trois versions (base, locale, distante)
-  sont lues dans l'index et fusionnées ligne par ligne par `merge::merge3`. Si les mêmes
-  lignes ont changé des deux côtés, la note garde la version de cet ordinateur et la
-  version distante est écrite à côté (`Note (conflict <date> remote).md`), puis commitée.
-  Une note supprimée d'un côté et modifiée de l'autre est gardée modifiée. Aucun texte
-  n'est perdu.
-- Les opérations Git tournent hors du fil principal et sans tenir le verrou de l'index :
-  l'éditeur reste utilisable pendant un `push` lent ; les fichiers changés par Git
-  arrivent par la surveillance du disque, comme toute modification externe.
-- Commit automatique optionnel (réglage, désactivé par défaut), suivi ou non d'une
-  synchronisation.
+- `tessella-core::git` calls the system's `git` program (a package recommended by the
+  .deb), never a reimplementation: the user's configuration applies as
+  it is.
+- Every command is non-interactive: `GIT_TERMINAL_PROMPT=0`, `GIT_EDITOR=true`,
+  `ssh -o BatchMode=yes` (unless `GIT_SSH_COMMAND` is already set), standard input closed.
+  A password prompt becomes a displayed error, never a frozen application.
+- Commands are limited to the vault's folder (`-- <dossier>`), which can be a
+  subfolder of a larger repository: neighbouring code is never committed.
+- Tessella creates a repository (`git init`) only on explicit, confirmed request.
+- Sync: commit of the vault's changes, `fetch`, `merge` of the tracked branch,
+  then `push`. For each conflicting file, the three versions (base, local, remote)
+  are read from the index and merged line by line by `merge::merge3`. If the same
+  lines changed on both sides, the note keeps this computer's version and the
+  remote version is written next to it (`Note (conflict <date> remote).md`), then committed.
+  A note deleted on one side and modified on the other is kept modified. No text
+  is lost.
+- Git operations run off the main thread and without holding the index lock:
+  the editor stays usable during a slow `push`; files changed by Git
+  arrive through disk watching, like any external change.
+- Optional automatic commit (a setting, off by default), followed or not by a
+  sync.
 
-## Conséquences
+## Consequences
 
-- Sans `git` installé, le panneau l'explique et rien d'autre ne change.
-- Les tests unitaires du cœur créent de vrais dépôts (dont un dépôt nu et deux clones qui
-  modifient la même note) ; le test de bout en bout crée un dépôt depuis l'interface,
-  committe, puis synchronise avec un autre clone.
-- libgit2 n'est pas utilisé : il ne gérerait pas aussi bien les clés SSH et les
-  assistants de l'utilisateur, et ajouterait une grosse dépendance C.
+- Without `git` installed, the panel explains it and nothing else changes.
+- The core unit tests create real repositories (including a bare repository and two clones that
+  modify the same note); the end-to-end test creates a repository from the interface,
+  commits, then syncs with another clone.
+- libgit2 is not used: it would not handle the user's SSH keys and credential
+  helpers as well, and would add a large C dependency.

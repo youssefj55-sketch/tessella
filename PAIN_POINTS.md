@@ -1,40 +1,40 @@
-# PAIN_POINTS.md — 30 frustrations des utilisateurs et réponse de Tessella
+# PAIN_POINTS.md — 30 user frustrations and Tessella's response
 
-Sources : catégorie publique « Feature requests » du forum (forum.obsidian.md/c/feature-requests),
-descriptions publiques des plugins communautaires les plus installés, articles publics.
-Seules les descriptions publiques des plugins ont été lues, jamais leur code.
+Sources: the public "Feature requests" category of the forum (forum.obsidian.md/c/feature-requests),
+public descriptions of the most-installed community plugins, public articles.
+Only the public plugin descriptions were read, never their code.
 
-Décision : **natif** (fonction intégrée), **justifié** (non fait, avec raison).
+Decision: **native** (built-in feature), **justified** (not done, with a reason).
 
-| # | Frustration / besoin | Source publique | Décision Tessella |
+| # | Frustration / need | Public source | Tessella decision |
 |---|---|---|---|
-| P01 | Requêtes sur les notes et métadonnées (tableaux, listes) — plugin Dataview | description du plugin, très installé | **natif** : langage TQL (`TABLE`, `LIST`, `TASK`, `WHERE`, `SORT`, `GROUP BY`, `LIMIT`) exécuté par le cœur Rust, dans des blocs ```` ```tql ````. Pas d'exécution de JavaScript (DataviewJS) : risque de sécurité. |
-| P02 | Gestion des tâches vault entier (échéances, récurrence, filtres) — plugin Tasks | description du plugin | **natif** : index des tâches avec dates `📅`/`due::`, priorité, récurrence simple, requêtes `TASK`. |
-| P03 | Calendrier des notes quotidiennes — plugin Calendar | description du plugin | **natif** : panneau calendrier, notes quotidiennes/hebdomadaires/mensuelles. |
-| P04 | Kanban — plugin Kanban | description du plugin | **Résolu** — **natif** : vue kanban d'une requête TQL groupée par propriété (glisser = modifier la propriété). |
-| P05 | Versionnage Git — plugin Git | description du plugin | **natif** : commit/journal/diff/pull/push via `git` du système (libgit2 évité : licence GPLv2 avec exception linking, compatible, mais le binaire système gère mieux les clés SSH). |
-| P06 | Modèles avancés — plugin Templater | description du plugin | **natif partiel** : variables, formats de date, curseur, invites, inclusion de modèle. **Justifié** : pas d'exécution de JS arbitraire dans les modèles (sécurité). |
-| P07 | Annotation de PDF | plugins d'annotation PDF | **natif** : surlignages et notes sur PDF (pdf.js, Apache-2.0) enregistrés dans une note Markdown compagnon, jamais dans le PDF. |
-| P08 | Excalidraw / dessin | plugin Excalidraw | **justifié (après v1)** : Canvas couvre le schéma de notes ; le dessin libre est un produit à part. |
-| P09 | Sync payante | plaintes récurrentes | **Résolu** (M8, docs/SYNC.md) : natif, gratuit, E2E, serveur auto-hébergeable (.deb, Docker), P2P sur le réseau local, fusion sans perte. |
-| P10 | Publish payant | plaintes récurrentes | **natif, fait (M7)** : export site statique gratuit, hébergeable partout (docs/PUBLISH.md). |
-| P11 | Accents ignorés dans suggestion de liens / sélecteur rapide (161 réponses) | forum | **natif** : normalisation Unicode NFD + suppression des diacritiques dans tous les index flous. |
-| P12 | Mise à jour automatique des liens quand on renomme un titre ou un bloc (80 réponses) | forum | **natif**. |
-| P13 | Lier/intégrer une plage de titres ou de blocs (73 réponses) | forum | **natif** : `![[Note#A..C]]`. |
-| P14 | Export PDF sur mobile (111 réponses) | forum | **justifié** : Tessella cible le bureau Ubuntu ; pas d'app mobile en v1. |
-| P15 | Taille/alignement/zoom des diagrammes Mermaid (51 + 19 réponses) | forum | **natif**. |
-| P16 | Mises à jour automatiques des plugins | forum | **Résolu** (M9, docs/PLUGINS.md) : pas de mise à jour automatique ni de catalogue ; une mise à jour s'installe à la main, et une extension qui demande une permission de plus reste arrêtée jusqu'à ce que la nouvelle liste soit relue et acceptée. Un catalogue avec mises à jour en un clic n'est pas fait : il demanderait un serveur et une signature des extensions. |
-| P17 | Comparer les instantanés de récupération | forum | **natif** : diff entre deux versions quelconques. |
-| P18 | Désactiver la recherche floue / la ralentir (debounce) | forum | **natif** : réglage « correspondance exacte » ; recherche sans debounce nécessaire car < 50 ms. |
-| P19 | Pas d'assistance Markdown dans les maths | forum | **natif**. |
-| P20 | Gros vaults lents (démarrage, indexation) | articles, forum « performance » | **natif** : cœur Rust, cache d'index persistant, indexation parallèle. Mesuré dans BENCHMARK_REPORT.md. |
-| P21 | Consommation mémoire d'Electron | articles | **natif** : Tauri + WebKitGTK système, pas de Chromium embarqué. |
-| P22 | Plugins qui ont un accès total au disque et au réseau | articles sécurité | **Résolu** (M9, ADR 0018) : chaque extension tourne dans un Web Worker sans accès au réseau ni au stockage ; lecture, écriture, éditeur et chaque hôte réseau sont des permissions accordées coffre par coffre, vérifiées à chaque appel. |
-| P23 | Licence propriétaire, code fermé | articles | **natif** : GPL-3.0. |
-| P24 | Conflits de sync qui perdent des modifications | forum (sync) | **natif** : fusion à trois voies ; en cas de conflit non fusionnable, les deux versions sont gardées dans le fichier avec marqueurs lisibles et l'historique conserve tout. |
-| P25 | Paquet Linux : AppImage/Snap/Flatpak, intégration système moyenne | forum Linux | **natif** : `.deb` + dépôt APT signé, suit thème/accent Ubuntu. |
-| P26 | Outliner (gérer les listes comme Workflowy) | forum | **natif partiel** : déplacer/indenter/replier des éléments de liste au clavier. |
-| P27 | Recherche/remplacement global | forum + plugins | **natif**. |
-| P28 | Requêtes dans le graphe (filtrer par propriété) | forum | **natif** : filtres du graphe = TQL. |
-| P29 | Pièces jointes orphelines à nettoyer | plugins de nettoyage | **natif** : commande « pièces jointes non utilisées » (déplacement vers la corbeille système). |
-| P30 | Liens cassés introuvables | plugins | **natif** : panneau « liens non résolus » avec création en un clic. |
+| P01 | Queries on notes and metadata (tables, lists) — Dataview plugin | plugin description, widely installed | **native**: TQL language (`TABLE`, `LIST`, `TASK`, `WHERE`, `SORT`, `GROUP BY`, `LIMIT`) run by the Rust core, in ```` ```tql ```` blocks. No JavaScript execution (DataviewJS): security risk. |
+| P02 | Vault-wide task management (due dates, recurrence, filters) — Tasks plugin | plugin description | **native**: task index with `📅`/`due::` dates, priority, simple recurrence, `TASK` queries. |
+| P03 | Daily notes calendar — Calendar plugin | plugin description | **native**: calendar panel, daily/weekly/monthly notes. |
+| P04 | Kanban — Kanban plugin | plugin description | **Resolved** — **native**: kanban view of a TQL query grouped by property (drag = change the property). |
+| P05 | Git versioning — Git plugin | plugin description | **native**: commit/log/diff/pull/push via the system `git` (libgit2 avoided: GPLv2 license with linking exception, compatible, but the system binary handles SSH keys better). |
+| P06 | Advanced templates — Templater plugin | plugin description | **partially native**: variables, date formats, cursor, prompts, template inclusion. **Justified**: no arbitrary JS execution in templates (security). |
+| P07 | PDF annotation | PDF annotation plugins | **native**: highlights and notes on PDFs (pdf.js, Apache-2.0) saved in a companion Markdown note, never in the PDF. |
+| P08 | Excalidraw / drawing | Excalidraw plugin | **justified (after v1)**: Canvas covers note diagrams; freehand drawing is a separate product. |
+| P09 | Paid sync | recurring complaints | **Resolved** (M8, docs/SYNC.md): native, free, E2E, self-hostable server (.deb, Docker), P2P on the local network, lossless merge. |
+| P10 | Paid Publish | recurring complaints | **native, done (M7)**: free static site export, hostable anywhere (docs/PUBLISH.md). |
+| P11 | Accents ignored in link suggestions / quick switcher (161 replies) | forum | **native**: Unicode NFD normalization + diacritic removal in all fuzzy indexes. |
+| P12 | Automatic link updates when renaming a heading or a block (80 replies) | forum | **native**. |
+| P13 | Link/embed a range of headings or blocks (73 replies) | forum | **native**: `![[Note#A..C]]`. |
+| P14 | PDF export on mobile (111 replies) | forum | **justified**: Tessella targets the Ubuntu desktop; no mobile app in v1. |
+| P15 | Size/alignment/zoom of Mermaid diagrams (51 + 19 replies) | forum | **native**. |
+| P16 | Automatic plugin updates | forum | **Resolved** (M9, docs/PLUGINS.md): no automatic updates and no catalog; an update is installed by hand, and an extension that asks for an extra permission stays stopped until the new list is reviewed and accepted. A catalog with one-click updates is not done: it would require a server and extension signing. |
+| P17 | Compare recovery snapshots | forum | **native**: diff between any two versions. |
+| P18 | Disable fuzzy search / slow it down (debounce) | forum | **native**: "Exact matching" setting; search needs no debounce because it is < 50 ms. |
+| P19 | No Markdown assistance inside math | forum | **native**. |
+| P20 | Large vaults are slow (startup, indexing) | articles, "performance" forum | **native**: Rust core, persistent index cache, parallel indexing. Measured in BENCHMARK_REPORT.md. |
+| P21 | Electron memory usage | articles | **native**: Tauri + system WebKitGTK, no embedded Chromium. |
+| P22 | Plugins with full disk and network access | security articles | **Resolved** (M9, ADR 0018): each extension runs in a Web Worker with no network or storage access; reading, writing, the editor and each network host are permissions granted vault by vault, checked on every call. |
+| P23 | Proprietary license, closed source | articles | **native**: GPL-3.0. |
+| P24 | Sync conflicts that lose changes | forum (sync) | **native**: three-way merge; on a conflict that cannot be merged, both versions are kept in the file with readable markers and the history keeps everything. |
+| P25 | Linux package: AppImage/Snap/Flatpak, mediocre system integration | Linux forum | **native**: `.deb` + signed APT repository, follows the Ubuntu theme/accent. |
+| P26 | Outliner (manage lists like Workflowy) | forum | **partially native**: move/indent/fold list items with the keyboard. |
+| P27 | Global search/replace | forum + plugins | **native**. |
+| P28 | Queries in the graph (filter by property) | forum | **native**: graph filters = TQL. |
+| P29 | Orphaned attachments to clean up | cleanup plugins | **native**: "Unused attachments" command (moved to the system trash). |
+| P30 | Broken links hard to find | plugins | **native**: "liens non résolus" (unresolved links) panel with one-click creation. |

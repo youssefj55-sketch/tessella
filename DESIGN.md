@@ -1,94 +1,95 @@
-# Règles de finition de l'interface
+# Interface finish rules
 
-Le look de Tessella est validé : structure familière à trois colonnes, Inter, accent fixe
-(#E08A5B en sombre, #A84B24 en clair), caractère actuel. Ce document fixe le niveau de
-finition. **Chaque écran, présent ou à venir, respecte ces règles et passe le contrôle
-visuel ci-dessous avant d'être déclaré fini.** Les valeurs vivent dans les variables de
-`ui/src/styles.css` (documentées dans `docs/THEMES.md`) ; aucune valeur de design n'est
-écrite en dur dans un composant.
+Tessella's look is settled: a familiar three-column structure, Inter, a fixed accent
+(#E08A5B in dark, #A84B24 in light), its current character. This document sets the level
+of finish. **Every screen, present or future, follows these rules and passes the visual
+check below before it is declared finished.** The values live in the variables of
+`ui/src/styles.css` (documented in `docs/THEMES.md`); no design value is hard-coded in a
+component.
 
-Interdits : nouvelle identité, nouveau motif, dégradé, ornement, couleur supplémentaire,
-valeur écrite en dur, copie des icônes, du CSS ou des textes d'Obsidian. La finition ne
-change aucune fonction ni aucun raccourci, et n'habille jamais un écran qui ne marche pas.
+Not allowed: a new identity, a new pattern, gradients, ornaments, extra colors,
+hard-coded values, copying Obsidian's icons, CSS or text. The finish changes no feature
+and no shortcut, and never dresses up a screen that does not work.
 
-## 1. Panneau droit
+## 1. Right panel
 
-- Aucune syntaxe brute : ni « ! », ni « #^ », ni « [[ ]] », ni extension `.md`.
-- Liens sortants : une seule entrée par fichier lié. Titre en 14 px, texte principal ;
-  dossier en 12 px, texte secondaire, sur la ligne du dessous.
-- Titres et blocs ciblés : sous-lignes indentées sous leur note (« Jalons »).
-- Images et PDF : icône de type et nom du fichier. Notes inexistantes : texte secondaire
-  et mention « À créer ».
-- Mentions liées : titre, puis extrait de 2 lignes au plus, le nom cité en graisse 600.
-  Un extrait qui ne contient que le lien est masqué.
-- Même bord gauche pour les titres, sections et messages vides. 24 px entre les
-  sections, 12 px entre les entrées. Le fond de survol couvre toute l'entrée.
-- Listes longues : 100 entrées dessinées à la fois, puis une ligne discrète « Afficher
-  100 de plus (N restants) » sur le même bord. Le compteur de la section reste le total.
-  Une liste de milliers d'entrées ralentit la frappe : elle n'est jamais dessinée en entier.
+- No raw syntax: no "!", no "#^", no "[[ ]]", no `.md` extension.
+- Outgoing links: a single entry per linked file. Title in 14 px, primary text;
+  folder in 12 px, secondary text, on the line below.
+- Targeted headings and blocks: indented sub-rows under their note ("Jalons"
+  (Milestones)).
+- Images and PDFs: type icon and file name. Missing notes: secondary text and
+  the label "To create".
+- Linked mentions: title, then an excerpt of 2 lines at most, with the cited name in
+  weight 600. An excerpt that contains only the link is hidden.
+- Same left edge for headings, sections and empty-state messages. 24 px between
+  sections, 12 px between entries. The hover background covers the whole entry.
+- Long lists: 100 entries drawn at a time, then a quiet "Show 100 more (N left)" line
+  on the same edge. The section counter stays the total.
+  A list of thousands of entries slows down typing: it is never drawn in full.
 
-## 2. Rythme de l'éditeur
+## 2. Editor rhythm
 
-- Images : 24 px au-dessus et en dessous.
-- Titre de niveau 2 : 40 px avant, 12 px après. Paragraphes : 16 px entre eux. Même
-  rythme pour les listes, tableaux, encadrés et blocs de code.
-- En aperçu en direct, une ligne vide du fichier ne double pas ces espaces et ne gêne pas
-  le curseur. Le texte du fichier n'est jamais modifié pour obtenir ce rendu.
-- Une date ou un nom court n'est pas coupé au milieu d'un lien s'il tient sur la ligne
-  suivante.
-- Aperçu en direct et Lecture ont le même rythme : aucun saut en passant de l'un à
-  l'autre.
+- Images: 24 px above and below.
+- Level 2 heading: 40 px before, 12 px after. Paragraphs: 16 px between them. Same
+  rhythm for lists, tables, callouts and code blocks.
+- In live preview, an empty line in the file does not double these spaces and does not
+  get in the way of the cursor. The file's text is never changed to get this rendering.
+- A date or a short name is not split in the middle of a link if it fits on the next
+  line.
+- Live preview and Reading have the same rhythm: no jump when switching from one to the
+  other.
 
-## 3. Mode sombre
+## 3. Dark mode
 
-- Trois niveaux : cadre #131416, éditeur #1E1F22, surfaces flottantes #2A2B30.
-- Bord de la page : blanc à 5 %. Surfaces flottantes : ombre douce et bord blanc à 8 %.
-- Texte principal #E1E2E4, texte secondaire #A8AAAF.
+- Three levels: frame #131416, editor #1E1F22, floating surfaces #2A2B30.
+- Page edge: white at 5%. Floating surfaces: soft shadow and white edge at 8%.
+- Primary text #E1E2E4, secondary text #A8AAAF.
 
-## 4. Barre du haut
+## 4. Top bar
 
-- Groupes nets : 4 px entre les icônes d'un groupe, 16 px entre les groupes.
-- Icônes au repos en texte secondaire, icône active en texte principal ; nom et
-  raccourci en infobulle.
-- Aperçu / Source / Lecture discret : fond presque invisible, seul le mode actif
-  ressort. Fenêtre étroite : un seul bouton avec menu.
-- Les onglets gardent toujours la priorité sur l'espace disponible.
+- Clear groups: 4 px between the icons of a group, 16 px between groups.
+- Idle icons in secondary text, active icon in primary text; name and
+  shortcut in a tooltip.
+- Live preview / Source / Reading kept quiet: an almost invisible background, only the
+  active mode stands out. Narrow window: a single button with a menu.
+- Tabs always keep priority over the available space.
 
-## 5. Barre latérale
+## 5. Sidebar
 
-- Le compteur d'un dossier compte tous les fichiers visibles du dossier et de ses
-  sous-dossiers ; il est masqué s'il vaut 0.
-- Quand un badge indique le type, l'extension est masquée (« Suivi » + BASE).
-- Titres longs : « … » à la fin, titre complet en infobulle.
+- A folder's counter counts all visible files in the folder and its
+  subfolders; it is hidden when it is 0.
+- When a badge shows the type, the extension is hidden ("Suivi" + BASE).
+- Long titles: "…" at the end, full title in a tooltip.
 
-## 6. Détails
+## 6. Details
 
-- Cases à cocher : contour à 3:1 au moins (#6F7177 en sombre, #8C8982 en clair).
-- Chiffres tabulaires dans les dates, compteurs et propriétés.
-- Icônes alignées optiquement, rayons imbriqués cohérents (rayon intérieur = rayon
-  extérieur − marge), barres de défilement fines et discrètes.
-- Survol en 120 ms, panneaux et menus en 200 ms, sans jamais retarder une action.
-  « Réduire les animations » est respecté.
+- Checkboxes: outline at 3:1 at least (#6F7177 in dark, #8C8982 in light).
+- Tabular figures in dates, counters and properties.
+- Optically aligned icons, consistent nested radii (inner radius = outer
+  radius − padding), thin and quiet scrollbars.
+- Hover in 120 ms, panels and menus in 200 ms, never delaying an action.
+  "Réduire les animations" (reduce animations) is respected.
 
-## 7. Même niveau partout
+## 7. Same level everywhere
 
-Recherche, palette, menus, réglages, graphe, Canvas, vues base de données, historique,
-calendrier, notifications, états vides et erreurs utilisent les mêmes composants,
-variables et espacements que l'écran principal. Aucun contrôle système brut (case,
-liste déroulante, curseur, barre de défilement par défaut) n'apparaît.
+Search, palette, menus, settings, graph, Canvas, database views, history,
+calendar, notifications, empty states and errors use the same components,
+variables and spacing as the main screen. No raw system control (checkbox,
+drop-down list, slider, default scrollbar) appears.
 
-## Contrôle visuel
+## Visual check
 
-Un écran est fini quand il passe ce contrôle :
+A screen is finished when it passes this check:
 
-1. Captures dans les deux thèmes, en 1280 × 800 et 1920 × 1080, à 100 % et 200 %
+1. Screenshots in both themes, at 1280 × 800 and 1920 × 1080, at 100% and 200%
    (`ui/e2e/polish.mjs`, `SHOT_SCALE=1|2`).
-2. Cas testés : note riche, note vide, note de 40 liens, titres très longs, dossiers
-   imbriqués, panneaux ouverts et fermés (`scripts/rich-vault.mjs`).
-3. Alignements et espacements mesurés dans l'app (`ui/e2e/measure.mjs`), pas estimés.
-4. Note sur 10 en alignement, rythme, hiérarchie, lisibilité et calme. Sous 9, le défaut
-   précis est cité, corrigé, et l'écran recapturé. Quatre passes au moins, sans gonfler
-   les notes. Les notes et défauts sont tenus dans `docs/design/POLISH.md`.
-5. Contraste WCAG AA, navigation clavier, Orca, français et anglais, aucun ralentissement
-   à la frappe et au défilement.
-6. Toute la suite de tests passe : aucune régression.
+2. Cases tested: rich note, empty note, note with 40 links, very long titles, nested
+   folders, panels open and closed (`scripts/rich-vault.mjs`).
+3. Alignments and spacing measured in the app (`ui/e2e/measure.mjs`), not estimated.
+4. Score out of 10 for alignment, rhythm, hierarchy, readability and calm. Below 9, the
+   exact defect is named, fixed, and the screen captured again. At least four passes,
+   without inflating the scores. Scores and defects are kept in `docs/design/POLISH.md`.
+5. WCAG AA contrast, keyboard navigation, Orca, French and English, no slowdown
+   while typing and scrolling.
+6. The whole test suite passes: no regression.

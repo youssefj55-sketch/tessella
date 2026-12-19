@@ -1,7 +1,7 @@
-# ADR 0007 — Synchronisation chiffrée de bout en bout
-Statut : accepté. Clé de vault dérivée d'une phrase secrète par Argon2id ; chaque objet
-(contenu de fichier) chiffré par XChaCha20-Poly1305 avec nonce aléatoire ; les chemins sont
-chiffrés aussi (le serveur ne voit que des identifiants opaques et des tailles). Serveur
-= stockage d'objets append-only + journal de versions ; il ne peut ni lire ni fusionner.
-La fusion se fait chez le client (3 voies avec l'ancêtre commun conservé dans l'historique).
-Bibliothèques RustCrypto (MIT/Apache-2.0).
+# ADR 0007 — End-to-end encrypted sync
+Status: accepted. Vault key derived from a passphrase with Argon2id; each object
+(file content) encrypted with XChaCha20-Poly1305 with a random nonce; paths are
+encrypted too (the server only sees opaque identifiers and sizes). Server
+= append-only object store + version log; it can neither read nor merge.
+Merging happens on the client (3-way, with the common ancestor kept in the history).
+RustCrypto libraries (MIT/Apache-2.0).

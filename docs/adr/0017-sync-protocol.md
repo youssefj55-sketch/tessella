@@ -1,176 +1,175 @@
-# ADR 0017 — Protocole de synchronisation : ensemble d'entrées chiffrées
+# ADR 0017 — Sync protocol: a set of encrypted entries
 
-Statut : accepté (précise l'ADR 0007).
+Status: accepted (refines ADR 0007).
 
-## Contexte
+## Context
 
-La synchronisation doit être gratuite, chiffrée de bout en bout, auto-hébergeable et
-utilisable aussi entre appareils d'un même réseau local, sans serveur. Elle ne doit
-jamais perdre une modification, même quand deux appareils modifient la même note hors
-ligne. Le serveur ne doit pouvoir ni lire, ni fusionner, ni falsifier.
+Sync must be free, end-to-end encrypted, self-hostable and
+also usable between devices on the same local network, without a server. It must
+never lose a change, even when two devices edit the same note
+offline. The server must be able neither to read, nor to merge, nor to forge.
 
-## Décision
+## Decision
 
-### Données
+### Data
 
-- Une **entrée** est une version d'un fichier du vault : chemin, versions parentes,
-  génération, empreinte du contenu, suppression oui/non, appareil, heure, puis le
-  contenu compressé (zstd).
-- Chaque entrée est chiffrée par XChaCha20-Poly1305 (nonce aléatoire de 24 octets),
-  avec son identifiant comme donnée associée.
-- L'**identifiant** d'une entrée (16 octets) est un hachage blake3 à clé du chemin, des
-  parents triés, de l'empreinte du contenu et de l'indicateur de suppression. Deux
-  appareils qui produisent la même version, par exemple la même fusion, produisent le
-  même identifiant : les fusions convergent au lieu de se répondre sans fin.
-- Le serveur ne voit que des identifiants opaques et des tailles. Les chemins, noms et
-  contenus sont chiffrés.
+- An **entry** is a version of a vault file: path, parent versions,
+  generation, content hash, deleted yes/no, device, time, then the
+  compressed content (zstd).
+- Each entry is encrypted with XChaCha20-Poly1305 (random 24-byte nonce),
+  with its identifier as associated data.
+- The **identifier** of an entry (16 bytes) is a keyed blake3 hash of the path, the
+  sorted parents, the content hash and the deletion flag. Two
+  devices that produce the same version, for example the same merge, produce the
+  same identifier: merges converge instead of answering each other endlessly.
+- The server sees only opaque identifiers and sizes. Paths, names and
+  contents are encrypted.
 
-### Ensemble croissant, sans verrou
+### A growing set, without locks
 
-- Un serveur, comme un appareil, garde un **journal en ajout seul** d'entrées. Une
-  synchronisation est l'union de deux ensembles : chacun récupère les entrées qui lui
-  manquent. Pas de verrou ni de « compare-and-swap » : deux appareils ne se bloquent
-  jamais, et le même protocole sert au serveur et au pair du réseau local.
-- Pour un chemin, les **têtes** sont les versions dont aucune autre ne descend. Une
-  seule tête : c'est le contenu du fichier. Plusieurs têtes : l'appareil les fusionne.
-  - Texte : fusion à trois voies (ancêtre commun le plus profond). Les têtes sont
-    ordonnées par identifiant, pour que tous les appareils calculent la même fusion.
-  - Fusion en conflit, ou fichier binaire : la version qui gagne (plus grand
-    identifiant) garde le chemin ; l'autre est gardée dans une **copie de conflit**,
-    dont le nom est dérivé des identifiants, donc identique sur chaque appareil.
-  - Suppression contre modification : la modification gagne.
-- Une version écrasée sur le disque passe aussi par l'historique local (ADR 0005). Le
-  journal ne perd que des versions remplacées et plus anciennes que le réglage (addendum
-  « Compactage »).
+- A server, like a device, keeps an **append-only log** of entries. A
+  sync is the union of two sets: each side fetches the entries it is
+  missing. No lock and no "compare-and-swap": two devices never block
+  each other, and the same protocol serves the server and the local network peer.
+- For a path, the **heads** are the versions that no other version descends from. A
+  single head: that is the file's content. Several heads: the device merges them.
+  - Text: three-way merge (deepest common ancestor). Heads are
+    ordered by identifier, so that all devices compute the same merge.
+  - Conflicting merge, or binary file: the winning version (largest
+    identifier) keeps the path; the other is kept in a **conflict copy**,
+    whose name is derived from the identifiers, and is therefore identical on each device.
+  - Deletion against edit: the edit wins.
+- A version overwritten on disk also goes through the local history (ADR 0005). The
+  log only loses versions that were replaced and are older than the setting (addendum
+  "Compaction").
 
-### Clés et authentification
+### Keys and authentication
 
-- Clé maîtresse = Argon2id(phrase secrète, sel de 16 octets ; 64 Mio, 3 passes). Sous-clés
-  par blake3 `derive_key` : chiffrement, identifiants, signature, étiquette réseau local.
-- Une clé Ed25519 dérivée signe chaque requête (méthode, chemin, heure à ±5 min,
-  empreinte du corps). Le serveur ne garde que la clé publique : il n'a aucun secret à
-  perdre. Rejouer une requête n'apporte rien (ajouts idempotents, lectures chiffrées).
-- Une mauvaise phrase secrète est détectée : la clé publique dérivée ne correspond pas
-  à celle du vault.
-- La création d'un vault sur un serveur peut exiger un jeton d'invitation.
+- Master key = Argon2id(passphrase, 16-byte salt; 64 MiB, 3 passes). Subkeys
+  via blake3 `derive_key`: encryption, identifiers, signing, local network tag.
+- A derived Ed25519 key signs each request (method, path, time within ±5 min,
+  body hash). The server keeps only the public key: it has no secret to
+  lose. Replaying a request achieves nothing (idempotent appends, encrypted reads).
+- A wrong passphrase is detected: the derived public key does not match
+  the vault's.
+- Creating a vault on a server can require an invite token.
 
 ### Transport
 
-- HTTP simple (`tiny_http` côté serveur, `ureq` + rustls/ring côté client, autorités de
-  certification du système). Sur Internet, le serveur se place derrière un proxy HTTPS
-  (exemple Caddy fourni). Le contenu reste chiffré même en HTTP.
-- Réseau local : chaque appareil qui l'active sert son propre journal avec le même
-  protocole et s'annonce en mDNS (`_tessella._tcp`) avec une étiquette dérivée de
-  l'identifiant du vault. Les autres vaults l'ignorent ; un pair qui ne connaît pas la
-  clé ne peut ni lire ni écrire.
+- Plain HTTP (`tiny_http` on the server side, `ureq` + rustls/ring on the client side, the system's
+  certificate authorities). On the Internet, the server sits behind an HTTPS proxy
+  (Caddy example provided). The content stays encrypted even over HTTP.
+- Local network: each device that turns it on serves its own log with the same
+  protocol and announces itself over mDNS (`_tessella._tcp`) with a tag derived from
+  the vault identifier. Other vaults ignore it; a peer that does not know the
+  key can neither read nor write.
 
-### Stockage
+### Storage
 
-- Serveur : un dossier par vault, `vault.json` et `entries.log`. Chaque enregistrement
-  porte une somme de contrôle ; une fin d'enregistrement coupée par une panne est
-  retirée au démarrage. `fsync` avant de répondre.
-- Appareil : le journal local et l'état (version appliquée par chemin, curseurs par
-  serveur) sont dans `~/.local/share/tessella/vaults/<id>/sync/`, jamais dans le vault (ADR 0008).
-  Les clés dérivées sont dans un fichier lisible par l'utilisateur seul (0600).
+- Server: one folder per vault, `vault.json` and `entries.log`. Each record
+  carries a checksum; a record end cut off by a crash is
+  removed at startup. `fsync` before replying.
+- Device: the local log and the state (applied version per path, cursors per
+  server) are in `~/.local/share/tessella/vaults/<id>/sync/`, never in the vault (ADR 0008).
+  The derived keys are in a file readable by the user only (0600).
 
-## Conséquences
+## Consequences
 
-- ~~Un renommage est une suppression suivie d'une création.~~ Remplacé en décembre 2026 :
-  voir l'addendum « Renommages ».
-- ~~Le journal grandit avec l'historique ; aucune purge n'est faite pour l'instant.~~
-  Remplacé en décembre 2026 : voir l'addendum « Compactage ».
-- Le serveur voit le nombre d'entrées, leurs tailles et l'heure des envois.
-- Une phrase secrète faible reste attaquable hors ligne par qui a le journal : l'interface
-  impose 12 caractères au moins et propose une phrase générée.
+- ~~A rename is a deletion followed by a creation.~~ Replaced in December 2026:
+  see the addendum "Renames".
+- ~~The log grows with the history; no purge is done for now.~~
+  Replaced in December 2026: see the addendum "Compaction".
+- The server sees the number of entries, their sizes and the time of uploads.
+- A weak passphrase remains open to offline attack by anyone who has the log: the interface
+  requires at least 12 characters and offers a generated passphrase.
 
-## Addendum (M8, décembre 2026)
+## Addendum (M8, December 2026)
 
-- **Code pour rejoindre** : `TSL1-` suivi, en base64url sans remplissage, de
-  l'identifiant du coffre (16 octets), du sel (16), des coûts Argon2id (3 × u32 LE), de
-  la clé publique (32), de l'adresse du serveur (UTF-8) et d'une somme blake3 de
-  4 octets. Il ne contient aucun secret ; le décodage refuse une somme fausse, des coûts
-  hors limites et des caractères de contrôle.
-- **Appareils sur le réseau local** : chaque appareil a un identifiant aléatoire de
-  8 octets, gardé dans son état. Il sert son journal sur un port choisi par le système et
-  s'annonce en mDNS (instance = identifiant, TXT `v=1` et l'étiquette du coffre). Chaque
-  pair trouvé devient un remote `lan:<id>` avec son propre curseur.
-- **Suppressions massives** : une erreur dédiée (`mass_delete`, avec le nombre de
-  fichiers manquants et le total) ; elle est vérifiée avant que la moindre entrée soit
-  écrite. L'interface la présente comme une confirmation.
-- **Mémoire** : l'analyse du disque scelle et stocke les nouvelles entrées par lots de
-  8 Mio de texte clair au lieu de tout garder ; sur 100 000 notes, la mémoire du premier
-  envoi passe de 942 Mo à 344 Mo (serveur et deux appareils dans un même processus) et
-  sa durée de 35 s à 12 s.
-- **Emplacement réel de l'état d'un appareil** :
-  `$XDG_DATA_HOME/tessella/vaults/<id du coffre>/sync/` (et non `…/tessella/sync/`).
-- **Serveur** : options `--data`, `--listen`, `--workers`, `--ping` (vérification de
-  santé), arrêt propre sur SIGINT/SIGTERM, image Docker non root, unité systemd durcie
-  avec utilisateur dynamique, paquet `tessella-sync-server` séparé de l'application.
+- **Join code**: `TSL1-` followed, in base64url without padding, by
+  the vault identifier (16 bytes), the salt (16), the Argon2id costs (3 × u32 LE), the
+  public key (32), the server address (UTF-8) and a 4-byte blake3
+  checksum. It contains no secret; decoding rejects a wrong checksum, costs
+  out of bounds and control characters.
+- **Devices on the local network**: each device has a random 8-byte
+  identifier, kept in its state. It serves its log on a port chosen by the system and
+  announces itself over mDNS (instance = identifier, TXT `v=1` and the vault tag). Each
+  peer found becomes a remote `lan:<id>` with its own cursor.
+- **Mass deletions**: a dedicated error (`mass_delete`, with the number of
+  missing files and the total); it is checked before a single entry is
+  written. The interface presents it as a confirmation.
+- **Memory**: the disk scan seals and stores new entries in batches of
+  8 MiB of plaintext instead of keeping everything; on 100,000 notes, the memory of the first
+  upload goes from 942 MB to 344 MB (server and two devices in one process) and
+  its duration from 35 s to 12 s.
+- **Actual location of a device's state**:
+  `$XDG_DATA_HOME/tessella/vaults/<id du coffre>/sync/` (and not `…/tessella/sync/`).
+- **Server**: options `--data`, `--listen`, `--workers`, `--ping` (health
+  check), clean shutdown on SIGINT/SIGTERM, non-root Docker image, hardened systemd unit
+  with a dynamic user, `tessella-sync-server` package separate from the application.
 
-## Addendum (décembre 2026) : renommages, compactage, horloges, réseau local
+## Addendum (December 2026): renames, compaction, clocks, local network
 
-### Renommages
+### Renames
 
-- Un renommage ou un déplacement est **une seule entrée** : la suppression de l'ancien
-  chemin porte le champ `moved` (le nouveau chemin), et le nouveau fichier descend de la
-  dernière version de l'ancien. L'identifiant d'une entrée n'inclut `moved` que s'il est
-  présent : les identifiants des autres entrées ne changent pas.
-- Détection : d'abord les déplacements signalés par l'application (fichier ou dossier,
-  même s'il a été modifié ensuite), puis, pour ceux faits hors de l'application, par
-  contenu identique (seuls les fichiers dont la taille manque sont lus ; une paire n'est
-  retenue que si elle est unique des deux côtés). Un dossier déplacé n'est plus compté
-  comme une suppression massive.
-- Application : l'autre appareil fait un vrai `rename` (le fichier garde son inode) quand
-  l'ancien fichier est intact et le nouveau chemin libre ; sinon il écrit le nouveau
-  fichier et supprime l'ancien comme avant.
-- Renommage contre modification simultanée : la modification faite à l'ancien chemin
-  suit le fichier (fusion à trois voies au nouveau chemin) ; si la fusion est en
-  conflit, l'autre texte est gardé dans une copie de conflit à côté du nouveau chemin.
-  Tests : `a_rename_travels_as_a_rename`, `an_edit_at_the_old_path_follows_a_rename_made_elsewhere`,
+- A rename or a move is **a single entry**: the deletion of the old
+  path carries the `moved` field (the new path), and the new file descends from the
+  last version of the old one. An entry's identifier includes `moved` only if it is
+  present: the identifiers of other entries do not change.
+- Detection: first the moves reported by the application (file or folder,
+  even if it was edited afterwards), then, for those made outside the application, by
+  identical content (only files with the size of a missing file are read; a pair is
+  kept only if it is unique on both sides). A moved folder is no longer counted
+  as a mass deletion.
+- Applying: the other device does a real `rename` (the file keeps its inode) when
+  the old file is intact and the new path is free; otherwise it writes the new
+  file and deletes the old one as before.
+- Rename against a simultaneous edit: the edit made at the old path
+  follows the file (three-way merge at the new path); if the merge
+  conflicts, the other text is kept in a conflict copy next to the new path.
+  Tests: `a_rename_travels_as_a_rename`, `an_edit_at_the_old_path_follows_a_rename_made_elsewhere`,
   `a_rename_against_a_clashing_edit_keeps_both_texts_at_the_new_path`,
   `moving_a_large_folder_is_not_a_mass_deletion`.
-- **Compatibilité** : un appareil 0.1.x ne sait pas lire ces entrées (son calcul
-  d'identifiant diffère) ; il les compte comme illisibles et les ignore. Il voit le
-  nouveau fichier, mais garde l'ancien. Une fois mis à jour, l'état d'un appareil passe au
-  format 2 et relit une fois tout le journal de chaque remote (curseurs de lecture remis
-  à zéro ; ce qu'il a déjà ne change rien). Il faut donc mettre à jour tous les appareils.
+- **Compatibility**: a 0.1.x device cannot read these entries (its identifier
+  computation differs); it counts them as unreadable and ignores them. It sees the
+  new file, but keeps the old one. Once updated, a device's state moves to
+  format 2 and rereads each remote's whole log once (read cursors reset
+  to zero; what it already has changes nothing). All devices must therefore be updated.
 
-### Compactage
+### Compaction
 
-- Le journal garde des **numéros d'ordre stables** : un fichier `entries.seq` à côté du
-  journal donne le numéro de chaque enregistrement gardé par le dernier compactage ; les
-  curseurs des autres appareils restent valides. Écriture : nouveau journal et nouveau
-  fichier de numéros à côté, `fsync`, renommage du fichier de numéros puis du journal,
-  `fsync` du dossier. Un fichier de numéros qui ne correspond pas au journal (panne entre
-  les deux renommages) est ignoré.
-- Un appareil retire une version seulement si : elle a une version plus récente, ce
-  n'est pas la version écrite sur son disque, son chemin n'a pas de versions concurrentes
-  à fusionner, elle est plus ancienne que le réglage, et toutes les versions dont elle
-  descend partent aussi. **La dernière version de chaque fichier reste toujours.**
-- Réglage « Garder les versions remplacées » : 30, 90 (défaut), 365 jours ou toujours.
-  Compactage au plus une fois par jour, après un cycle réussi. L'historique local des
-  fichiers (ADR 0005) n'est pas touché : c'est lui, et non le journal de synchro, qui sert
-  à restaurer une ancienne version.
-- Serveur : `POST /v1/vaults/{id}/forget` (signé), corps = identifiants de 16 octets ;
-  le serveur retire ces entrées en gardant les numéros. Un appareil sur le réseau local
-  refuse cette requête (il compacte lui-même son journal). Les identifiants à envoyer
-  attendent dans `forget.pending` jusqu'à ce que le serveur réponde ; un serveur 0.1.x
-  répond 404 et garde tout.
-- Limites : une modification faite sur un appareil resté hors ligne plus longtemps que
-  le réglage, sur une version déjà retirée ailleurs, n'a plus d'ancêtre commun : elle
-  donne une copie de conflit au lieu d'une fusion (rien n'est perdu). Un nouvel appareil
-  du réseau local qui n'a jamais compacté peut renvoyer des versions retirées ; le
-  compactage suivant les retire de nouveau.
+- The log keeps **stable sequence numbers**: an `entries.seq` file next to the
+  log gives the number of each record kept by the last compaction; the
+  cursors of other devices stay valid. Writing: new log and new
+  numbers file alongside, `fsync`, rename of the numbers file then of the log,
+  `fsync` of the folder. A numbers file that does not match the log (crash between
+  the two renames) is ignored.
+- A device removes a version only if: it has a newer version, it is
+  not the version written on its disk, its path has no concurrent versions
+  to merge, it is older than the setting, and all the versions it
+  descends from are removed too. **The latest version of each file always stays.**
+- "Keep replaced versions" setting: 30, 90 (default), 365 days or forever.
+  Compaction at most once a day, after a successful cycle. The local file history
+  (ADR 0005) is not touched: it is that history, not the sync log, that is used
+  to restore an old version.
+- Server: `POST /v1/vaults/{id}/forget` (signed), body = 16-byte identifiers;
+  the server removes these entries while keeping the numbers. A device on the local network
+  refuses this request (it compacts its own log). The identifiers to send
+  wait in `forget.pending` until the server replies; a 0.1.x server
+  replies 404 and keeps everything.
+- Limits: an edit made on a device that stayed offline longer than
+  the setting, on a version already removed elsewhere, no longer has a common ancestor: it
+  produces a conflict copy instead of a merge (nothing is lost). A new device
+  on the local network that has never compacted can send back removed versions; the
+  next compaction removes them again.
 
-### Horloges et réseau local
+### Clocks and local network
 
-- Le serveur envoie son heure (`X-Tessella-Time`) dans chaque réponse. Quand il refuse
-  une requête parce que l'horloge de l'appareil a plus de 5 minutes d'écart, l'appareil
-  signe de nouveau une fois avec l'heure du serveur, et garde ce décalage pour ce
-  serveur. Une horloge fausse de plusieurs heures n'empêche plus la synchro
+- The server sends its time (`X-Tessella-Time`) in each response. When it refuses
+  a request because the device's clock is more than 5 minutes off, the device
+  signs again once with the server's time, and keeps this offset for that
+  server. A clock wrong by several hours no longer prevents sync
   (`a_clock_hours_off_still_syncs`).
-- Les pairs du réseau local sont joints **sans le proxy du système**. Avant, un proxy
-  défini par `HTTPS_PROXY` recevait aussi ces requêtes ; c'était la cause des échecs
-  intermittents du test `devices_sync_directly_over_the_local_network` (le proxy de la
-  machine de test refusait l'adresse), corrigée et vérifiée par 100 passages consécutifs.
-
+- Local network peers are reached **without the system proxy**. Before, a proxy
+  set by `HTTPS_PROXY` also received these requests; this was the cause of the
+  intermittent failures of the test `devices_sync_directly_over_the_local_network` (the proxy of the
+  test machine refused the address), fixed and verified by 100 consecutive runs.

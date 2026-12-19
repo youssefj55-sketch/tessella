@@ -1,60 +1,60 @@
-# Synchroniser un coffre
+# Syncing a vault
 
-La synchronisation garde un coffre (vault) identique sur plusieurs appareils. Elle est gratuite,
-chiffrée de bout en bout et ne demande aucun compte :
+Sync keeps a vault identical across several devices. It is free,
+end-to-end encrypted and requires no account:
 
-- **par un serveur** que vous hébergez vous-même (binaire, paquet .deb ou image Docker) ;
-- **directement sur le réseau local**, d'appareil à appareil, sans aucun serveur ;
-- ou les deux à la fois.
+- **through a server** that you host yourself (binary, .deb package or Docker image);
+- **directly on the local network**, from device to device, with no server at all;
+- or both at once.
 
-Le détail du protocole est dans l'ADR 0017.
+The protocol details are in ADR 0017.
 
-## Ce que voit qui que ce soit d'autre que vous
+## What anyone other than you sees
 
-Chaque appareil chiffre tout avant d'envoyer quoi que ce soit, avec une clé tirée d'une
-phrase secrète qui ne quitte jamais l'appareil (Argon2id, puis XChaCha20-Poly1305).
+Each device encrypts everything before sending anything, with a key derived from a
+passphrase that never leaves the device (Argon2id, then XChaCha20-Poly1305).
 
-| | Le serveur | Un pair du réseau local sans la phrase | Un appareil du coffre |
+| | The server | A local network peer without the passphrase | A device of the vault |
 |---|---|---|---|
-| Contenu des notes | non | non | oui |
-| Noms et dossiers des fichiers | non | non | oui |
-| Phrase secrète | non | non | non (seulement la clé dérivée) |
-| Nombre d'entrées, leur taille, l'heure des envois | oui | oui, s'il interroge l'appareil | oui |
+| Note contents | no | no | yes |
+| File and folder names | no | no | yes |
+| Passphrase | no | no | no (only the derived key) |
+| Number of entries, their size, the time of uploads | yes | yes, if it queries the device | yes |
 
-Le serveur ne garde que la clé publique qui vérifie les requêtes : il n'a aucun secret à
-perdre. Un pair qui ne connaît pas la phrase secrète ne peut ni lire ni écrire. Les
-dossiers cachés du coffre (`.git`, `.obsidian`, `.trash`…) ne sont jamais synchronisés.
+The server keeps only the public key that verifies requests: it has no secret to
+lose. A peer that does not know the passphrase can neither read nor write. The
+hidden folders of the vault (`.git`, `.obsidian`, `.trash`…) are never synced.
 
-**Si la phrase secrète est perdue, les notes restent sur vos appareils, mais personne ne
-peut plus en ajouter un nouveau.** Gardez-la dans un gestionnaire de mots de passe.
+**If the passphrase is lost, the notes stay on your devices, but no one
+can add a new device any more.** Keep it in a password manager.
 
-## Mettre en place
+## Setting up
 
-### Premier appareil
+### First device
 
-Panneau **Synchro** (barre latérale gauche, ou l'indicateur de la barre d'état) →
-**Activer la synchro pour ce coffre** :
+**Sync** panel (left sidebar, or the status bar indicator) →
+**Set up sync for this vault**:
 
-- **Nom de cet appareil** : il apparaît dans les copies de conflit et l'historique.
-- **Phrase secrète** : une phrase de 24 caractères aléatoires est proposée (environ
-  119 bits). Vous pouvez la remplacer ; 12 caractères au minimum.
-- **Adresse du serveur** (facultatif) : son adresse, par exemple `notes.exemple.org`. Sans serveur,
-  la synchronisation passe seulement par le réseau local.
-- **Code d'invitation du serveur** : demandé si le serveur l'exige (`TESSELLA_INVITE`).
-- **Réseau local** : coché par défaut.
+- **Name of this device**: it appears in conflict copies and in the history.
+- **Passphrase**: a passphrase of 24 random characters is suggested (about
+  119 bits). You can replace it; 12 characters minimum.
+- **Server address** (optional): its address, for example `notes.exemple.org`. Without a server,
+  sync goes through the local network only.
+- **Invite code of the server**: asked for if the server requires it (`TESSELLA_INVITE`).
+- **Sync with this vault's devices on the local network**: checked by default.
 
-### Appareils suivants
+### Further devices
 
-Sur le premier appareil, le panneau affiche un **code pour rejoindre** (`TSL1-…`) avec un
-bouton Copier. Il contient l'identifiant du coffre, les paramètres de dérivation de clé,
-la clé publique et l'adresse du serveur, **mais pas la phrase secrète** : il peut passer
-par un canal non chiffré.
+On the first device, the panel shows a **join code** (`TSL1-…`) with a
+Copy button. It contains the vault identifier, the key derivation parameters,
+the public key and the server address, **but not the passphrase**: it can go
+through an unencrypted channel.
 
-Sur le nouvel appareil, ouvrez le dossier qui recevra le coffre (vide ou déjà rempli),
-puis **Rejoindre un coffre depuis un autre appareil** : collez le code et tapez la phrase secrète. Une mauvaise
-phrase est refusée avant tout échange de notes.
+On the new device, open the folder that will receive the vault (empty or already filled),
+then **Join a vault from another device**: paste the code and type the passphrase. A wrong
+passphrase is refused before any notes are exchanged.
 
-En ligne de commande (machine sans écran, script) :
+From the command line (headless machine, script):
 
 ```sh
 tessella sync code ~/Notes                       # sur un appareil déjà synchronisé
@@ -64,46 +64,46 @@ tessella sync now ~/Notes --lan 5                # en cherchant aussi des pairs 
 tessella sync status ~/Notes
 ```
 
-## Quand la synchronisation tourne
+## When sync runs
 
-Quand un coffre synchronisé est ouvert : au démarrage, 3 secondes après chaque
-modification, à intervalle régulier (toutes les minutes par défaut ; 5, 15 ou 60 min au choix) et à la
-demande (**Synchroniser maintenant**, ou la commande du même nom). L'indicateur de la
-barre d'état montre l'état : à jour, en cours, erreur.
+When a synced vault is open: at startup, 3 seconds after each
+change, at a regular interval (every minute by default; 5, 15 or 60 min to choose from) and on
+request (**Sync now**, or the command of the same name). The status
+bar indicator shows the state: up to date, in progress, error.
 
-## Conflits et pertes de données
+## Conflicts and data loss
 
-La synchronisation ne perd jamais de texte :
+Sync never loses text:
 
-- deux appareils modifient la même note : les deux modifications sont **fusionnées** ligne
-  à ligne quand elles ne se recouvrent pas ;
-- elles se recouvrent : la version de l'autre appareil est gardée à côté, sous
-  `Note (conflict appareil a1b2c3).md`, et le panneau liste ces copies ;
-- un appareil supprime une note que l'autre modifie : **la modification l'emporte**, la
-  note revient ;
-- chaque version écrite par la synchronisation entre dans l'historique de la note, ainsi
-  que la version locale qu'elle remplace (« avant synchro »), et se restaure en un clic ;
-- **garde contre les suppressions massives** : un cycle qui supprimerait plus de la moitié
-  du coffre (20 fichiers ou plus) s'arrête sans rien changer et le panneau demande
-  confirmation (`--allow-mass-delete` en ligne de commande). Un disque démonté ou un
-  dossier vidé par erreur ne se propage donc pas.
+- two devices edit the same note: the two changes are **merged** line
+  by line when they do not overlap;
+- they overlap: the other device's version is kept alongside, as
+  `Note (conflict appareil a1b2c3).md`, and the panel lists these copies;
+- one device deletes a note that the other edits: **the edit wins**, the
+  note comes back;
+- each version written by sync goes into the note's history, as does
+  the local version it replaces ("avant synchro" (before sync)), and can be restored in one click;
+- **guard against mass deletions**: a cycle that would delete more than half
+  of the vault (20 files or more) stops without changing anything and the panel asks for
+  confirmation (`--allow-mass-delete` on the command line). An unmounted disk or a
+  folder emptied by mistake therefore does not spread.
 
-Un renommage est une suppression suivie d'une création.
+A rename is a deletion followed by a creation.
 
-## Réseau local
+## Local network
 
-Chaque appareil qui l'active sert son propre journal chiffré et s'annonce en mDNS
-(`_tessella._tcp`) avec une étiquette tirée de la clé du coffre : les appareils d'autres
-coffres l'ignorent. Le trafic est en HTTP simple, ce qui suffit, puisque tout est chiffré
-et chaque requête signée. Le pare-feu doit laisser passer le mDNS (UDP 5353) et un port
-TCP choisi au hasard par l'application.
+Each device that turns it on serves its own encrypted log and announces itself over mDNS
+(`_tessella._tcp`) with a tag derived from the vault key: devices of other
+vaults ignore it. The traffic is plain HTTP, which is enough, since everything is encrypted
+and each request is signed. The firewall must let through mDNS (UDP 5353) and a
+TCP port chosen at random by the application.
 
-## Héberger un serveur
+## Hosting a server
 
-Le serveur ne déchiffre rien et n'a besoin que de place disque : environ la taille du
-coffre une fois compressé, plus l'historique (le journal ne se purge pas pour l'instant).
+The server decrypts nothing and needs only disk space: about the size of the
+vault once compressed, plus the history (the log is not purged for now).
 
-### Paquet Ubuntu
+### Ubuntu package
 
 ```sh
 sudo apt install ./tessella-sync-server_0.1.0_amd64.deb
@@ -112,15 +112,15 @@ echo 'TESSELLA_INVITE=un-code-que-vous-choisissez' | sudo tee /etc/tessella-sync
 sudo systemctl enable --now tessella-sync-server
 ```
 
-Le service écoute sur `127.0.0.1:8080`, tourne sous un utilisateur dynamique sans
-privilèges, et garde ses données dans `/var/lib/tessella-sync`. Mettez devant un proxy
-HTTPS (Caddy, nginx). `man tessella-sync-server` détaille les options.
+The service listens on `127.0.0.1:8080`, runs under a dynamic user without
+privileges, and keeps its data in `/var/lib/tessella-sync`. Put an HTTPS proxy
+in front of it (Caddy, nginx). `man tessella-sync-server` details the options.
 
 ### Docker
 
-`packaging/sync-server/` contient un `Dockerfile` (image d'environ 120 Mo, utilisateur
-non root, vérification de santé) et un `compose.yaml` avec Caddy, qui obtient seul un
-certificat HTTPS :
+`packaging/sync-server/` contains a `Dockerfile` (image of about 120 MB, non-root
+user, health check) and a `compose.yaml` with Caddy, which obtains an HTTPS
+certificate on its own:
 
 ```sh
 cd packaging/sync-server
@@ -129,24 +129,24 @@ echo 'TESSELLA_INVITE=un-code-que-vous-choisissez' > .env
 docker compose up -d
 ```
 
-### Sans invitation
+### Without an invite
 
-Sans `TESSELLA_INVITE`, toute personne qui joint le serveur peut y créer un coffre (sans
-pouvoir lire les autres). Le serveur l'écrit au démarrage. Sur Internet, mettez une
-invitation.
+Without `TESSELLA_INVITE`, anyone who reaches the server can create a vault on it (without
+being able to read the others). The server says so at startup. On the Internet, set an
+invite.
 
-## Performances mesurées
+## Measured performance
 
-`tessella-bench sync VAULT` : un serveur et deux appareils dans le même processus, sur
-la même machine (conteneur Linux, disque local). Chiffres de `bench-results/sync-*.json`.
+`tessella-bench sync VAULT`: a server and two devices in the same process, on
+the same machine (Linux container, local disk). Figures from `bench-results/sync-*.json`.
 
-| Notes | Premier envoi | Premier téléchargement | Cycle sans changement | Une modification jusqu'à l'autre appareil | Journal | Mémoire (serveur + 2 appareils) |
+| Notes | First upload | First download | Cycle with no change | One change to the other device | Log | Memory (server + 2 devices) |
 |---|---|---|---|---|---|---|
-| 1 000 | 0,12 s | 1,0 s | 6 ms | 59 ms | 2,2 Mo | 28 Mo |
-| 10 000 | 1,5 s | 11,9 s | 40 ms | 85 ms | 22 Mo | 127 Mo |
-| 100 000 | 11,8 s | 62,7 s | 312 ms | 620 ms | 223 Mo | 344 Mo |
+| 1,000 | 0.12 s | 1.0 s | 6 ms | 59 ms | 2.2 MB | 28 MB |
+| 10,000 | 1.5 s | 11.9 s | 40 ms | 85 ms | 22 MB | 127 MB |
+| 100,000 | 11.8 s | 62.7 s | 312 ms | 620 ms | 223 MB | 344 MB |
 
-Le premier téléchargement est le plus lent : chaque note est écrite de façon atomique et
-forcée sur le disque (`fsync`), pour qu'une coupure de courant ne laisse jamais une note
-à moitié écrite. Le temps de la dérivation de clé (Argon2id, environ 0,15 s) n'est payé
-qu'une fois par appareil.
+The first download is the slowest: each note is written atomically and
+forced to disk (`fsync`), so that a power cut never leaves a note
+half written. The time of key derivation (Argon2id, about 0.15 s) is paid
+only once per device.

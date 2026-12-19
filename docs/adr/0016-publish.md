@@ -1,72 +1,72 @@
-# ADR 0016 : publication en site statique
+# ADR 0016: publishing as a static site
 
-Statut : accepté.
+Status: accepted.
 
-## Contexte
+## Context
 
-La publication de notes sur le web est un service payant chez Obsidian, et une plainte
-récurrente (PAIN_POINTS P10). FEATURES F101 vise un export gratuit en site statique,
-avec liens résolus, graphe et recherche côté lecteur. Contraintes propres à Tessella :
-aucune donnée ne sort sans le vouloir (un vault mêle souvent notes publiques et
-privées), aucune requête réseau, un site qui marche aussi ouvert depuis un dossier, et la
-salle blanche (ADR 0002) : la mise en page et le script du site sont conçus ici.
+Publishing notes on the web is a paid service at Obsidian, and a recurring
+complaint (PAIN_POINTS P10). FEATURES F101 targets a free static-site export,
+with resolved links, graph and reader-side search. Constraints specific to Tessella:
+no data leaves without intent (a vault often mixes public and private
+notes), no network requests, a site that also works when opened from a folder, and the
+clean room (ADR 0002): the site's layout and script are designed here.
 
-## Décision
+## Decision
 
-- **Sélection prudente par défaut** : seules les notes avec `publish: true` sont
-  publiées ; « toutes » exclut encore `publish: false` ; un filtre en syntaxe de
-  recherche réduit la sélection. L'aperçu du nombre de notes précède tout export.
-- **Le résolveur décide de ce qui sort.** Le rendu réutilise `render::render` (le même
-  que le mode lecture) avec un résolveur qui refuse les notes non publiées, les Canvas et
-  les `.base`. Un lien refusé devient un `<span>` sans adresse ni nom de cible ; une
-  intégration refusée n'est pas lue. Seules les pièces jointes réellement affichées sont
-  copiées. Les liens retour, le graphe et les pages d'étiquettes ne comptent que les
-  notes publiées. Un test vérifie qu'un secret d'une note exclue n'apparaît dans aucun
-  fichier du site.
-- **Requêtes exécutées à l'export** : les blocs `tql` sont remplacés par leur résultat,
-  restreint aux notes publiées ; le site ne contient ni moteur de requêtes ni index.
-- **Adresses** : une note `a/b.md` devient `a/b.html`, les pièces jointes gardent leur
-  chemin ; les noms réservés (`index`, `notes`, `graph`, `404`, `_site/`, `tags/`…) et les
-  collisions sans tenir compte de la casse reçoivent un suffixe `-2`, `-3` ; un dossier
-  du vault sous un dossier réservé est déplacé (`tags-2/`). Toutes les URL sont
-  relatives, donc le site marche dans un sous-dossier, sur un domaine ou depuis
+- **Cautious selection by default**: only notes with `publish: true` are
+  published; "every note" still excludes `publish: false`; a filter in search
+  syntax narrows the selection. The preview of the number of notes comes before any export.
+- **The resolver decides what goes out.** Rendering reuses `render::render` (the same
+  one as reading mode) with a resolver that refuses unpublished notes, Canvas files and
+  `.base` files. A refused link becomes a `<span>` with no address or target name; a
+  refused embed is not read. Only attachments that are actually shown are
+  copied. Backlinks, the graph and tag pages count only
+  published notes. A test checks that a secret from an excluded note appears in no
+  file of the site.
+- **Queries run at export time**: `tql` blocks are replaced by their result,
+  restricted to published notes; the site contains neither a query engine nor an index.
+- **Addresses**: a note `a/b.md` becomes `a/b.html`, attachments keep their
+  path; reserved names (`index`, `notes`, `graph`, `404`, `_site/`, `tags/`…) and
+  case-insensitive collisions get a `-2`, `-3` suffix; a vault folder
+  under a reserved folder is moved (`tags-2/`). All URLs are
+  relative, so the site works in a subfolder, on a domain or from
   `file://`.
-- **Scripts classiques, pas de modules ni de fetch** : les navigateurs refusent modules
-  et fetch en `file://`. Le script du site (`ui/src/site`, 24 Kio) et les données
-  (`nav-data.js`, `search-data.js`, `graph-data.js`, index de mots) sont des fichiers
-  `<script>` chargés à la demande. KaTeX, Mermaid et la coloration (grammaires de
-  CodeMirror, réutilisées de l'éditeur) ne sont chargés que par les pages qui en ont
-  besoin. Les pages restent lisibles sans JavaScript.
-- **Aucune requête extérieure** : une Content-Security-Policy dans chaque page
-  n'autorise que `'self'` ; les polices de KaTeX sont incluses (WOFF2 seulement).
-  `_site/LICENSES.txt` reprend la licence de chaque paquet inclus, relevée par le
-  script de construction à partir des modules réellement empaquetés.
-- **Recherche des grands sites** : le texte de recherche est limité à 40 Mo pour tout le
-  site. Au-delà, chaque note garde son début (au moins 400 caractères ; titres et
-  intertitres toujours complets) et un **index de mots** couvre la suite : un fichier par
-  paire de premiers caractères (`_site/words/<hex>.js`), numéros de notes en différences
-  base 36, chargé seulement pour les mots tapés. Le début d'une note se cherche par
-  sous-chaîne, la suite par début de mot.
-- **Dossier de sortie sûr** : jamais dans le vault ni autour de lui ; un dossier existant
-  n'est remplacé que s'il est vide ou porte le marqueur `.tessella-site`. Le site est
-  écrit à côté (`.<nom>.tessella-new-<pid>`) puis échangé par renommages : un export
-  interrompu laisse l'ancien site intact.
-- **Déterministe et parallèle** : rendu des pages en parallèle (rayon) et écrit au fil de
-  l'eau, résultat trié ; deux exports du même vault sont identiques octet par octet.
-- **Deux entrées** : la fenêtre « Publier en site statique » (options gardées dans les
-  réglages du vault, hors du vault, ADR 0008) et `tessella publish` en ligne de commande,
-  qui n'écrit pas de cache. « Ouvrir le site » passe par une commande Rust qui n'ouvre
-  que l'`index.html` d'un dossier portant le marqueur.
+- **Classic scripts, no modules or fetch**: browsers refuse modules
+  and fetch over `file://`. The site script (`ui/src/site`, 24 KiB) and the data
+  (`nav-data.js`, `search-data.js`, `graph-data.js`, word index) are
+  `<script>` files loaded on demand. KaTeX, Mermaid and highlighting (CodeMirror
+  grammars, reused from the editor) are loaded only by the pages that need
+  them. Pages stay readable without JavaScript.
+- **No outside requests**: a Content-Security-Policy in each page
+  allows only `'self'`; KaTeX fonts are included (WOFF2 only).
+  `_site/LICENSES.txt` contains the license of each included package, collected by the
+  build script from the modules actually bundled.
+- **Search on large sites**: the search text is limited to 40 MB for the whole
+  site. Beyond that, each note keeps its beginning (at least 400 characters; titles and
+  headings always complete) and a **word index** covers the rest: one file per
+  pair of first characters (`_site/words/<hex>.js`), note numbers as base-36
+  differences, loaded only for the words typed. The beginning of a note is searched by
+  substring, the rest by word start.
+- **Safe output folder**: never in the vault or around it; an existing folder
+  is replaced only if it is empty or carries the `.tessella-site` marker. The site is
+  written next to it (`.<nom>.tessella-new-<pid>`) and then swapped in by renames: an
+  interrupted export leaves the old site intact.
+- **Deterministic and parallel**: pages are rendered in parallel (rayon) and written as
+  they come, with sorted output; two exports of the same vault are identical byte for byte.
+- **Two entry points**: the "Publish as a static site" window (options kept in the
+  vault settings, outside the vault, ADR 0008) and `tessella publish` on the command line,
+  which writes no cache. "Open the site" goes through a Rust command that opens
+  only the `index.html` of a folder carrying the marker.
 
-## Conséquences
+## Consequences
 
-- Mermaid pèse 5,3 Mio et la coloration 1,5 Mio : chaque site fait au moins 7,7 Mo, mais
-  le lecteur ne télécharge ces fichiers que sur les pages qui en contiennent. Les
-  scripts sont intégrés au binaire à la compilation (`build.rs`).
-- La recherche du site trouve la suite des longues notes par début de mot seulement, et
-  seulement sur les sites de plus de 40 Mo de texte (rapport d'export et fenêtre le
-  disent).
-- Sur 100 000 notes, l'arbre des dossiers charge 5,3 Mo de données après l'affichage de
-  la page (le texte est affiché avant). Un découpage par dossier reste possible.
-- Pas de thème personnalisé ni de domaine géré : le site est un dossier, l'hébergement
-  reste au choix de l'utilisateur (docs/PUBLISH.md).
+- Mermaid weighs 5.3 MiB and highlighting 1.5 MiB: each site is at least 7.7 MB, but
+  the reader downloads these files only on the pages that contain them. The
+  scripts are embedded in the binary at compile time (`build.rs`).
+- Site search finds the rest of long notes by word start only, and
+  only on sites with more than 40 MB of text (the export report and the window
+  say so).
+- On 100,000 notes, the folder tree loads 5.3 MB of data after the page is
+  displayed (the text is displayed first). Splitting it by folder remains possible.
+- No custom theme or managed domain: the site is a folder, and hosting
+  is the user's choice (docs/PUBLISH.md).
