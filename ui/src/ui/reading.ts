@@ -5,6 +5,7 @@
 import { LanguageDescription } from "@codemirror/language";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import { renderQueryBlock, type QueryHost } from "./tql";
+import { t } from "../i18n";
 import { foldableCallouts } from "../editor/blockpreview";
 import { isPluginLang } from "../plugins/blocks";
 import { zoomable } from "./zoompan";
@@ -48,9 +49,27 @@ export function markRhythm(root: HTMLElement): void {
   for (const a of root.querySelectorAll<HTMLElement>("a.internal-link, a.external-link")) if ((a.textContent ?? "").length <= KEEP_WHOLE) a.classList.add("keep-whole");
 }
 
+/**
+ * A code block wider than its box scrolls sideways: it takes the keyboard
+ * focus, so that the arrow keys can scroll it too. Checked once laid out.
+ */
+function scrollableByKeyboard(root: HTMLElement): void {
+  const blocks = root.querySelectorAll<HTMLElement>("pre");
+  if (!blocks.length) return;
+  requestAnimationFrame(() => {
+    for (const pre of blocks) {
+      if (pre.scrollWidth > pre.clientWidth + 1 && !pre.hasAttribute("tabindex")) {
+        pre.tabIndex = 0;
+        pre.setAttribute("aria-label", t("reading.codeBlock"));
+      }
+    }
+  });
+}
+
 export async function enhanceReading(root: HTMLElement, queries?: QueryHost): Promise<void> {
   markRhythm(root);
   foldableCallouts(root);
+  scrollableByKeyboard(root);
   // A task's box is named by its text, for screen readers.
   for (const box of root.querySelectorAll<HTMLInputElement>("input.task-box:not([aria-label])")) {
     const text = (box.closest("li")?.textContent ?? "").trim().replace(/\s+/g, " ");

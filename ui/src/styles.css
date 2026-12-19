@@ -1201,6 +1201,19 @@ pre.search-help {
   vertical-align: middle;
 }
 
+/* On a selected row or tab the badge sits on the selection alone: its own
+   fill on top of it would leave its text too faint to read. */
+.tab[aria-selected="true"] .tree-ext,
+li[aria-selected="true"] > .tree-row .tree-ext {
+  background: transparent;
+}
+
+/* A code block that scrolls sideways takes the focus: show it. */
+.reading pre[tabindex]:focus-visible {
+  outline: var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
 .tree-ext {
   font-size: var(--ui-micro);
   font-weight: var(--weight-medium);

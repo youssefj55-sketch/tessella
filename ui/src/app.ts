@@ -301,6 +301,7 @@ export class App implements NoteHost, PanelHost {
   private explorer!: Explorer;
   private search!: SearchPanel;
   private left!: Sidebar;
+  private pageRoom: ResizeObserver | null = null;
   private right!: Sidebar;
   private listingTimer: ReturnType<typeof setTimeout> | null = null;
   private git!: GitPanel;
@@ -1303,8 +1304,38 @@ export class App implements NoteHost, PanelHost {
     const center = h("main", { class: "center" }, this.panes);
     const layout = h("div", { class: "layout opening" }, this.left.el, this.left.handle, center, this.right.handle, this.right.el);
     this.root.append(layout, this.status);
+    this.keepPageRoom(center);
     // The page settles in once as the vault opens; the class goes so that it never plays again.
     setTimeout(() => layout.classList.remove("opening"), 600);
+  }
+
+  /**
+   * A small window, or text made large in the system's settings, can leave
+   * too little room between the two side bars for the page: the bar opened
+   * last stays and the other folds away, until there is room again.
+   */
+  private keepPageRoom(center: HTMLElement): void {
+    const MIN_PAGE = 360;
+    const fit = (keep: Sidebar | null) => {
+      if (this.left.hidden || this.right.hidden || center.clientWidth >= MIN_PAGE) return;
+      const other = keep === this.left ? this.right : this.left;
+      other.hidden = true;
+    };
+    // The bar shown last is the one the person just asked for: it stays.
+    let last: Sidebar = this.left;
+    for (const bar of [this.left, this.right]) {
+      const before = bar.onToggle;
+      bar.onToggle = () => {
+        before();
+        if (!bar.hidden) {
+          last = bar;
+          requestAnimationFrame(() => fit(bar));
+        }
+      };
+    }
+    this.pageRoom?.disconnect();
+    this.pageRoom = new ResizeObserver(() => fit(last));
+    this.pageRoom.observe(center);
   }
 
   private keyTip(cmd: string): string | undefined {
