@@ -788,14 +788,41 @@ try {
 
   await test("git: create a repository, commit, and synchronise with another clone", async () => {
     await openPanel("left", "git");
+    // What the panel and the notices show, for a failure report.
+    await exec("window.__gitlog = []; const t = () => Math.round(performance.now()); document.addEventListener('click', (e) => window.__gitlog.push(`click ${e.target.textContent} ${t()}`), true); new MutationObserver(() => { const bs = [...document.querySelectorAll('.git-actions button')]; window.__gitlog.push(`render ${bs.map((b) => `${b.textContent}${b.disabled ? ' off' : ' on'}`).join(', ') || 'no buttons'} ${t()}`); }).observe(document.querySelector('.git-panel'), { childList: true }); new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('notice')) window.__gitlog.push(`notice ${n.textContent} ${t()}`); }).observe(document.body, { childList: true, subtree: true }); globalThis.__tessellaTrace = []; return true;");
     await until("init button", () => exec("return [...document.querySelectorAll('.git-panel button')].some(b => b.textContent === 'Create a Git repository')"));
     await exec("[...document.querySelectorAll('.git-panel button')].find(b => b.textContent === 'Create a Git repository').click(); return true;");
     await until("confirm", () => exec("return document.querySelector('.modal-buttons .primary') !== null"));
     await clickOnce(".modal-buttons .primary");
     await until("changes listed", () => exec("return document.querySelectorAll('.git-panel .result-line').length >= 3"));
     await exec("const m = document.querySelector('.git-panel textarea'); m.value = 'Premier commit'; m.dispatchEvent(new Event('input')); return true;");
+    // The changes are listed while the repository is still being created, with
+    // Commit disabled until that ends: a click then does nothing.
+    await until("commit enabled", () => exec("const b = document.querySelector('.git-actions .primary'); return b !== null && !b.disabled"));
     await clickOnce(".git-actions .primary");
-    await until("committed", () => git(vault, "log", "--format=%s").trim() === "Premier commit");
+    try {
+      await until("committed", () => git(vault, "log", "--format=%s").trim() === "Premier commit");
+    } catch (e) {
+      // Wait to see whether the panel comes back late, or never.
+      await sleep(20000);
+      // Does a fresh call to the app still get an answer?
+      const fresh = await wd("POST", s("/execute/async"), {
+        script: "const done = arguments[arguments.length - 1]; const t0 = performance.now(); window.__TAURI_INTERNALS__.invoke('git_state').then((r) => done(`answered in ${Math.round(performance.now() - t0)} ms: ${JSON.stringify(r).slice(0, 80)}`), (e) => done(`failed: ${e}`)); setTimeout(() => done('no answer in 5 s'), 5000);",
+        args: [],
+      }).catch((err) => `? ${err.message}`);
+      console.error(`fresh git_state: ${JSON.stringify(fresh)}`);
+      // Where the app's threads are, if it is stuck (E2E_STACKS=1).
+      if (process.env.E2E_STACKS) {
+        try {
+          const pid = execFileSync("pgrep", ["-f", `^${app} `], { encoding: "utf8" }).trim().split("\n")[0];
+          writeFileSync(`/tmp/e2e-stacks-${pid}.txt`, execFileSync("gdb", ["-p", pid, "-batch", "-ex", "thread apply all bt 30"], { encoding: "utf8", maxBuffer: 64 << 20, timeout: 120000 }));
+        } catch (err) {
+          console.error(`stacks: ${err.message}`);
+        }
+      }
+      const seen = await exec("return JSON.stringify({ now: Math.round(performance.now()), log: window.__gitlog, calls: (globalThis.__tessellaTrace || []).filter((x) => x[0].startsWith('git_') || x[0].startsWith('save')).map((x) => `${x[0]} ${Math.round(x[1])}-${Math.round(x[2])}`), panel: document.querySelector('.git-panel')?.innerText })").catch(() => "?");
+      throw new Error(`${e.message}; app showed ${seen}`, { cause: e });
+    }
     if (git(vault, "status", "--porcelain").trim() !== "") throw new Error("uncommitted files left");
     // Another computer: a bare remote and a second clone.
     const remote = join(base, "remote.git");
@@ -814,8 +841,6 @@ try {
     // Wait until the panel has seen the local change, so that it is not redrawn under the click.
     await until("local change listed", () => exec("return [...document.querySelectorAll('.git-panel .result-line')].some((l) => l.textContent.includes('Roadmap'))"));
     await until("sync enabled", () => exec("const b = [...document.querySelectorAll('.git-actions button')][1]; return b && !b.disabled"));
-    // What happens to the panel around the click, for a failure report.
-    await exec("window.__gitlog = []; const t = () => Math.round(performance.now()); document.addEventListener('click', (e) => window.__gitlog.push(`click ${e.target.textContent} ${t()}`), true); new MutationObserver(() => { const b = [...document.querySelectorAll('.git-actions button')][1]; window.__gitlog.push(`render ${b ? (b.disabled ? 'disabled' : 'enabled') : 'none'} ${t()}`); }).observe(document.querySelector('.git-panel'), { childList: true }); new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('notice')) window.__gitlog.push(`notice ${n.textContent} ${t()}`); }).observe(document.body, { childList: true, subtree: true }); return true;");
     await exec("[...document.querySelectorAll('.git-actions button')][1].click(); return true;");
     try {
       await until("pulled", () => read("Bienvenue.md").includes("Ajout depuis l'autre ordinateur"), 15000);
@@ -1606,7 +1631,21 @@ try {
   // 100 runs, ENOTEMPTY).
   if (driver.exitCode === null && driver.signalCode === null) await new Promise((r) => driver.once("exit", r));
   for (let i = 0; i < 100 && appRunning(); i++) await sleep(100);
-  rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  // WebKit's helper processes (and session services) can still be writing in
+  // the data folder just after the app is gone: try again for 10 s, then say
+  // what was left. The tests' result does not depend on this clean-up.
+  for (let i = 0; ; i++) {
+    try {
+      rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      break;
+    } catch (e) {
+      if (i >= 10) {
+        console.error(`clean-up of ${base} failed: ${e.message}`);
+        break;
+      }
+      await sleep(1000);
+    }
+  }
   process.exitCode = failed.length ? 1 : 0;
 }
 

@@ -8,6 +8,88 @@ résultats bruts et leurs limites. Chaque chiffre vient d'un fichier de
 excluent d'accéder au logiciel pour développer un produit concurrent. La section 6 cite
 des chiffres publics de tiers, marqués « non mesuré par nous ».
 
+## 0. Mesures du 19 déc. 2026, avec une référence dans les mêmes minutes
+
+La machine était chargée par le test d'endurance pendant toute la série : les durées
+absolues sont plus hautes qu'à vide. Chaque mesure a donc été faite aussi sur une
+**version de référence**, dans les mêmes minutes et sur les mêmes coffres : c'est
+l'écart avec elle qui montre l'effet du code. Fichiers, versions et commandes :
+[`bench-results/2026-12-19/`](bench-results/2026-12-19/README.md).
+
+Version mesurée : 0.2.2 installée par apt. Référence : 0.1.2 (paquet du 18 déc.).
+
+| Mesure | 1 000 notes | 10 000 notes | 100 000 notes |
+|---|---|---|---|
+| Démarrage à froid, note éditable (médiane) | 1 265 ms (réf. 1 309), 10 essais | 1 584 ms (réf. 1 633), 10 essais | 4 164 ms (réf. 5 146), 5 essais |
+| RAM au repos, PSS de tous les processus (médiane, 5 essais) | 335 Mio (réf. 355) | 379 Mio (réf. 396) | 772 Mio (réf. 810) |
+| RAM en charge (21 onglets, une recherche, le graphe) | 694 Mio (réf. 705) | 775 Mio (réf. 770) | 1 376 Mio (réf. 1 319) |
+| Frappe, touche → image qui dessine le caractère : p99 (médiane) | 32 ms (réf. 49), méd. 9 | **34 ms (réf. 76)**, méd. 10 | 44 ms (réf. 76), méd. 11 |
+| Graphe, zoom d'un graphe posé | — | 22,0 i/s (réf. 20,0) | 7,8 i/s (réf. 7,7) |
+| Graphe, affiché | — | 1 362 ms (réf. 1 416) | 3 648 ms (réf. 3 832) |
+
+Frappe : 500 touches envoyées par `xdotool` à 10 par seconde à la fin de la note de
+10 000 lignes du coffre. La note de 10 000 lignes est la même dans les trois coffres.
+
+**Objectifs** :
+
+- **frappe p99 < 25 ms dans une note de 10 000 lignes : non atteint** (34 ms), sur une
+  machine chargée où la référence fait 76 ms. L'enregistrement et l'analyse sont sortis
+  du chemin de la frappe (commit `7064a44`) ; la perte maximale après un arrêt brutal
+  n'a pas augmenté (868 ms au pire, test d'endurance). À vide, une page WebKit qui ne
+  contient qu'une zone de texte fait p99 19 ms sur cette machine (section 3.4) ; je n'ai
+  pas pu mesurer Tessella à vide pendant le test d'endurance.
+- **démarrage à froid < 1 s à 10 000 notes : non atteint** (section 0.1).
+- **RAM à 100 000 notes** : 1 018 Mio le 18 déc., 772 Mio maintenant (mémoire rendue au
+  système après l'ouverture, commit `9017af9`).
+
+### 0.1 Où va le démarrage (10 000 notes, machine chargée)
+
+`scripts/bench/startup.mjs` : l'app écrit l'instant de chaque phase quand
+`TESSELLA_BENCH=1`. Médianes de 10 démarrages à froid de 0.2.2 (`startup-10000.json`) :
+
+| Phase | ms | Qui |
+|---|---|---|
+| lancement → `main` (chargement du programme) | 57 | système |
+| `main` → `setup` (Tauri, GTK, fenêtre) | 130 | Tauri, GTK |
+| `setup` → `page` (démarrage du processus web) | 599 | **WebKit** |
+| `page` → `script` (HTML, CSS, JavaScript chargés) | 134 | WebKit, taille du script |
+| `script` → demande du coffre | 51 | Tessella |
+| lecture de l'index (cache) et contrôle du disque | 163 | Tessella |
+| surveillance des fichiers | 16 | Tessella |
+| interface, liste des fichiers | 55 | Tessella |
+| éditeur de la note | 108 | Tessella |
+| note à l'écran, éditable | 200 | Tessella, WebKit |
+
+Le démarrage de WebKit seul (`setup` → `page`) prend 599 ms, plus de la moitié du
+budget d'une seconde. Deux réductions faites :
+
+- le mode Vim n'est chargé que s'il est activé (script principal 1 189 → 1 069 ko,
+  commit `4fe906d`) ;
+- **l'index du coffre est lu pendant que WebKit démarre** (commit `a3f01bc`) : l'app
+  ouvre dès `setup` le coffre que la page va demander, puis, à la demande, relit le
+  disque pour ce qui a changé entre-temps. Phase de l'index : 163 → 33 ms à 10 000 notes,
+  2 038 → 1 209 ms à 100 000. Démarrage complet en alternance avec 0.2.2
+  (`startup-prefetch-*.json`) : **3 054 ms contre 3 549 à 100 000 notes** ; à 10 000,
+  1 542 contre 1 503 ms, un écart dans le bruit de la machine chargée.
+
+Ce qui reste à 10 000 notes, hors WebKit, est de l'ordre de 500 ms (interface, éditeur,
+première image). Passer sous 1 s demanderait de retirer environ 400 ms de plus sur une
+machine à vide (1 345 ms le 17 déc.) : je ne l'ai pas obtenu.
+
+### 0.2 Graphe : de 32 à 21 i/s
+
+Expliqué par des mesures sur la même machine
+([`bench-results/proofs/graph-drop/`](bench-results/proofs/graph-drop/README.md)) :
+le code du graphe n'a pas ralenti ; c'est la **surface dessinée** qui a grandi avec la
+nouvelle mise en page (zone du graphe 1 060 × 866 le 13 déc., 1 288 × 932 maintenant).
+Sans GPU, le rendu logiciel de Mesa coûte selon le nombre de pixels : images par seconde
+× millions de pixels ≈ 26 à 27 dans toutes les mesures. Deux corrections essayées puis
+retirées parce qu'elles n'aidaient pas (rendu à résolution réduite pendant le
+mouvement : 16,6 à 17,2 i/s ; canevas opaque : 18,4 à 19 i/s). **Non corrigé** : sur
+un vrai GPU, ce coût par pixel est très faible, et `scripts/bench/user-machine.sh`
+le mesurera sur le poste de l'utilisateur. La note ouverte est remplie de l'accent ;
+les noms de plus de 30 caractères sont coupés, avec le nom entier en infobulle.
+
 ## 1. Résumé : objectifs du 17 déc. 2026
 
 Mesures du 17 et du 18 déc. 2026 sur l'application **installée depuis le .deb**

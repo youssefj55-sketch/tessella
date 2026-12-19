@@ -557,3 +557,116 @@ plus aucun fichier du paquet sur le disque. lintian : aucune erreur, aucun avert
 Le paquet arm64 0.1.2 est construit par compilation croisée au commit `f823084`.
 arm64 n'a été essayé qu'en émulation : aucune mesure de performance sur du vrai matériel
 arm64.
+
+## 10. Mission « prête pour de vrais utilisateurs » (18 et 19 déc. 2026)
+
+Statut de chaque point de la mission, avec sa preuve. Le paquet final est
+`tessella_0.3.0` (commit indiqué en 10.9). Une preuve faite sur un paquet plus ancien
+le dit ; 10.9 dit lesquelles ont été refaites sur 0.3.0 installé par apt.
+
+### 10.1 Intégrité des notes
+
+| Point | Statut | Preuve | Chiffres bruts |
+|---|---|---|---|
+| Endurance 8 h (frappe, modifications externes, renommages, déplacements, synchro entre deux instances, SIGKILL aléatoires) | voir 10.8 | `ui/e2e/endurance.mjs` ; bilan chaque heure dans `checkpoints/` | voir 10.8 |
+| Disque plein, lecture seule, permission refusée, fichier supprimé pendant l'édition | FAIT (0.2.0) | `ui/e2e/write-errors.mjs` sur tmpfs plein, remontage en lecture seule, `chmod` ; [write-errors-0.2.0.json](bench-results/proofs/write-errors-0.2.0.json) | message par cause ; texte gardé hors du coffre ; réécrit 806 à 907 ms après le retour de la place ; texte gardé puis réécrit au démarrage suivant après un SIGKILL disque plein ; l'autre note jamais touchée (empreinte identique) |
+| Frappe p99 < 25 ms (note de 10 000 lignes), perte ≤ 1 s après arrêt brutal | **NON ATTEINT** (perte : tenue) | BENCHMARK_REPORT section 0 ; [app-10000-cur.json](bench-results/2026-12-19/app-10000-cur.json) | p99 34 ms (référence 0.1.2 : 76 ms, mêmes minutes, machine chargée) ; perte au pire 868 ms (endurance 2 h) |
+
+Cause du p99 restant : la machine de mesure était chargée par le test d'endurance
+pendant toute la série (la référence passe de 52 à 76 ms dans les mêmes conditions) ;
+l'enregistrement et l'analyse ne sont plus sur le chemin de la frappe (`7064a44`). Je
+ne peux pas séparer davantage l'app de la machine tant qu'elle n'est pas à vide :
+`scripts/bench/user-machine.sh` le mesurera sur un vrai poste.
+
+### 10.2 Fonctions du quotidien
+
+| Point | Statut | Preuve |
+|---|---|---|
+| Réglages `.obsidian/` lus en lecture seule (notes du jour, modèles, pièces jointes, nouvelles notes, style des liens) ; `.obsidian/` jamais modifié | FAIT | parcours 8 : empreintes SHA-256 des 6 fichiers de `.obsidian/` identiques avant et après ([journey8](bench-results/proofs/obsidian/journey8-2026-12-18.json)) ; ADR 0013 mis à jour |
+| Note vide : curseur visible, « Commence à écrire… » aux couleurs de la palette | FAIT (0.2.1) | [daily/deb-0.2.1](bench-results/proofs/daily/deb-0.2.1/result.json), capture 1 |
+| Onglets du même nom : dossier en petit gris | FAIT (0.2.1) | même fichier, capture 2 |
+| `![[Note#Titre]]` en aperçu en direct | FAIT (0.2.1) | même fichier, capture 3 |
+| Suggestions de liens : début de mot ou suite contenue ; « Hom » ne propose plus de note sans rapport | FAIT (0.2.1) | même fichier, capture 4 |
+| Recherche : un seul extrait restant affiché | FAIT (0.2.1) | même fichier, capture 5 |
+| Export PDF direct, sans boîte d'impression ; titres, liens, maths, images, code, encadrés vérifiés dans le PDF | FAIT | parcours 7 : `pdftotext` et `pdfimages` sur le PDF écrit (voir 10.9) |
+| Ouvrir un autre coffre : choix d'un dossier dans la vraie boîte de dialogue | FAIT (0.2.1) | `ui/e2e/opendialog.mjs` sous mutter avec gvfs ; [opendialog/deb-0.2.1](bench-results/proofs/opendialog/deb-0.2.1/result.json), 3 captures |
+| Plus aucune trace de « couleur d'accent du système » | FAIT | `grep` sur le code, les réglages, README et FEATURES.md (section 2) |
+
+### 10.3 Synchro
+
+| Point | Statut | Preuve |
+|---|---|---|
+| Compactage du journal, rétention réglable, dernière version de chaque fichier gardée | FAIT | 100 000 notes : journal 358,9 → 225,3 Mo, 160 001 → 100 001 entrées ; appareils identiques après ([compaction-100000.json](bench-results/proofs/sync/compaction-100000.json)) ; tests `compaction_keeps_*` |
+| Renommage synchronisé comme un renommage ; renommage contre modification simultanée | FAIT | tests `a_rename_travels_as_a_rename`, `an_edit_at_the_old_path_follows_a_rename_made_elsewhere`, `a_rename_against_a_clashing_edit_keeps_both_texts_at_the_new_path` ([journal](bench-results/proofs/sync/cargo-test-tessella-sync-a3f01bc.log)) |
+| Échec isolé du test réseau local | FAIT, cause dans l'app | la connexion passait par le proxy du système ; 100 passages sur 100 ([lan-100-a3f01bc.txt](bench-results/proofs/sync/lan-100-a3f01bc.txt)) |
+| Échec isolé du test e2e Git | FAIT, trois causes | voir 10.3.1 |
+| Coupure réseau pendant un envoi, horloges décalées de plusieurs heures, serveur redémarré pendant un cycle | FAIT | tests `a_connection_cut_in_the_middle_of_an_upload_loses_nothing`, `a_clock_hours_off_still_syncs` (+3 h et −5 h), `a_server_restarted_during_a_cycle_loses_nothing` |
+
+#### 10.3.1 Le test e2e Git
+
+1. 18 déc. : 99 passages sur 100. L'échec venait du nettoyage du test (dossier supprimé
+   avant la fin de l'app) : **outil de test**, corrigé.
+2. 19 déc., machine chargée : environ 1 échec sur 6, aussi sur le .deb 0.2.2. Le rapport
+   d'échec ajouté au test a montré `index.lock: File exists` : le panneau relisait
+   l'état du dépôt pendant le commit de la synchronisation. **Cause dans l'app**,
+   corrigée (`a3f01bc`) ; test unitaire qui échoue sans la correction.
+3. Ensuite, environ 1 échec sur 25 : le test cliquait sur « Valider » pendant que le
+   dépôt se créait encore, bouton grisé, donc sans effet. **Outil de test** : il attend
+   maintenant que le bouton soit actif. Aussi : un nettoyage qui échouait quand un
+   processus de WebKit écrivait encore dans le dossier de données (outil de test).
+
+100 passages consécutifs après ces corrections : voir 10.9.
+
+### 10.4 Performance
+
+Chiffres et méthode : BENCHMARK_REPORT.md, section 0, et
+[`bench-results/2026-12-19/`](bench-results/2026-12-19/README.md). Chaque série a été
+faite avec une version de référence dans les mêmes minutes (machine partagée et chargée
+par l'endurance).
+
+| Point | Statut | Chiffres bruts |
+|---|---|---|
+| Répartition du démarrage à froid | FAIT | 10 000 notes : WebKit 599 ms (`setup` → `page`), Tauri et GTK 130, chargement du script 134, index 163, interface et note 363 |
+| Réduire ce qui dépend de Tessella | FAIT en partie | Vim chargé à la demande ; index lu pendant le démarrage de WebKit : 100 000 notes 3 054 ms contre 3 549 (0.2.2) ; à 10 000, phase de l'index 163 → 33 ms |
+| Démarrage à froid < 1 s à 10 000 notes | **NON ATTEINT** | 1 584 ms (machine chargée ; réf. 0.1.2 1 633) ; 1 345 ms à vide le 17 déc. |
+| Graphe 32 → 21 i/s expliqué et corrigé | **expliqué, non corrigé** | surface dessinée plus grande (1 060 × 866 → 1 288 × 932) ; i/s × Mpx ≈ 26–27 sans GPU ; 2 corrections essayées et retirées ([graph-drop](bench-results/proofs/graph-drop/README.md)) |
+| Note ouverte à l'accent, noms longs coupés avec infobulle | FAIT | `a5fd2f4` ; e2e « graph » |
+| Mesures 1 000 et 100 000 notes sur le .deb | FAIT (0.2.2) | BENCHMARK_REPORT section 0 |
+| `scripts/bench/user-machine.sh` | FAIT, essai à blanc sur la VM | [dry-run](bench-results/proofs/user-machine/dry-run-vm-1000-notes.json) ; aucune connexion réseau, coffre dans `/tmp` |
+| RAM, gros gaspillages faciles | FAIT en partie | mémoire rendue au système après l'ouverture : 100 000 notes 1 018 → 772 Mio au repos (réf. 0.1.2 : 810) ; l'arbre des fichiers ne dessine déjà que les dossiers ouverts ; le reste (index du processus Rust 376 Mio, liste des fichiers dans la page) demanderait de changer la structure de l'index : non fait (pas de refonte) |
+
+### 10.5 Intégration Ubuntu
+
+| Point | Statut | Preuve |
+|---|---|---|
+| Wayland sans écran (mutter et weston, `GDK_BACKEND=wayland`) : ouverture, frappe, menus, glisser-déposer, presse-papiers, HiDPI 200 %, fenêtres multiples | FAIT (0.2.1), 13 sur 13 | [wayland/deb-0.2.1](bench-results/proofs/wayland/deb-0.2.1/result.json), 7 captures ; les lettres accentuées ne se tapent pas par le clavier virtuel de mutter (clavier US), elles sont vérifiées par le presse-papiers : limite de l'outil de test |
+| Notifications avec un vrai démon | FAIT (0.2.1) | `notification-daemon` de GNOME sous mutter : appel `Notify` vu sur le bus et fenêtre affichée ([notify/deb-0.2.1](bench-results/proofs/notify/deb-0.2.1/result.json)) |
+| Ouvrir un `.md` depuis Fichiers, Nautilus lancé pour de vrai | FAIT | `ui/e2e/nautilus.sh` : Nautilus ouvre la note avec l'application par défaut, Tessella s'ouvre dessus ([nautilus](bench-results/proofs/nautilus/result.json), 3 captures) |
+
+### 10.6 Accessibilité
+
+`ui/e2e/a11y.mjs`, 19 écrans dont ceux jamais vérifiés (réglages par catégorie, palette,
+vues base de données, historique, calendrier, Canvas, graphe), 4 passes :
+[release-2026-12-19](bench-results/proofs/a11y/release-2026-12-19/result.json).
+
+| Point | Statut | Détail |
+|---|---|---|
+| Tout au clavier, focus toujours visible, noms accessibles | FAIT | parcours Tab de chaque écran ; aucun élément sans nom, aucun focus invisible, aucune perte du focus |
+| Contraste dans les deux thèmes | FAIT | axe-core : 0 violation, clair et sombre |
+| « Réduire les animations » | FAIT | réglage GNOME lu par WebKit (`prefers-reduced-motion`) ; rien ne bouge plus de 10 ms |
+| Texte à 200 % sans contenu coupé | FAIT | page d'au moins 360 px ; ouvrir le panneau de droite ferme celui de gauche quand la place manque |
+
+Ces passes ont été faites sur le binaire de compilation ; elles sont refaites sur 0.3.0
+installé (10.9).
+
+### 10.7 Design
+
+| Point | Statut | Preuve |
+|---|---|---|
+| Couleurs par défaut de CodeMirror (crochets, sélection, recherche…) remplacées par la palette | FAIT | `ui/e2e/colors.mjs` : chaque couleur dessinée dans l'éditeur, deux thèmes, aucune couleur écrite hors d'une variable |
+| Page détachée du cadre en clair et en sombre (bordure fine, sans dégradé) | FAIT | `1ad973c` ; captures finales |
+| Ligne de liste plus haute avec une image | FAIT | test `livepreview-images` |
+| Passe sur tous les écrans (alignements, extensions, pas d'emoji ni de caractère comme icône, pas de contrôle brut) | FAIT | `3a07c52`, `1ad973c` (curseurs, nuancier, sélecteur de fichiers) |
+
+### 10.8 Endurance
+

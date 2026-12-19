@@ -942,3 +942,30 @@ le détail et les preuves sont dans REALITY_CHECK.md (section 9) et BENCHMARK_RE
 Reste ouvert (ROADMAP.md, « Après le 18 déc. 2026 ») : objectifs de démarrage, RAM,
 frappe et graphe ; Wayland ; notifications sur un vrai bureau ; choix d'un dossier dans
 la boîte « Ouvrir un autre coffre » ; mesures sur vrai matériel arm64.
+
+## Mission « prête pour de vrais utilisateurs » (18 et 19 déc. 2026)
+
+Reçue le 18 déc. à 13 h 52 ; pause le 18 déc. à 18 h 04 ; reprise le 19 déc. à 10 h 47.
+Statut point par point et preuves : REALITY_CHECK.md, section 10. Mesures :
+BENCHMARK_REPORT.md, section 0.
+
+- **Intégrité** : erreurs d'écriture (disque plein, lecture seule, permission refusée,
+  note supprimée) traitées sans perte ; enregistrement et analyse hors du chemin de la
+  frappe ; test d'endurance avec bilan d'intégrité chaque heure (2 h réussies sur 0.2.1,
+  puis la longue série de 10.8).
+- **Quotidien** : réglages `.obsidian/` lus, jamais écrits ; note vide, onglets du même
+  nom, intégrations de titres, suggestions de liens, extrait unique, export PDF direct,
+  boîte « Ouvrir un autre coffre » prouvée sous mutter avec gvfs.
+- **Synchro** : renommages, compactage, coupures, horloges décalées, serveur redémarré ;
+  test réseau local 100/100 ; test Git : trois causes trouvées (une dans l'app, deux dans
+  l'outil de test), toutes corrigées.
+- **Performance** : répartition du démarrage ; Vim chargé à la demande ; index lu pendant
+  le démarrage de WebKit ; mémoire rendue au système ; chaque série mesurée avec une
+  référence. Non atteints : démarrage < 1 s, frappe p99 < 25 ms, graphe à 32 i/s.
+- **Ubuntu** : Wayland sans écran (mutter, weston), vrai démon de notifications, Nautilus.
+- **Accessibilité** : 19 écrans, 4 passes (clair, sombre, animations réduites, texte à
+  200 %).
+- **Design** : couleurs de CodeMirror remplacées, bord de page, images dans les listes,
+  passe sur tous les écrans.
+- **Paquets** : 0.3.0 amd64 et arm64 (arm64 émulé), lintian propre ; dépôt APT,
+  rotation de clé testée avec une clé jetable, workflow de publication prêt, rien publié.

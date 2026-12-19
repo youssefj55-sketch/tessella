@@ -1,0 +1,93 @@
+   Compiling tessella-core v0.1.0 (/home/user/tessella/crates/tessella-core)
+   Compiling tessella-sync v0.1.0 (/home/user/tessella/crates/tessella-sync)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.72s
+     Running unittests src/lib.rs (target/debug/deps/tessella_sync-d4bafaebaf6c90ce)
+
+running 23 tests
+test client::tests::status_codes_become_errors ... ok
+test client::tests::urls_get_a_scheme_and_lose_the_slash ... ok
+test entry::tests::ids_depend_on_version_not_on_device_or_time ... ok
+test entry::tests::a_forged_header_with_a_valid_seal_is_refused ... ok
+test join::tests::rejects_damaged_codes ... ok
+test join::tests::round_trips_with_and_without_a_server ... ok
+test keys::tests::generated_passphrases_are_long_and_differ ... ok
+test keys::tests::hex_roundtrip ... ok
+test entry::tests::seal_open_roundtrip_and_tamper_detection ... ok
+test join::tests::base64_round_trips ... ok
+test lan::tests::urls_put_ipv4_first ... ok
+test log::tests::a_side_file_that_does_not_match_the_log_is_ignored ... ok
+test log::tests::a_torn_last_record_is_removed_and_the_rest_kept ... ok
+test log::tests::append_dedup_read_and_reopen ... ok
+test log::tests::compaction_keeps_sequence_numbers_and_survives_reopening ... ok
+test log::tests::damage_in_the_middle_is_reported_and_left_alone ... ok
+test server::tests::a_peer_hub_serves_one_vault_and_creates_none ... ok
+test join::tests::decode_never_panics ... ok
+test wire::tests::batches_roundtrip_and_truncation_is_caught ... ok
+test wire::tests::signatures_bind_method_target_time_and_body ... ok
+test server::tests::create_push_pull_on_a_disk_hub ... ok
+test keys::tests::weak_kdf_and_bad_descriptions_are_refused ... ok
+test keys::tests::same_passphrase_same_keys_and_wrong_one_is_detected ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+
+     Running unittests src/bin/server.rs (target/debug/deps/tessella_sync_server-91f127f71122f582)
+
+running 2 tests
+test tests::parses_arguments ... ok
+test tests::ping_tells_a_running_server_from_none ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/external.rs (target/debug/deps/external-32763543d95f70a5)
+
+running 1 test
+test two_devices_through_an_external_server ... ignored, needs TESSELLA_TEST_SERVER
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lan.rs (target/debug/deps/lan-f3bd9ffad45b7248)
+
+running 2 tests
+test peers_of_the_same_vault_find_each_other ... ok
+test devices_sync_directly_over_the_local_network ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.79s
+
+     Running tests/sync.rs (target/debug/deps/sync-520732958390282d)
+
+running 26 tests
+test a_device_from_before_renames_reads_every_remote_again_once ... ok
+test a_clock_hours_off_still_syncs ... ok
+test a_deletion_loses_against_an_edit_and_two_deletions_agree ... ok
+test a_device_restarts_and_carries_on ... ok
+test a_file_changed_while_syncing_is_merged_next_time ... ok
+test a_first_sync_larger_than_one_batch_stores_every_note ... ok
+test a_missing_vault_folder_does_not_delete_everything ... ok
+test a_connection_cut_in_the_middle_of_an_upload_loses_nothing ... ok
+test a_rename_against_a_clashing_edit_keeps_both_texts_at_the_new_path ... ok
+test a_rename_travels_as_a_rename ... ok
+test a_server_that_lost_its_data_gets_everything_again ... ok
+test a_server_restarted_during_a_cycle_loses_nothing ... ok
+test a_wrong_passphrase_is_caught_before_anything_is_written ... ok
+test an_edit_at_the_old_path_follows_a_rename_made_elsewhere ... ok
+test binary_files_and_broken_json_merges_keep_both_versions ... ok
+test both_devices_merging_at_once_converge_without_a_loop ... ok
+test compaction_keeps_versions_within_the_retention ... ok
+test concurrent_edits_to_different_lines_merge_the_same_way_everywhere ... ok
+test devices_with_the_same_files_adopt_them_without_conflicts ... ok
+test compaction_keeps_the_newest_version_and_shrinks_both_logs ... ok
+test entries_from_another_vault_are_ignored ... ok
+test files_travel_both_ways_and_nothing_leaks_to_the_server ... ok
+test lan_peers_sync_without_a_server ... ok
+test moving_a_large_folder_is_not_a_mass_deletion ... ok
+test overlapping_edits_keep_both_versions ... ok
+test any_history_converges ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.99s
+
+   Doc-tests tessella_sync
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -15,15 +15,16 @@
 | M10 | **Fait** (ADR 0019) — axe-core à zéro violation grave, e2e 38/39 (enregistreur audio à vérifier sur un bureau réel, voir PROGRESS) : Canvas, Vim, i18n FR/EN, accessibilité, thème clair/sombre du système (accent fixe depuis décembre 2026), URI, panneaux divisés et fenêtres multiples, export PDF, diapositives, favoris, espaces de travail, raccourcis personnalisés, extraits CSS, rechercher/remplacer dans tout le vault, zoom des diagrammes Mermaid, commentaires `%%` multilignes masqués en aperçu en direct | tests verts |
 | M11 | BENCHMARK_REPORT.md, README complet, captures | critères de fin |
 
-## Après le 18 déc. 2026 : à vérifier ou à faire
+## Après le 19 déc. 2026 : à vérifier ou à faire
 
-| Sujet | Pourquoi | Critère |
+| Sujet | Où on en est | Critère |
 |---|---|---|
-| Notifications du bureau sur un vrai bureau GNOME | testées seulement contre un faux serveur D-Bus | notification vue sur Ubuntu 24.04 avec GNOME |
-| Wayland | aucune session Wayland sur la machine de test | captures et e2e sous une session Wayland |
-| Choix d'un dossier dans « Ouvrir un autre coffre » | non pilotable sous Xvfb sans gvfs | dossier choisi et ouvert sur un vrai bureau |
-| Mesures sur un poste réel avec GPU | machine de mesure sans GPU, partagée | graphe à 60 i/s à 10 000 nœuds mesuré ou réfuté |
-| Démarrage à froid < 1 s à 10 000 notes | 1,35 s mesurés | moins de 1 s, ou preuve que c'est impossible |
-| p99 de la frappe | 52 ms dans une note de 10 000 lignes, contre 19 ms pour une page vide | p99 proche du plancher de WebKit |
-| RAM < 250 Mo | impossible avec WebKitGTK (205 Mio pour une page vide) | demanderait une interface native : refonte, non prévue |
-| Mesures de performance en arm64 | paquets testés en émulation seulement | mesures sur du vrai matériel arm64 |
+| Mesures sur un poste réel avec GPU | machine de mesure sans GPU, partagée ; `scripts/bench/user-machine.sh` prêt | graphe à 60 i/s à 10 000 nœuds mesuré ou réfuté ; frappe et démarrage mesurés à vide |
+| Démarrage à froid < 1 s à 10 000 notes | 1 584 ms sur machine chargée, 1 345 ms à vide le 17 déc. ; WebKit seul prend 599 ms | moins de 1 s, ou preuve que c'est impossible avec WebKitGTK |
+| Frappe p99 < 25 ms dans une note de 10 000 lignes | 34 ms sur machine chargée (réf. 0.1.2 : 76 ms) | mesure à vide, sur la VM puis sur un vrai poste |
+| Graphe : retrouver les i/s perdus avec la nouvelle mise en page | coût par pixel sans GPU, deux essais sans effet | mesure avec GPU d'abord |
+| Session GNOME réelle sous Wayland | testé dans mutter et weston sans écran | e2e dans une vraie session |
+| arm64 sur du vrai matériel | paquets testés en émulation seulement | installation et mesures sur une machine arm64 |
+| RAM à 100 000 notes | 772 Mio au repos ; l'index Rust et la liste des fichiers en tiennent l'essentiel | ne garder en mémoire que ce que l'interface affiche : demande un changement de structure de l'index |
+| RAM < 250 Mo à 10 000 notes | impossible avec WebKitGTK (205 Mio pour une page vide) | demanderait une interface native : refonte, non prévue |
+| Publication (GitHub, dépôt APT, vraie clé) | tout est préparé, rien n'est publié | décisions de l'utilisateur, docs/RELEASE.md |

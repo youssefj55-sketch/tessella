@@ -1,0 +1,145 @@
+{
+  "date": "2026-12-19T14:05:12.868Z",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 4,
+    "ramGiB": 16
+  },
+  "app": "/tmp/tessella-prefetch",
+  "vault": "/tmp/vault-100000",
+  "note": "d0/d0/d0/Note 000000.md",
+  "cold": true,
+  "runs": 6,
+  "editableMs": {
+    "median": 3054,
+    "raw": [
+      3668,
+      3172,
+      3018,
+      3021,
+      2969,
+      3054
+    ]
+  },
+  "phasesMedianMs": {
+    "launch → main": 51,
+    "main → setup": 129,
+    "setup → page": 598,
+    "page → script": 128,
+    "script → vault-ask": 47,
+    "vault-ask → vault-index": 1209,
+    "vault-index → vault-scope": 1,
+    "vault-scope → vault-watch": 146,
+    "vault-watch → vault-open": 10,
+    "vault-open → layout": 14,
+    "layout → listing": 290,
+    "listing → notes": 369,
+    "notes → editable": 115
+  },
+  "raw": [
+    {
+      "main": 48,
+      "setup": 185,
+      "page": 833,
+      "script": 961,
+      "vault-ask": 1020,
+      "vault-index": 2229,
+      "vault-scope": 2231,
+      "vault-watch": 2406,
+      "vault-open": 2418,
+      "layout": 2431,
+      "listing": 2853,
+      "notes": 3492,
+      "editable": 3668
+    },
+    {
+      "main": 60,
+      "setup": 212,
+      "page": 810,
+      "script": 946,
+      "vault-ask": 985,
+      "vault-index": 2237,
+      "vault-scope": 2238,
+      "vault-watch": 2375,
+      "vault-open": 2384,
+      "layout": 2396,
+      "listing": 2664,
+      "notes": 3054,
+      "editable": 3172
+    },
+    {
+      "main": 49,
+      "setup": 178,
+      "page": 765,
+      "script": 862,
+      "vault-ask": 911,
+      "vault-index": 2161,
+      "vault-scope": 2162,
+      "vault-watch": 2304,
+      "vault-open": 2314,
+      "layout": 2328,
+      "listing": 2606,
+      "notes": 2928,
+      "editable": 3018
+    },
+    {
+      "main": 50,
+      "setup": 178,
+      "page": 782,
+      "script": 905,
+      "vault-ask": 946,
+      "vault-index": 2114,
+      "vault-scope": 2115,
+      "vault-watch": 2249,
+      "vault-open": 2260,
+      "layout": 2274,
+      "listing": 2564,
+      "notes": 2911,
+      "editable": 3021
+    },
+    {
+      "main": 51,
+      "setup": 170,
+      "page": 765,
+      "script": 878,
+      "vault-ask": 925,
+      "vault-index": 2038,
+      "vault-scope": 2039,
+      "vault-watch": 2185,
+      "vault-open": 2195,
+      "layout": 2209,
+      "listing": 2492,
+      "notes": 2854,
+      "editable": 2969
+    },
+    {
+      "main": 52,
+      "setup": 170,
+      "page": 768,
+      "script": 1015,
+      "vault-ask": 1055,
+      "vault-index": 2111,
+      "vault-scope": 2112,
+      "vault-watch": 2269,
+      "vault-open": 2279,
+      "layout": 2291,
+      "listing": 2582,
+      "notes": 2951,
+      "editable": 3054
+    }
+  ],
+  "reference": {
+    "app": "/usr/bin/tessella",
+    "editableMs": {
+      "median": 3549,
+      "raw": [
+        4077,
+        3294,
+        3512,
+        3497,
+        3632,
+        3549
+      ]
+    }
+  }
+}

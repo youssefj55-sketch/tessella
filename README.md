@@ -8,7 +8,7 @@ Vos notes restent des fichiers `.md` ordinaires dans un dossier à vous. Tessell
 sans abonnement et sans télémétrie.
 
 Elle ouvre aussi un coffre Obsidian existant tel quel : les fichiers ne sont pas réécrits
-à l'ouverture, et le dossier `.obsidian/` n'est jamais lu ni modifié.
+à l'ouverture, et le dossier `.obsidian/` est lu mais jamais modifié.
 
 ![Aperçu en direct d'une note dans Tessella](docs/screenshots/live-preview.png)
 
@@ -80,18 +80,22 @@ Il n'y a pas encore de dépôt APT public : le paquet se construit localement (v
 ci-dessous), puis :
 
 ```sh
-sudo apt install ./target/deb/tessella_0.1.2_amd64.deb
+sudo apt install ./target/deb/tessella_0.3.0_amd64.deb
 ```
 
 Le paquet vise Ubuntu 24.04 et 26.04, en amd64 et arm64. Il installe le binaire, l'entrée
 de bureau, les icônes, la page de manuel (`man tessella`) et la fiche AppStream, sans
 script de maintenance ; `sudo apt purge tessella` ne laisse rien derrière lui.
 Installation, mise à jour et désinstallation ont été essayées sur Ubuntu 24.04 et 26.04
-vierges, en amd64, et en arm64 émulé seulement (journaux et détails :
-[REALITY_CHECK.md, section 9.3](REALITY_CHECK.md)).
+vierges, en amd64, et en arm64 **émulé seulement** (qemu) : aucun essai sur du vrai
+matériel arm64 (journaux et détails : [REALITY_CHECK.md, section 10](REALITY_CHECK.md)).
+Sous Wayland, l'app a été essayée dans mutter et weston sans écran, pas dans une vraie
+session GNOME.
 
 Le script [`packaging/apt-repo.sh`](packaging/apt-repo.sh) produit un dépôt APT signé
-avec la clé que vous lui donnez (voir [packaging/README.md](packaging/README.md)).
+avec la clé que vous lui donnez (voir [packaging/README.md](packaging/README.md)). Les
+étapes de publication, de création et de rotation de la clé sont dans
+[docs/RELEASE.md](docs/RELEASE.md).
 
 ## Compiler depuis les sources
 
@@ -126,9 +130,11 @@ Documentation : [modèles et notes périodiques](docs/TEMPLATES.md),
   les fichiers `.canvas` sont lus et écrits dans les mêmes formats ouverts.
 - Ouvrir, indexer et parcourir un coffre ne change aucun octet (testé par empreintes
   SHA-256 avant/après).
-- Le dossier `.obsidian/` sert seulement à reconnaître la racine du coffre ; ses réglages
-  ne sont pas repris (ADR 0013). Les thèmes et extensions Obsidian ne fonctionnent pas
-  dans Tessella.
+- Quelques réglages de `.obsidian/` sont lus, jamais écrits : dossier et format des notes
+  du jour, dossier des modèles, dossier des pièces jointes, dossier des nouvelles notes,
+  style des liens (ADR 0013). Les empreintes des fichiers de `.obsidian/` sont identiques
+  avant et après l'usage du coffre (parcours 8). Les thèmes et extensions Obsidian ne
+  fonctionnent pas dans Tessella.
 
 ## Développer
 
