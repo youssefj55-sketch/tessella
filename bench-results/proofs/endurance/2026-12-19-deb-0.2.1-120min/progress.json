@@ -1,0 +1,16 @@
+{
+ "minutes": 115.64238333333333,
+ "counts": {
+  "type-a": 1574,
+  "sync-a": 256,
+  "ext-edit-b": 891,
+  "rename-a": 164,
+  "ext-edit-a": 661,
+  "sync-b": 450,
+  "ext-move-b": 228,
+  "ext-move-a": 85,
+  "move-a": 136,
+  "kill-a": 18
+ },
+ "lines": 3104
+}

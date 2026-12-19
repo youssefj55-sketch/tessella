@@ -1,0 +1,75 @@
+{
+ "seed": 20261219,
+ "minutes": 120,
+ "counts": {
+  "type-a": 1636,
+  "sync-a": 265,
+  "ext-edit-b": 919,
+  "rename-a": 171,
+  "ext-edit-a": 683,
+  "sync-b": 466,
+  "ext-move-b": 239,
+  "ext-move-a": 87,
+  "move-a": 140,
+  "kill-a": 19
+ },
+ "kills": 19,
+ "failure": null,
+ "lines": 3216,
+ "lostLines": 0,
+ "damagedLines": 0,
+ "lostWithinOneSecondOfAKill": 6,
+ "worstAllowedLossMs": 868,
+ "linesFoundMoreThanOnce": 480,
+ "notes": {
+  "a": 53,
+  "b": 53
+ },
+ "notesThatDiffer": [],
+ "leftovers": [],
+ "lost": [],
+ "damaged": [],
+ "allowed": [
+  {
+   "token": "ENDURE-000338",
+   "device": "a",
+   "beforeKillMs": 132,
+   "kept": []
+  },
+  {
+   "token": "ENDURE-000338",
+   "device": "b",
+   "beforeKillMs": 132,
+   "kept": []
+  },
+  {
+   "token": "ENDURE-000578",
+   "device": "a",
+   "beforeKillMs": 285,
+   "kept": []
+  },
+  {
+   "token": "ENDURE-000578",
+   "device": "b",
+   "beforeKillMs": 285,
+   "kept": []
+  },
+  {
+   "token": "ENDURE-001630",
+   "device": "a",
+   "beforeKillMs": 577,
+   "kept": [
+    58
+   ]
+  },
+  {
+   "token": "ENDURE-001630",
+   "device": "b",
+   "beforeKillMs": 577,
+   "kept": [
+    58
+   ]
+  }
+ ],
+ "ok": true
+}

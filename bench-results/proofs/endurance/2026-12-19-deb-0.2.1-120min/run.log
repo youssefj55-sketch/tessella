@@ -1,0 +1,113 @@
+Error serving connection: hyper::Error(User(Service), client error (Connect)
+
+Caused by:
+    0: tcp connect error
+    1: Connection refused (os error 111))
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[0.1 min] seed 20261219, 40 notes on B
+[5.1 min] {"type-a":58,"sync-a":15,"ext-edit-b":42,"rename-a":8,"ext-edit-a":32,"sync-b":21,"ext-move-b":8,"ext-move-a":3,"move-a":7} 131 lines
+[10.1 min] {"type-a":125,"sync-a":22,"ext-edit-b":73,"rename-a":10,"ext-edit-a":56,"sync-b":34,"ext-move-b":19,"ext-move-a":3,"move-a":10} 250 lines
+
+
+
+
+[15.3 min] {"type-a":194,"sync-a":29,"ext-edit-b":106,"rename-a":17,"ext-edit-a":75,"sync-b":42,"ext-move-b":25,"ext-move-a":7,"move-a":18,"kill-a":2} 368 lines
+[20.3 min] {"type-a":245,"sync-a":32,"ext-edit-b":144,"rename-a":18,"ext-edit-a":96,"sync-b":55,"ext-move-b":31,"ext-move-a":8,"move-a":22,"kill-a":2} 470 lines
+
+
+[25.3 min] {"type-a":310,"sync-a":48,"ext-edit-b":177,"rename-a":21,"ext-edit-a":121,"sync-b":71,"ext-move-b":41,"ext-move-a":11,"move-a":29,"kill-a":3} 589 lines
+[30.3 min] {"type-a":380,"sync-a":58,"ext-edit-b":220,"rename-a":33,"ext-edit-a":144,"sync-b":93,"ext-move-b":46,"ext-move-a":15,"move-a":35,"kill-a":3} 724 lines
+
+[35.3 min] {"type-a":445,"sync-a":67,"ext-edit-b":269,"rename-a":38,"ext-edit-a":182,"sync-b":120,"ext-move-b":58,"ext-move-a":18,"move-a":45,"kill-a":4} 876 lines
+
+
+[40.3 min] {"type-a":521,"sync-a":77,"ext-edit-b":309,"rename-a":44,"ext-edit-a":211,"sync-b":147,"ext-move-b":68,"ext-move-a":20,"move-a":51,"kill-a":5} 1021 lines
+
+
+
+[45.3 min] {"type-a":596,"sync-a":91,"ext-edit-b":361,"rename-a":51,"ext-edit-a":248,"sync-b":163,"ext-move-b":75,"ext-move-a":23,"move-a":58,"kill-a":7} 1185 lines
+
+
+[50.3 min] {"type-a":664,"sync-a":107,"ext-edit-b":418,"rename-a":57,"ext-edit-a":280,"sync-b":186,"ext-move-b":90,"ext-move-a":29,"move-a":61,"kill-a":8} 1342 lines
+
+
+[55.4 min] {"type-a":735,"sync-a":118,"ext-edit-b":451,"rename-a":64,"ext-edit-a":302,"sync-b":203,"ext-move-b":99,"ext-move-a":31,"move-a":72,"kill-a":9} 1468 lines
+[60.4 min] {"type-a":801,"sync-a":130,"ext-edit-b":493,"rename-a":69,"ext-edit-a":332,"sync-b":224,"ext-move-b":112,"ext-move-a":34,"move-a":82,"kill-a":9} 1606 lines
+
+
+[65.4 min] {"type-a":880,"sync-a":143,"ext-edit-b":521,"rename-a":77,"ext-edit-a":357,"sync-b":246,"ext-move-b":122,"ext-move-a":39,"move-a":88,"kill-a":10} 1738 lines
+
+
+[70.4 min] {"type-a":954,"sync-a":152,"ext-edit-b":556,"rename-a":79,"ext-edit-a":392,"sync-b":270,"ext-move-b":132,"ext-move-a":42,"move-a":97,"kill-a":11} 1882 lines
+
+
+[75.5 min] {"type-a":1029,"sync-a":164,"ext-edit-b":583,"rename-a":85,"ext-edit-a":420,"sync-b":296,"ext-move-b":141,"ext-move-a":47,"move-a":101,"kill-a":12} 2012 lines
+
+
+[80.5 min] {"type-a":1108,"sync-a":179,"ext-edit-b":622,"rename-a":90,"ext-edit-a":450,"sync-b":314,"ext-move-b":149,"ext-move-a":53,"move-a":102,"kill-a":13} 2160 lines
+
+
+[85.5 min] {"type-a":1177,"sync-a":186,"ext-edit-b":660,"rename-a":104,"ext-edit-a":470,"sync-b":329,"ext-move-b":162,"ext-move-a":59,"move-a":106,"kill-a":14} 2287 lines
+[90.5 min] {"type-a":1244,"sync-a":199,"ext-edit-b":694,"rename-a":116,"ext-edit-a":516,"sync-b":352,"ext-move-b":174,"ext-move-a":65,"move-a":112,"kill-a":14} 2434 lines
+
+
+[95.5 min] {"type-a":1310,"sync-a":213,"ext-edit-b":740,"rename-a":124,"ext-edit-a":550,"sync-b":374,"ext-move-b":189,"ext-move-a":67,"move-a":115,"kill-a":15} 2580 lines
+
+
+[100.5 min] {"type-a":1371,"sync-a":221,"ext-edit-b":777,"rename-a":132,"ext-edit-a":575,"sync-b":392,"ext-move-b":197,"ext-move-a":71,"move-a":122,"kill-a":16} 2702 lines
+
+
+[105.6 min] {"type-a":1437,"sync-a":236,"ext-edit-b":818,"rename-a":144,"ext-edit-a":601,"sync-b":410,"ext-move-b":207,"ext-move-a":79,"move-a":125,"kill-a":17} 2835 lines
+
+
+[110.6 min] {"type-a":1507,"sync-a":251,"ext-edit-b":854,"rename-a":154,"ext-edit-a":627,"sync-b":429,"ext-move-b":218,"ext-move-a":81,"move-a":127,"kill-a":18} 2966 lines
+[115.6 min] {"type-a":1574,"sync-a":256,"ext-edit-b":891,"rename-a":164,"ext-edit-a":661,"sync-b":450,"ext-move-b":228,"ext-move-a":85,"move-a":136,"kill-a":18} 3104 lines
+
+[120.1 min] settling
+[120.5 min] OK {"lines":3216,"lost":0,"damaged":0,"allowed":6,"differ":0,"leftovers":0}

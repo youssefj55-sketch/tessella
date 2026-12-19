@@ -298,6 +298,22 @@ async function moveInA() {
     journal({ op: "move-a-failed", path: p, error: String(e).slice(0, 200) });
   }
 }
+/** Both devices sync until they hold the same notes (12 rounds at most). */
+async function settle() {
+  log("settling");
+  let same = false;
+  for (let round = 0; round < 12 && !same; round++) {
+    await syncNowA();
+    await sleep(8000);
+    await syncB();
+    await sleep(4000);
+    const na = notes(vA);
+    const nb = notes(vB);
+    same = Object.keys(na).length === Object.keys(nb).length && Object.keys(na).every((p) => nb[p] && sha(na[p]) === sha(nb[p]));
+  }
+  return same;
+}
+
 async function syncNowA() {
   await a.exec("window.__TAURI_INTERNALS__.invoke('sync_now').catch(() => null); return true;").catch(() => undefined);
   journal({ op: "sync-a" });
@@ -341,6 +357,11 @@ try {
 
   let nextKill = Date.now() + between(60_000, 12 * 60_000);
   let nextStatus = Date.now() + 5 * 60_000;
+  // Every hour (CHECK_MIN), a full check like the final one, written to
+  // checkpoints/: a run stopped later keeps every hour it went through.
+  const checkEveryMs = Number(process.env.CHECK_MIN ?? 60) * 60_000;
+  let nextCheck = t0 + checkEveryMs;
+  let hour = 0;
   const ops = [
     [35, "type-a", typeInA],
     [15, "ext-edit-a", async () => externalEdit(vA, "a", await currentPath().catch(() => null))],
@@ -378,6 +399,18 @@ try {
       }
     }
     await sleep(between(100, 1500));
+    if (Date.now() >= nextCheck) {
+      hour++;
+      const settled = await settle();
+      const c = check();
+      mkdirSync(join(out, "checkpoints"), { recursive: true });
+      const summary = { checkpoint: hour, at: new Date().toISOString(), minutes: c.result.minutes, kills: c.result.kills, lines: c.result.lines, lostLines: c.result.lostLines, damagedLines: c.result.damagedLines, lostBytes: c.result.lostBytes, lostWithinOneSecondOfAKill: c.result.lostWithinOneSecondOfAKill, notesThatDiffer: c.differ.length, leftovers: c.leftovers.length, settled, ok: c.result.ok };
+      writeFileSync(join(out, "checkpoints", `${String(hour).padStart(2, "0")}.json`), JSON.stringify({ ...summary, result: c.result, sha256: c.sums }, null, 1));
+      appendFileSync(join(out, "checkpoints.jsonl"), JSON.stringify(summary) + "\n");
+      journal({ op: "checkpoint", hour, ok: c.result.ok });
+      log(`checkpoint ${hour}`, JSON.stringify(summary));
+      nextCheck = Date.now() + checkEveryMs;
+    }
     if (Date.now() >= nextStatus) {
       nextStatus = Date.now() + 5 * 60_000;
       log(JSON.stringify(counts), `${tokens.size} lines`);
@@ -386,24 +419,15 @@ try {
   }
 
   // ── Quiet: both devices sync until they hold the same notes ───────────────
-  log("settling");
-  let same = false;
-  for (let round = 0; round < 12 && !same; round++) {
-    await syncNowA();
-    await sleep(8000);
-    await syncB();
-    await sleep(4000);
-    const na = notes(vA);
-    const nb = notes(vB);
-    same = Object.keys(na).length === Object.keys(nb).length && Object.keys(na).every((p) => nb[p] && sha(na[p]) === sha(nb[p]));
-  }
+  await settle();
 } catch (e) {
   failure = e instanceof Error ? e.stack : String(e);
   log("FAILED", failure);
 }
 
 // ── The check ─────────────────────────────────────────────────────────────
-const result = { seed: seed0, minutes: Math.round((Date.now() - t0) / 60000), counts, kills: killedAt.length, failure };
+function check() {
+const result = { seed: seed0, minutes: Math.round((Date.now() - t0) / 60000), counts: { ...counts }, kills: killedAt.length, failure };
 const devices = { a: notes(vA), b: notes(vB) };
 const found = { a: new Map(), b: new Map() };
 for (const d of ["a", "b"]) {
@@ -454,8 +478,15 @@ Object.assign(result, {
   lost: lost.slice(0, 50),
   damaged: damaged.slice(0, 50),
   allowed: allowed.slice(0, 50),
+  lostBytes: lost.reduce((n, x) => n + Buffer.byteLength(tokens.get(x.token)?.line ?? "", "utf8"), 0) + damaged.reduce((n, x) => n + Buffer.byteLength(x.want ?? "", "utf8"), 0),
   ok: !failure && lost.length === 0 && damaged.length === 0 && !result.invalidUtf8 && leftovers.length === 0 && differ.length === 0,
 });
+return { result, sums, lost, damaged, allowed, differ, leftovers };
+}
+
+// The final check, after the last settle.
+const { result, sums, lost, damaged, allowed, differ, leftovers } = check();
+
 writeFileSync(join(out, "result.json"), JSON.stringify(result, null, 1));
 writeFileSync(join(out, "final-sha256.json"), JSON.stringify(sums, null, 1));
 log(result.ok ? "OK" : "FAILED", JSON.stringify({ lines: result.lines, lost: lost.length, damaged: damaged.length, allowed: allowed.length, differ: differ.length, leftovers: leftovers.length }));
