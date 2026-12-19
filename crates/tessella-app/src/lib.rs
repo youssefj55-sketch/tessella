@@ -254,7 +254,25 @@ fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenI
     }
     start_sync(app.clone(), &state);
     save_cache_soon(app, info.root.clone());
+    give_back_memory();
     Ok(info)
+}
+
+/// Building an index reads and parses every note on several threads; the
+/// memory they freed stays with the allocator unless it is handed back to the
+/// system. At 100 000 notes that is about 160 MiB kept for nothing.
+fn give_back_memory() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn malloc_trim(pad: usize) -> i32;
+        }
+        // SAFETY: glibc's malloc_trim only releases free memory at the top of
+        // each heap and in free pages; it touches no live allocation.
+        unsafe {
+            malloc_trim(0);
+        }
+    }
 }
 
 /// A few seconds after a vault opens, once the first note is on screen,
@@ -270,6 +288,8 @@ fn save_cache_soon(app: AppHandle, root: String) {
             if w.root().to_string_lossy() == root {
                 let _ = w.save_cache_if_stale();
             }
+            drop(g);
+            give_back_memory();
         }
     });
 }
