@@ -28,3 +28,4 @@
 | RAM à 100 000 notes | 772 Mio au repos ; l'index Rust et la liste des fichiers en tiennent l'essentiel | ne garder en mémoire que ce que l'interface affiche : demande un changement de structure de l'index |
 | RAM < 250 Mo à 10 000 notes | impossible avec WebKitGTK (205 Mio pour une page vide) | demanderait une interface native : refonte, non prévue |
 | Publication (GitHub, dépôt APT, vraie clé) | tout est préparé, rien n'est publié | décisions de l'utilisateur, docs/RELEASE.md |
+| Raccourcis quand le focus est dans un PDF intégré | les touches restent dans le PDF (cadre d'une autre origine) | raccourcis actifs, ou PDF intégré affiché par la visionneuse de Tessella |

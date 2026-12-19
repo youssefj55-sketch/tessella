@@ -1298,7 +1298,13 @@ try {
   // ---------- M10: features added for parity ----------
   const palette = async (name) => {
     await keys("^p", name);
-    await until(`palette ${name}`, () => exec("const o = document.querySelector('[role=option][aria-selected=true]') ?? document.querySelector('[role=option]'); return o?.textContent.includes(arguments[0])", name));
+    try {
+      await until(`palette ${name}`, () => exec("const o = document.querySelector('[role=option][aria-selected=true]') ?? document.querySelector('[role=option]'); return o?.textContent.includes(arguments[0])", name));
+    } catch (e) {
+      // What was on screen instead, to tell the app's fault from the test's.
+      const seen = await exec("return JSON.stringify({ focus: document.hasFocus(), active: document.activeElement?.outerHTML.slice(0, 120), input: document.querySelector('.modal input')?.value, options: [...document.querySelectorAll('[role=option]')].slice(0, 5).map((o) => o.textContent.slice(0, 60)), modals: document.querySelectorAll('.modal').length, tab: document.querySelector('.tab[aria-selected=true] .tab-title')?.textContent })").catch(() => "?");
+      throw new Error(`${e.message}; screen ${seen}`, { cause: e });
+    }
     await keys(ENTER);
   };
   const openNote = async (name) => {
@@ -1536,7 +1542,9 @@ try {
 
   await test("the audio recorder saves a recording and links it", async () => {
     await openNote("Courses");
-    await click(".note-view:not([hidden]) .cm-content");
+    // An earlier test embeds a PDF in this note: a click in the middle of the
+    // text can land in it, and keys typed in an embedded PDF stay there.
+    await exec("document.querySelector('.note-view:not([hidden]) .cm-content').focus(); return true;");
     await keys("^");
     const encoders = await exec("return (typeof MediaRecorder !== 'undefined' && ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4'].some((t) => MediaRecorder.isTypeSupported(t))) || (typeof AudioContext !== 'undefined' && typeof AudioContext.prototype.createScriptProcessor === 'function')");
     await exec("window.__seen = []; new MutationObserver(() => document.querySelectorAll('.notice').forEach((n) => window.__seen.push(n.textContent))).observe(document.body, { subtree: true, childList: true }); return true;");

@@ -615,7 +615,20 @@ ne peux pas séparer davantage l'app de la machine tant qu'elle n'est pas à vid
    maintenant que le bouton soit actif. Aussi : un nettoyage qui échouait quand un
    processus de WebKit écrivait encore dans le dossier de données (outil de test).
 
-100 passages consécutifs après ces corrections : voir 10.9.
+100 passages consécutifs après ces corrections, 100 réussis ([git-e2e-100-after-lock-fix.txt](bench-results/proofs/sync/git-e2e-100-after-lock-fix.txt)), sur le build du commit `a3f01bc`.
+
+#### 10.3.2 La suite e2e complète
+
+Sur le build de `a3f01bc`, puis sur le .deb 0.2.2 pour comparer, la suite e2e complète
+donnait 55 sur 58 : les trois tests qui suivent celui des liens `tessella://` échouaient,
+alors qu'ils passent seuls. Le rapport ajouté au test a montré le focus dans un **PDF
+intégré** : un test plus haut intègre un PDF dans la note « Courses », et le test de
+l'enregistreur cliquait au milieu de cette note, donc dans le PDF. Les touches tapées
+dans un PDF intégré restent dans le PDF, si bien que la palette ne s'ouvrait pas.
+Cause du test : il donne maintenant le focus au texte de la note ; 58 sur 58
+([journal](docs/audit/final/e2e-build-07aa001-58.log)). **Limite de l'app, non
+corrigée** : quand le focus est dans un PDF intégré à une note, les raccourcis de
+Tessella (palette, sélecteur…) ne répondent pas jusqu'à ce qu'on clique dans le texte.
 
 ### 10.4 Performance
 
