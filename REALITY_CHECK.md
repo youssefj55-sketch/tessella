@@ -710,7 +710,7 @@ matériel arm64.
 Dépôt APT, clé et GitHub : tout est préparé, **rien n'est publié ni poussé, aucune vraie
 clé n'est créée**. `packaging/apt-repo.sh` signe avec une ou plusieurs clés ;
 `packaging/test-key-rotation.sh` fait la rotation complète avec deux clés jetables
-(ancienne seule, les deux, nouvelle seule) et réussit sur Ubuntu 24.04 et 26.04 ;
+(ancienne seule, les deux, nouvelle seule) et réussit sur Ubuntu 24.04 et 26.04 avec le paquet 0.3.0 ([24.04](docs/audit/final/key-rotation-24.04-0.3.0.log), [26.04](docs/audit/final/key-rotation-26.04-0.3.0.log)) ;
 `.github/workflows/release.yml` (étiquette `v*` → paquets amd64 et arm64, tests en
 conteneur, brouillon de version) passe `actionlint`. Les étapes qui reviennent à
 l'utilisateur sont dans [docs/RELEASE.md](docs/RELEASE.md).

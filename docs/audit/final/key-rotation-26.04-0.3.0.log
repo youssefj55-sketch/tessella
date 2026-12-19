@@ -1,0 +1,9 @@
+gpg: checking the trustdb
+gpg: marginals needed: 3  completes needed: 1  trust model: pgp
+gpg: depth: 0  valid:   2  signed:   0  trust: 0-, 0q, 0n, 0m, 0f, 2u
+gpg: next trustdb check due at 2026-12-20
+1. old keyring, index signed by both keys: installed 0.3.0
+2. keyring with both keys, index signed by the new key only: accepted
+3. old keyring only, index signed by the new key only: refused
+4. no known key: refused
+PASS: key rotation on ubuntu:26.04
