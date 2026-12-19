@@ -1,16 +1,11 @@
 // Vim key bindings (F48), from @replit/codemirror-vim (MIT). The ex commands
 // :w, :q, :wq and :x act on the note through the editor's VimActions.
+// Loaded on demand through vimload.ts.
 
-import { Facet, type Extension } from "@codemirror/state";
+import type { Extension } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { Vim, vim } from "@replit/codemirror-vim";
-
-export interface VimActions {
-  save(): Promise<void>;
-  close(): void;
-}
-
-export const vimActions = Facet.define<VimActions, VimActions | null>({ combine: (v) => v[0] ?? null });
+import { vimActions, type VimActions } from "./vimload";
 
 let defined = false;
 

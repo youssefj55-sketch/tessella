@@ -19,7 +19,7 @@ import { localDate, toggleTaskLine, wantsDoneDate } from "./tql";
 import type { ViewHost } from "./views";
 import { queryHost, refreshQueries } from "../editor/querypreview";
 import { minimalChange } from "./periodic";
-import { vimActions } from "../editor/vim";
+import { vimActions } from "../editor/vimload";
 import { findSubLine } from "./hover";
 import { slashCommands, type SlashCommand } from "../editor/slash";
 

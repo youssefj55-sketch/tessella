@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { getCM, Vim } from "@replit/codemirror-vim";
 import { setInvoker } from "../src/api";
 import { NoteView, type NoteHost } from "../src/ui/note";
+import { loadVim } from "../src/editor/vimload";
 
 // jsdom has no layout: Vim scrolls the cursor into view, which measures text.
 const noRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
@@ -36,6 +37,9 @@ function host(vim: boolean, closed: NoteView[]): NoteHost {
 }
 
 describe("vim mode", () => {
+  // As the app does before it opens a note for someone who uses Vim.
+  beforeAll(() => loadVim());
+
   it("edits with normal-mode keys and saves and closes with ex commands", async () => {
     const saved: string[] = [];
     setInvoker(async (cmd, args = {}) => {

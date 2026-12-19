@@ -5,6 +5,8 @@ import { api, onWrite, type SyncStatus, type UriOutcome } from "./api";
 import { App, type Platform } from "./app";
 import { installTooltips } from "./ui/tooltip";
 
+const scriptStart = performance.now();
+
 const platform: Platform = {
   async pickFolder(title, defaultPath) {
     const { open } = await import("@tauri-apps/plugin-dialog");
@@ -71,14 +73,22 @@ function windowLabel(): string {
   return label;
 }
 
+/** Start-up phases for the benchmarks: ignored unless TESSELLA_BENCH=1. */
+export function phase(label: string, at?: number): void {
+  void api.benchMark(label, at).catch(() => undefined);
+}
+
 async function boot(): Promise<void> {
+  // When the page began loading, then when this script began to run.
+  phase("page", performance.timeOrigin);
+  phase("script", performance.timeOrigin + scriptStart);
   label = await import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().label).catch(() => "main");
   // Tell the other windows what this one changed, so they show it too.
   onWrite((paths) => platform.broadcast?.("tessella:wrote", { paths }));
   const root = document.getElementById("app")!;
   installTooltips();
   const settings = await api.settingsGet();
-  const app = new App(root, settings, platform);
+  const app = new App(root, settings, platform, phase);
   await app.start();
   void markEditable().then(async () => (await import("./benchrun")).benchRun());
 }

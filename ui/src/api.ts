@@ -388,7 +388,8 @@ export const api = {
   audioArm: (on: boolean) => c<null>("audio_arm", { on }).then(() => undefined),
   windowTheme: (mode: "light" | "dark") => c<null>("window_theme", { mode }).then(() => undefined),
   takePendingUri: () => c<UriOutcome | null>("take_pending_uri"),
-  benchMark: (label: string) => c<null>("bench_mark", { label }),
+  /** A start-up phase for the benchmarks (only with TESSELLA_BENCH=1); `at` in ms since the epoch. */
+  benchMark: (label: string, at?: number) => c<null>("bench_mark", { label, at: at ?? null }),
   benchRun: () => c<string | null>("bench_run"),
   benchReport: (json: string) => c<null>("bench_report", { json }),
   takePendingOpen: () => c<[string, string | null] | null>("take_pending_open"),

@@ -233,6 +233,9 @@ fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenI
         }
     }
     let (ws, info) = Workspace::open(&root, None, None, ASSET_BASE).map_err(err)?;
+    if bench_on() {
+        print_mark("vault-index", now_ms());
+    }
     let _ = app.asset_protocol_scope().allow_directory(ws.root(), true);
     *state.ws.lock().map_err(err)? = Some(ws);
     {
@@ -242,7 +245,13 @@ fn vault_open(app: AppHandle, state: State<AppState>, path: String) -> Res<OpenI
             let _ = s.save(&f);
         }
     }
+    if bench_on() {
+        print_mark("vault-scope", now_ms());
+    }
     start_watcher(app.clone(), &state);
+    if bench_on() {
+        print_mark("vault-watch", now_ms());
+    }
     start_sync(app.clone(), &state);
     save_cache_soon(app, info.root.clone());
     Ok(info)
@@ -297,16 +306,31 @@ fn take_pending_open(state: State<'_, AppState>) -> Res<Option<(String, Option<S
 /// `tessella-bench <label> <unix ms>` on standard output (nothing otherwise).
 /// Only a fixed set of labels is accepted.
 #[tauri::command]
-fn bench_mark(label: String) {
-    if !bench_on() {
+fn bench_mark(label: String, at: Option<f64>) {
+    if !bench_on() || !bench_label(&label) {
         return;
     }
-    if matches!(label.as_str(), "editable") {
-        use std::io::Write;
-        let mut out = std::io::stdout().lock();
-        let _ = writeln!(out, "tessella-bench {label} {}", now_ms());
-        let _ = out.flush();
-    }
+    // A time from the page (ms since the epoch), or now.
+    let ms = at
+        .filter(|t| t.is_finite() && *t > 0.0)
+        .map(|t| t as u64)
+        .unwrap_or_else(now_ms);
+    print_mark(&label, ms);
+}
+
+/// A start-up phase's name: a few lowercase letters and dashes.
+fn bench_label(label: &str) -> bool {
+    !label.is_empty()
+        && label.len() <= 24
+        && label.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+}
+
+/// One line on standard output for the benchmark scripts (TESSELLA_BENCH=1).
+fn print_mark(label: &str, ms: u64) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "tessella-bench {label} {ms}");
+    let _ = out.flush();
 }
 
 fn bench_on() -> bool {
@@ -1614,6 +1638,9 @@ Report bugs and read the manual: man tessella
 ";
 
 pub fn run() {
+    if bench_on() {
+        print_mark("main", now_ms());
+    }
     let args: Vec<String> = std::env::args().collect();
     match parse_cli(&args) {
         Cli::Help => {
@@ -1695,6 +1722,9 @@ pub fn run() {
             }
             watch_snippets(app.handle().clone());
             main_loop_probe();
+            if bench_on() {
+                print_mark("setup", now_ms());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

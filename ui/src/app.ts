@@ -1,6 +1,7 @@
 // The application shell: sidebars, tabs, the welcome screen, commands, and the
 // glue between the views and the Rust side.
 
+import { loadVim } from "./editor/vimload";
 import { countText } from "./ui/count";
 import { api, DEFAULT_GRAPH, type FileInfo, type GraphPrefs, type Listing, type OpenInfo, type Period, type PlanView, type PropValue, type SaveOutcome, type Restored, writeError, type Bookmark, type Settings, type SwitchItem, type SyncStatus, type UriOutcome, type VaultSettings } from "./api";
 import { LinkNames } from "./editor/linknames";
@@ -348,12 +349,15 @@ export class App implements NoteHost, PanelHost {
     root: HTMLElement,
     settings: Settings,
     private platform: Platform,
+    /** Start-up phases, for the benchmarks only. */
+    private phase: (label: string) => void = () => undefined,
   ) {
     this.root = root;
     this.settings = settings;
     commands.setOverrides(settings.keys);
     setExactMatch(settings.exactMatch === true);
     setLanguage(settings.language);
+    if (settings.vim) void loadVim();
     this.applyTheme();
     theme.watchSystem(() => this.applyTheme());
     this.registerCommands();
@@ -932,7 +936,9 @@ export class App implements NoteHost, PanelHost {
 
   async openVault(path: string, file?: string | null): Promise<void> {
     await this.closeVault();
+    this.phase("vault-ask");
     const info = await api.vaultOpen(path);
+    this.phase("vault-open");
     this.info = info;
     this.settings = await api.settingsGet();
     commands.setOverrides(this.settings.keys);
@@ -940,12 +946,17 @@ export class App implements NoteHost, PanelHost {
     this.vaultSet = await api.vaultSettingsGet();
     void this.applySnippets();
     this.buildLayout();
+    this.phase("layout");
     await this.reloadListing();
+    this.phase("listing");
     announce(t("vault.opened", { name: info.name, n: info.notes, ms: info.ms.toFixed(0) }));
     void this.restoreUnsaved();
     const saved = this.loadWorkspace();
+    // Vim's bindings are loaded on demand: in before the first note for those who use them.
+    if (this.settings.vim) await loadVim();
     if (file) await this.open(file);
     else if (saved.length) for (const p of saved) await this.open(p, { newTab: true, focus: false });
+    this.phase("notes");
     if (!file && this.vaultSet.periodic.openOnStart && this.vaultSet.periodic.day.enabled) await this.openPeriodic("day", isoDate(new Date()), false);
     if (!this.activeTab) this.renderEmpty();
     this.setTitle();

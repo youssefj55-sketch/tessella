@@ -19,7 +19,7 @@ import { frontmatterPreview, frontmatterRange, linkClicks, livePreview, previewH
 import { blockPreview } from "./blockpreview";
 import { queryPreview } from "./querypreview";
 import { hashtag, tessellaMarkdown } from "./syntax";
-import { vimMode } from "./vim";
+import { loadVim, vimLoaded, vimMode } from "./vimload";
 import { slashCompletion } from "./slash";
 import { outsideMath, plainBracketsInMath } from "./math";
 import { hiddenComments } from "./comments";
@@ -239,6 +239,14 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
     ],
   });
   const view = new EditorView({ state, parent });
+  // Vim asked for before its bindings were in: they come in as soon as loaded.
+  const vimLater = (): void => {
+    if (!current.vim || vimLoaded()) return;
+    void loadVim().then(() => {
+      if (current.vim && view.dom.isConnected) view.dispatch({ effects: vimC.reconfigure(vimMode(true)) });
+    });
+  };
+  vimLater();
 
   return {
     view,
@@ -257,6 +265,7 @@ export function createEditor(parent: HTMLElement, text: string, opts: EditorOpti
           roC.reconfigure([EditorState.readOnly.of(current.readOnly), EditorView.editable.of(!current.readOnly)]),
         ],
       });
+      if (vimChanged) vimLater();
     },
     setText(newText, keepCursor = true) {
       const old = view.state.doc.toString();
