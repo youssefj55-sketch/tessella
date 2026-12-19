@@ -683,3 +683,34 @@ installé (10.9).
 
 ### 10.8 Endurance
 
+
+### 10.10 Paquets et publication
+
+Paquets `tessella_0.3.0` construits au commit `a3f01bc` (le code n'a pas changé depuis,
+seulement les tests et la documentation) :
+
+| Paquet | SHA-256 |
+|---|---|
+| `tessella_0.3.0_amd64.deb` | `62153c9febdac9f4c9c4a0561be6878b4cb90ad4857a520594f4410726d57078` |
+| `tessella_0.3.0_arm64.deb` (compilation croisée) | `6e8d837c39b119549fb88d39c49dd175f31c0b309546c4e087005a32538889b2` |
+
+lintian : aucune erreur, aucun avertissement, sur les deux
+([amd64](docs/audit/final/lintian-0.3.0-amd64.txt), [arm64](docs/audit/final/lintian-0.3.0-arm64.txt)).
+Installation, lancement sur un coffre, mise à jour et `apt purge` dans des conteneurs
+Ubuntu vierges (`packaging/test-deb-container.sh`) :
+
+| Paquet | Ubuntu 24.04.5 | Ubuntu 26.04.1 |
+|---|---|---|
+| amd64, 0.2.2 → 0.3.0 | réussi ([journal](docs/audit/final/container-24.04-0.3.0.log)) | réussi ([journal](docs/audit/final/container-26.04-0.3.0.log)) |
+| arm64 **émulé** (qemu), 0.1.2 → 0.3.0 | réussi ([journal](docs/audit/final/container-24.04-arm64-0.3.0.log)) | réussi ([journal](docs/audit/final/container-26.04-arm64-0.3.0.log)) |
+
+arm64 n'a été essayé qu'en émulation : aucun essai ni aucune mesure sur du vrai
+matériel arm64.
+
+Dépôt APT, clé et GitHub : tout est préparé, **rien n'est publié ni poussé, aucune vraie
+clé n'est créée**. `packaging/apt-repo.sh` signe avec une ou plusieurs clés ;
+`packaging/test-key-rotation.sh` fait la rotation complète avec deux clés jetables
+(ancienne seule, les deux, nouvelle seule) et réussit sur Ubuntu 24.04 et 26.04 ;
+`.github/workflows/release.yml` (étiquette `v*` → paquets amd64 et arm64, tests en
+conteneur, brouillon de version) passe `actionlint`. Les étapes qui reviennent à
+l'utilisateur sont dans [docs/RELEASE.md](docs/RELEASE.md).
