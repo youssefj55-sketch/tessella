@@ -1,0 +1,92 @@
+name: Release packages
+
+# Pushing a tag such as v0.3.0 builds the two .deb packages (amd64 on an
+# amd64 runner, arm64 on an arm64 runner), checks them with lintian and in
+# clean Ubuntu containers, and attaches them to a DRAFT GitHub release.
+# A draft is seen only by the repository's maintainers: publishing it, and
+# signing the APT repository, stay manual steps (docs/RELEASE.md).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    name: Package (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches the version in Cargo.toml
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, Cargo.toml $v"; exit 1; }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-bin lintian dpkg-dev
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: ui
+      - run: cargo install tauri-cli --version '^2' --locked
+      - name: Package (lintian errors and warnings fail the build)
+        run: packaging/build-deb.sh
+      - name: Older package for the upgrade test
+        run: VERSION=0.0.0+ci SKIP_BUILD=1 SKIP_LINTIAN=1 packaging/build-deb.sh
+      - name: Install, launch, upgrade and remove in clean containers
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          for image in ubuntu:24.04 ubuntu:26.04; do
+            packaging/test-deb-container.sh "$image" "target/deb/tessella_0.0.0+ci_${{ matrix.arch }}.deb" "target/deb/tessella_${v}_${{ matrix.arch }}.deb"
+          done
+      - name: Sync server package
+        run: |
+          packaging/build-server-deb.sh
+          packaging/test-server-deb.sh ubuntu:24.04
+      - name: Checksums
+        run: |
+          rm -f target/deb/*0.0.0+ci*.deb
+          (cd target/deb && sha256sum ./*.deb > "SHA256SUMS-${{ matrix.arch }}")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: |
+            target/deb/*.deb
+            target/deb/SHA256SUMS-*
+
+  draft:
+    name: Draft release
+    needs: deb
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the draft (not published)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Tessella ${GITHUB_REF_NAME#v}" \
+            --notes "Draft made by the release workflow. arm64 packages were built and tested on an arm64 runner; check docs/RELEASE.md before publishing." \
+            dist/*.deb dist/SHA256SUMS-*

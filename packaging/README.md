@@ -12,6 +12,7 @@ Everything here runs locally; nothing is uploaded or signed with a real key.
 | `test-server-deb.sh` | Boots systemd in a clean Ubuntu container, installs that package, enables the service and checks that it answers, runs under a dynamic user, reads its invite code, stops and uninstalls cleanly. |
 | `sync-server/` | `Dockerfile`, `compose.yaml` with Caddy for HTTPS, the systemd unit and the manual page of the sync server (see `docs/SYNC.md`). |
 | `test-apt-repo.sh` | Tests `apt-repo.sh` end to end with a throw-away key: install from the repository, upgrade from it, and refusal of a repository signed by another key. |
+| `test-key-rotation.sh` | Tests a change of signing key with two throw-away keys: index signed by both, keyring with both, then the new key alone (see `docs/RELEASE.md`). |
 
 ## Package contents
 
@@ -66,5 +67,5 @@ packaging/test-apt-repo.sh ubuntu:24.04 target/deb/tessella_0.1.0_amd64.deb targ
 ## Publishing the repository
 
 Publishing needs a real signing key and a web host chosen by the project
-owner. Create the key on an offline machine, keep it out of this repository,
+owner: every step is in `docs/RELEASE.md`. Create the key on an offline machine, keep it out of this repository,
 and run `KEY_ID=<fingerprint> packaging/apt-repo.sh <dir> target/deb/*.deb`.

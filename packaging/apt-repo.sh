@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build a signed APT repository from .deb files.
 #
-#   KEY_ID=<gpg key id> packaging/apt-repo.sh <output dir> <package.deb>...
+#   KEY_ID=<gpg key id> packaging/apt-repo.sh <output dir> [<package.deb>...]
+# With no package, the index of an existing repository is signed again.
 #
 # The repository has one suite, "stable", and one component, "main", for amd64
 # and arm64. Publish the output directory on any static web server, together
@@ -17,8 +18,9 @@
 #   sudo apt update && sudo apt install tessella
 #
 # GNUPGHOME and KEY_ID choose the signing key; nothing is signed without them.
+# KEY_ID="<old> <new>" signs with both keys, for a key rotation.
 set -euo pipefail
-[ $# -ge 2 ] || { sed -n '2,19p' "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,21p' "$0"; exit 2; }
 : "${KEY_ID:?set KEY_ID to the signing key}"
 out=$1
 shift
@@ -48,6 +50,11 @@ apt-ftparchive \
   release dists/stable > dists/stable/Release
 
 rm -f dists/stable/InRelease dists/stable/Release.gpg
-gpg --batch --yes --local-user "$KEY_ID" --digest-algo SHA512 --clearsign -o dists/stable/InRelease dists/stable/Release
-gpg --batch --yes --local-user "$KEY_ID" --digest-algo SHA512 --armor --detach-sign -o dists/stable/Release.gpg dists/stable/Release
+# KEY_ID may name several keys, separated by spaces: during a key rotation the
+# index is signed by the old and the new key, so that both old and new
+# keyrings accept it (docs/RELEASE.md).
+signers=()
+for k in $KEY_ID; do signers+=(--local-user "$k"); done
+gpg --batch --yes "${signers[@]}" --digest-algo SHA512 --clearsign -o dists/stable/InRelease dists/stable/Release
+gpg --batch --yes "${signers[@]}" --digest-algo SHA512 --armor --detach-sign -o dists/stable/Release.gpg dists/stable/Release
 echo "repository ready in $out (signed by $KEY_ID)"
