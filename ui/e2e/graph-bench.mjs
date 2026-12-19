@@ -74,6 +74,8 @@ try {
   await wd("POST", s("/window/rect"), { width: 1600, height: 1000 }).catch(() => undefined);
   await until("vault open", () => exec("return document.querySelector('[role=treeitem]') !== null"), 120000);
   await wd("POST", s("/timeouts"), { script: 600000 });
+  // GRAPH_CSS: extra style rules, to find what the frame rate depends on.
+  if (process.env.GRAPH_CSS) await exec("const st = document.createElement('style'); st.textContent = arguments[0]; document.head.append(st); return true;", process.env.GRAPH_CSS);
   const gl = await exec(`const c = document.createElement('canvas').getContext('webgl2'); if (!c) return null;
     const d = c.getExtension('WEBGL_debug_renderer_info'); return { renderer: c.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : c.RENDERER), version: c.getParameter(c.VERSION) };`);
   // Open the graph and time it until the first frame that holds every node.
@@ -88,6 +90,7 @@ try {
     };
     poll();`);
   const size = (await probe("stats")).size;
+  const canvasBox = await exec("const c = document.querySelector('.graph-view .graph-canvas'); const r = c.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), dpr: devicePixelRatio, inner: innerWidth + 'x' + innerHeight };");
   console.log(`graph shown: ${size.nodes} nodes, ${size.links} links in ${open.ms.toFixed(0)} ms (${open.renderer})`);
   // Frame rate while the layout still moves every node.
   const moving = await probe("bench:5000");
@@ -114,7 +117,7 @@ try {
     const t0 = performance.now(); c.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     requestAnimationFrame(() => requestAnimationFrame(() => done({ ms: performance.now() - t0 })));`);
   console.log(`keyboard selection drawn in ${select.ms.toFixed(1)} ms`);
-  const out = { date: new Date().toISOString(), vault: manifest, gl, compositing: !process.env.GRAPH_NO_COMPOSITING, window: "1600x1000", size, open, moving, layout, settledAfterMs: settledAfter, camera, select };
+  const out = { date: new Date().toISOString(), vault: manifest, gl, compositing: !process.env.GRAPH_NO_COMPOSITING, window: "1600x1000", canvas: canvasBox, size, open, moving, layout, settledAfterMs: settledAfter, camera, select };
   mkdirSync(join(repo, "bench-results"), { recursive: true });
   writeFileSync(join(repo, `bench-results/graph-${manifest.notes}${process.env.GRAPH_NO_COMPOSITING ? "-nocompositing" : ""}.json`), JSON.stringify(out, null, 2));
 } finally {
