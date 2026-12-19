@@ -1,15 +1,295 @@
 {
-  "date": "2026-12-18T16:45:53.916Z",
+  "date": "2026-12-19T19:06:18.310Z",
   "results": [
     {
       "name": "opens the vault from a file argument",
       "ok": true,
-      "ms": 494
+      "ms": 511
+    },
+    {
+      "name": "the window draws its own top row: buttons, drag areas, one axis",
+      "ok": true,
+      "ms": 212
+    },
+    {
+      "name": "Ctrl+K: one bar finds a note, creates one, or runs a command",
+      "ok": true,
+      "ms": 2161
+    },
+    {
+      "name": "typing fades the frame away; a move of the pointer brings it back",
+      "ok": true,
+      "ms": 847
+    },
+    {
+      "name": "live preview draws links, tasks, math and properties",
+      "ok": true,
+      "ms": 88
+    },
+    {
+      "name": "typing is saved to disk",
+      "ok": true,
+      "ms": 1111
+    },
+    {
+      "name": "ticking a task in live preview edits the file",
+      "ok": true,
+      "ms": 786
+    },
+    {
+      "name": "quick switcher opens a note by fuzzy name (Ctrl+O)",
+      "ok": true,
+      "ms": 601
+    },
+    {
+      "name": "clicking a wikilink follows it and back returns (Alt+←)",
+      "ok": true,
+      "ms": 251
+    },
+    {
+      "name": "backlinks and unlinked mentions are listed",
+      "ok": true,
+      "ms": 2423
+    },
+    {
+      "name": "the properties of the whole vault are listed and searchable (F33)",
+      "ok": true,
+      "ms": 2216
+    },
+    {
+      "name": "a broken link is listed and its note created in one click (P30)",
+      "ok": true,
+      "ms": 1103
+    },
+    {
+      "name": "search finds text and shows the count",
+      "ok": true,
+      "ms": 824
+    },
+    {
+      "name": "renaming a note (F2) updates links in other notes",
+      "ok": true,
+      "ms": 641
+    },
+    {
+      "name": "changes made by another program appear in the open note",
+      "ok": true,
+      "ms": 423
+    },
+    {
+      "name": "an edit made while another program changed the file is merged",
+      "ok": true,
+      "ms": 999
+    },
+    {
+      "name": "reading view renders math, callouts and code (Ctrl+E)",
+      "ok": true,
+      "ms": 640
+    },
+    {
+      "name": "a file that is not UTF-8 opens read-only and is never rewritten",
+      "ok": true,
+      "ms": 166
+    },
+    {
+      "name": "new note (Ctrl+N) and delete to the trash",
+      "ok": true,
+      "ms": 2900
+    },
+    {
+      "name": "history keeps versions outside the vault",
+      "ok": true,
+      "ms": 762
+    },
+    {
+      "name": "typing [[ suggests notes and aliases, and links them",
+      "ok": true,
+      "ms": 2753
+    },
+    {
+      "name": "a link shows the note's name, its path in the tooltip, the file unchanged",
+      "ok": true,
+      "ms": 805
+    },
+    {
+      "name": "moving a note to a folder keeps the links to it working",
+      "ok": true,
+      "ms": 1613
+    },
+    {
+      "name": "nested tags are listed under their parent, and a tag is searched",
+      "ok": true,
+      "ms": 936
+    },
+    {
+      "name": "slash commands insert blocks",
+      "ok": true,
+      "ms": 1322
+    },
+    {
+      "name": "a version from the history is restored",
+      "ok": true,
+      "ms": 1350
+    },
+    {
+      "name": "Vim key bindings work when switched on",
+      "ok": true,
+      "ms": 3834
+    },
+    {
+      "name": "properties are edited in place, and a property is renamed in every note",
+      "ok": true,
+      "ms": 3339
+    },
+    {
+      "name": "a selection moves to a new note, and a note is merged into another",
+      "ok": true,
+      "ms": 3403
+    },
+    {
+      "name": "tables, footnotes, highlights and comments are drawn, and hidden markup stays in the file",
+      "ok": true,
+      "ms": 866
+    },
+    {
+      "name": "a bookmark is added with a visible notice and listed",
+      "ok": true,
+      "ms": 1998
+    },
+    {
+      "name": "renaming a heading or a block id updates the links to it",
+      "ok": true,
+      "ms": 2392
     },
     {
       "name": "git: create a repository, commit, and synchronise with another clone",
       "ok": true,
-      "ms": 2960
+      "ms": 2723
+    },
+    {
+      "name": "sync: end-to-end encrypted sync through a server with a second device",
+      "ok": true,
+      "ms": 5218
+    },
+    {
+      "name": "query blocks show live results and tick tasks in other notes",
+      "ok": true,
+      "ms": 870
+    },
+    {
+      "name": "daily notes, calendar and templates",
+      "ok": true,
+      "ms": 4234
+    },
+    {
+      "name": "views: kanban moves, table edits and Bases files",
+      "ok": true,
+      "ms": 1631
+    },
+    {
+      "name": "pasted and dropped files are saved in the vault and linked",
+      "ok": true,
+      "ms": 1889
+    },
+    {
+      "name": "callouts and diagrams are drawn in live preview",
+      "ok": true,
+      "ms": 2057
+    },
+    {
+      "name": "graph: WebGL view of the vault, keyboard moves and the local graph",
+      "ok": true,
+      "ms": 2865
+    },
+    {
+      "name": "publishing exports only the published notes as a site",
+      "ok": true,
+      "ms": 1392
+    },
+    {
+      "name": "extensions: install with consent, sandbox, commands, code blocks, a hung one is stopped",
+      "ok": true,
+      "ms": 16839
+    },
+    {
+      "name": "a PDF shows its text, and a highlight goes to its companion note (P07)",
+      "ok": true,
+      "ms": 1610
+    },
+    {
+      "name": "unused attachments go to the system trash (P29)",
+      "ok": true,
+      "ms": 1346
+    },
+    {
+      "name": "find and replace in all notes, with preview and undo",
+      "ok": true,
+      "ms": 2427
+    },
+    {
+      "name": "a CSS snippet applies when switched on, and reloads when edited",
+      "ok": true,
+      "ms": 1297
+    },
+    {
+      "name": "a new canvas takes a text card and saves JSON Canvas",
+      "ok": true,
+      "ms": 1350
+    },
+    {
+      "name": "a note is presented as slides",
+      "ok": true,
+      "ms": 1697
+    },
+    {
+      "name": "the side pane mirrors the note being edited",
+      "ok": true,
+      "ms": 3280
+    },
+    {
+      "name": "a second window opens on the same vault",
+      "ok": true,
+      "ms": 1624
+    },
+    {
+      "name": "a shortcut can be rebound, and reset",
+      "ok": true,
+      "ms": 2682
+    },
+    {
+      "name": "the side bars are resized by dragging their border, and keep the width",
+      "ok": true,
+      "ms": 1075
+    },
+    {
+      "name": "a named layout brings tabs back",
+      "ok": true,
+      "ms": 4430
+    },
+    {
+      "name": "tessella:// links reach the running window",
+      "ok": true,
+      "ms": 599
+    },
+    {
+      "name": "the audio recorder saves a recording and links it",
+      "ok": true,
+      "ms": 4803
+    },
+    {
+      "name": "automated accessibility check (axe-core, WCAG 2.1 A and AA)",
+      "ok": true,
+      "ms": 6827
+    },
+    {
+      "name": "settings switch the language and the theme",
+      "ok": true,
+      "ms": 1687
+    },
+    {
+      "name": "every control can be reached with the keyboard and has a name",
+      "ok": true,
+      "ms": 5
     }
   ]
 }
