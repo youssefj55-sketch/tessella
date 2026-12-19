@@ -1,0 +1,5 @@
+{"checkpoint":1,"at":"2026-12-19T14:05:07.374Z","minutes":60,"kills":7,"lines":1546,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":0,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+{"checkpoint":2,"at":"2026-12-19T15:05:19.892Z","minutes":121,"kills":15,"lines":3098,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":0,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+{"checkpoint":3,"at":"2026-12-19T16:05:45.133Z","minutes":181,"kills":22,"lines":4526,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":0,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+{"checkpoint":4,"at":"2026-12-19T17:05:58.960Z","minutes":241,"kills":31,"lines":5899,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":2,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+{"checkpoint":5,"at":"2026-12-19T18:06:12.252Z","minutes":301,"kills":41,"lines":7317,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":4,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}

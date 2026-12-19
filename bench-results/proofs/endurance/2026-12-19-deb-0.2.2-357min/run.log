@@ -1,0 +1,467 @@
+dbus-daemon[16111]: [session uid=0 pid=16111] org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.gtk.vfs.Daemon' requested by ':1.0' (uid=0 pid=16148 comm="/usr/bin/WebKitWebDriver --port=4461 --host=127.0.")
+dbus-daemon[16111]: [session uid=0 pid=16111] Successfully activated service 'org.gtk.vfs.Daemon'
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.a11y.Bus' requested by ':1.2' (uid=0 pid=16150 comm="/usr/bin/tessella /tmp/tessella-endurance-Iocfig/v")
+dbus-daemon[16111]: [session uid=0 pid=16111] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[16172]: org.freedesktop.DBus.Error.AccessDenied: Failed to set fd limit to 65536: Operation not permitted
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.4' (uid=0 pid=16150 comm="/usr/bin/tessella /tmp/tessella-endurance-Iocfig/v")
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.portal.Documents' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.6' (uid=0 pid=16183 comm="/usr/libexec/xdg-document-portal")
+dbus-daemon[16111]: [session uid=0 pid=16111] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[16111]: [session uid=0 pid=16111] Successfully activated service 'org.freedesktop.portal.Documents'
+Ignoring invalid max threads value 4294967295 > max (100000).
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.074: Choosing gtk.portal for org.freedesktop.impl.portal.Lockdown as a last-resort fallback
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.074: The preferred method to match portal implementations to desktop environments is to use the portals.conf(5) configuration file
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16199): Gtk-WARNING **: 13:04:43.084: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.095: Failed to create RealtimeKit proxy: Could not connect: No such file or directory
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.095: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.095: Choosing gtk.portal for org.freedesktop.impl.portal.FileChooser as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16202): Gtk-WARNING **: 13:04:43.103: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.105: Failed to create file chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.105: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.105: Choosing gtk.portal for org.freedesktop.impl.portal.AppChooser as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16204): Gtk-WARNING **: 13:04:43.113: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.114: Failed to create app chooser proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.114: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.114: Choosing gtk.portal for org.freedesktop.impl.portal.Print as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16206): Gtk-WARNING **: 13:04:43.123: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.124: Failed to create print proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.124: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.124: Choosing gtk.portal for org.freedesktop.impl.portal.Notification as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16208): Gtk-WARNING **: 13:04:43.132: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.133: Failed to create notification proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.133: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.133: Choosing gtk.portal for org.freedesktop.impl.portal.Inhibit as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16210): Gtk-WARNING **: 13:04:43.141: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.143: Failed to create inhibit proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.143: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.143: Choosing gtk.portal for org.freedesktop.impl.portal.Access as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16212): Gtk-WARNING **: 13:04:43.150: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.151: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.151: No skeleton to export
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16214): Gtk-WARNING **: 13:04:43.159: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16216): Gtk-WARNING **: 13:04:43.168: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.169: Failed to create access proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.169: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.175: Failed connect to PipeWire: Couldn't connect to PipeWire
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.175: Choosing gtk.portal for org.freedesktop.impl.portal.Account as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16219): Gtk-WARNING **: 13:04:43.183: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.184: Failed to create account proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.185: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.185: Choosing gtk.portal for org.freedesktop.impl.portal.Email as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16221): Gtk-WARNING **: 13:04:43.193: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.194: Failed to create email proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.194: No skeleton to export
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.194: Choosing gtk.portal for org.freedesktop.impl.portal.DynamicLauncher as a last-resort fallback
+dbus-daemon[16111]: [session uid=0 pid=16111] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.5' (uid=0 pid=16177 comm="/usr/libexec/xdg-desktop-portal")
+
+(xdg-desktop-portal-gtk:16223): Gtk-WARNING **: 13:04:43.202: cannot open display: 
+dbus-daemon[16111]: [session uid=0 pid=16111] Activated service 'org.freedesktop.impl.portal.desktop.gtk' failed: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.203: Failed to create dynamic_launcher proxy: Error calling StartServiceByName for org.freedesktop.impl.portal.desktop.gtk: Process org.freedesktop.impl.portal.desktop.gtk exited with status 1
+
+(/usr/libexec/xdg-desktop-portal:16177): xdg-desktop-portal-WARNING **: 13:04:43.203: No skeleton to export
+dbus-daemon[16111]: [session uid=0 pid=16111] Successfully activated service 'org.freedesktop.portal.Desktop'
+dbus-daemon[16172]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=0 pid=16150 comm="/usr/bin/tessella /tmp/tessella-endurance-Iocfig/v")
+dbus-daemon[16172]: Successfully activated service 'org.a11y.atspi.Registry'
+SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[0.1 min] seed 20261219, 40 notes on B
+[5.1 min] {"type-a":59,"sync-a":16,"ext-edit-b":42,"rename-a":8,"ext-edit-a":33,"sync-b":21,"ext-move-b":8,"ext-move-a":3,"move-a":8} 133 lines
+[10.1 min] {"type-a":131,"sync-a":23,"ext-edit-b":79,"rename-a":10,"ext-edit-a":56,"sync-b":37,"ext-move-b":19,"ext-move-a":3,"move-a":12} 263 lines
+
+(tessella:24502): dbind-WARNING **: 13:15:54.447: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[15.1 min] {"type-a":188,"sync-a":31,"ext-edit-b":106,"rename-a":17,"ext-edit-a":71,"sync-b":47,"ext-move-b":26,"ext-move-a":5,"move-a":14,"kill-a":1} 356 lines
+
+(tessella:27028): dbind-WARNING **: 13:22:31.736: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[20.3 min] {"type-a":250,"sync-a":37,"ext-edit-b":149,"rename-a":18,"ext-edit-a":99,"sync-b":60,"ext-move-b":31,"ext-move-a":8,"move-a":18,"kill-a":2} 483 lines
+
+(tessella:28710): dbind-WARNING **: 13:26:59.310: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[25.3 min] {"type-a":313,"sync-a":43,"ext-edit-b":187,"rename-a":26,"ext-edit-a":127,"sync-b":74,"ext-move-b":39,"ext-move-a":9,"move-a":26,"kill-a":3} 609 lines
+[30.5 min] {"type-a":371,"sync-a":53,"ext-edit-b":226,"rename-a":37,"ext-edit-a":148,"sync-b":94,"ext-move-b":46,"ext-move-a":13,"move-a":33,"kill-a":3} 725 lines
+
+(tessella:804): dbind-WARNING **: 13:39:00.508: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[35.5 min] {"type-a":435,"sync-a":59,"ext-edit-b":272,"rename-a":41,"ext-edit-a":178,"sync-b":117,"ext-move-b":56,"ext-move-a":16,"move-a":40,"kill-a":4} 863 lines
+[40.5 min] {"type-a":508,"sync-a":70,"ext-edit-b":310,"rename-a":47,"ext-edit-a":205,"sync-b":143,"ext-move-b":65,"ext-move-a":19,"move-a":46,"kill-a":4} 1001 lines
+
+(tessella:3677): dbind-WARNING **: 13:48:15.193: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[45.5 min] {"type-a":575,"sync-a":83,"ext-edit-b":359,"rename-a":56,"ext-edit-a":239,"sync-b":162,"ext-move-b":72,"ext-move-a":21,"move-a":50,"kill-a":5} 1151 lines
+
+(tessella:6191): dbind-WARNING **: 13:54:38.421: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[50.6 min] {"type-a":643,"sync-a":97,"ext-edit-b":406,"rename-a":57,"ext-edit-a":269,"sync-b":174,"ext-move-b":84,"ext-move-a":27,"move-a":56,"kill-a":6} 1295 lines
+
+(tessella:6654): dbind-WARNING **: 13:58:59.764: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:6673): WARNING **: 13:59:00.419: Can't connect to a11y bus: Could not connect: No such file or directory
+[55.6 min] {"type-a":715,"sync-a":111,"ext-edit-b":451,"rename-a":66,"ext-edit-a":289,"sync-b":199,"ext-move-b":96,"ext-move-a":30,"move-a":60,"kill-a":7} 1432 lines
+[60.0 min] settling
+[60.4 min] checkpoint 1 {"checkpoint":1,"at":"2026-12-19T14:05:07.374Z","minutes":60,"kills":7,"lines":1546,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":0,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+[60.6 min] {"type-a":774,"sync-a":120,"ext-edit-b":484,"rename-a":71,"ext-edit-a":317,"sync-b":215,"ext-move-b":105,"ext-move-a":32,"move-a":72,"kill-a":7} 1552 lines
+
+(tessella:14289): dbind-WARNING **: 14:07:45.747: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[65.6 min] {"type-a":843,"sync-a":133,"ext-edit-b":523,"rename-a":79,"ext-edit-a":346,"sync-b":238,"ext-move-b":116,"ext-move-a":36,"move-a":83,"kill-a":8} 1689 lines
+
+(tessella:14807): dbind-WARNING **: 14:15:01.184: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:14826): WARNING **: 14:15:01.796: Can't connect to a11y bus: Could not connect: No such file or directory
+[70.8 min] {"type-a":905,"sync-a":142,"ext-edit-b":549,"rename-a":82,"ext-edit-a":368,"sync-b":256,"ext-move-b":128,"ext-move-a":39,"move-a":86,"kill-a":9} 1795 lines
+[75.8 min] {"type-a":969,"sync-a":148,"ext-edit-b":582,"rename-a":85,"ext-edit-a":399,"sync-b":279,"ext-move-b":132,"ext-move-a":41,"move-a":90,"kill-a":9} 1921 lines
+[80.8 min] {"type-a":1045,"sync-a":158,"ext-edit-b":607,"rename-a":90,"ext-edit-a":415,"sync-b":299,"ext-move-b":138,"ext-move-a":47,"move-a":95,"kill-a":9} 2037 lines
+
+(tessella:5305): dbind-WARNING **: 14:25:43.947: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[85.8 min] {"type-a":1110,"sync-a":172,"ext-edit-b":640,"rename-a":93,"ext-edit-a":443,"sync-b":312,"ext-move-b":147,"ext-move-a":53,"move-a":97,"kill-a":10} 2161 lines
+
+(tessella:3653): dbind-WARNING **: 14:34:07.882: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[90.8 min] {"type-a":1177,"sync-a":181,"ext-edit-b":678,"rename-a":106,"ext-edit-a":464,"sync-b":326,"ext-move-b":158,"ext-move-a":58,"move-a":100,"kill-a":11} 2287 lines
+
+(tessella:3038): dbind-WARNING **: 14:37:06.130: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[95.8 min] {"type-a":1243,"sync-a":192,"ext-edit-b":714,"rename-a":115,"ext-edit-a":505,"sync-b":349,"ext-move-b":169,"ext-move-a":63,"move-a":105,"kill-a":12} 2430 lines
+
+(tessella:31053): dbind-WARNING **: 14:44:27.889: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[100.9 min] {"type-a":1314,"sync-a":207,"ext-edit-b":760,"rename-a":121,"ext-edit-a":539,"sync-b":372,"ext-move-b":183,"ext-move-a":65,"move-a":108,"kill-a":13} 2581 lines
+[105.9 min] {"type-a":1379,"sync-a":218,"ext-edit-b":800,"rename-a":130,"ext-edit-a":565,"sync-b":394,"ext-move-b":192,"ext-move-a":71,"move-a":116,"kill-a":13} 2712 lines
+
+(tessella:7528): dbind-WARNING **: 14:51:52.035: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:7550): WARNING **: 14:51:52.686: Can't connect to a11y bus: Could not connect: No such file or directory
+[110.9 min] {"type-a":1451,"sync-a":231,"ext-edit-b":840,"rename-a":142,"ext-edit-a":591,"sync-b":415,"ext-move-b":205,"ext-move-a":77,"move-a":118,"kill-a":14} 2850 lines
+[116.0 min] {"type-a":1524,"sync-a":245,"ext-edit-b":879,"rename-a":153,"ext-edit-a":618,"sync-b":435,"ext-move-b":215,"ext-move-a":80,"move-a":122,"kill-a":14} 2989 lines
+
+(tessella:21557): dbind-WARNING **: 15:03:05.615: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[120.4 min] settling
+[120.6 min] checkpoint 2 {"checkpoint":2,"at":"2026-12-19T15:05:19.892Z","minutes":121,"kills":15,"lines":3098,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":0,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+[121.0 min] {"type-a":1581,"sync-a":249,"ext-edit-b":910,"rename-a":161,"ext-edit-a":647,"sync-b":452,"ext-move-b":224,"ext-move-a":83,"move-a":129,"kill-a":15} 3106 lines
+[126.0 min] {"type-a":1645,"sync-a":259,"ext-edit-b":936,"rename-a":169,"ext-edit-a":670,"sync-b":467,"ext-move-b":235,"ext-move-a":86,"move-a":132,"kill-a":15} 3218 lines
+
+(tessella:8786): dbind-WARNING **: 15:13:45.965: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[131.1 min] {"type-a":1707,"sync-a":266,"ext-edit-b":969,"rename-a":175,"ext-edit-a":693,"sync-b":485,"ext-move-b":242,"ext-move-a":93,"move-a":140,"kill-a":16} 3336 lines
+[136.1 min] {"type-a":1775,"sync-a":275,"ext-edit-b":1000,"rename-a":184,"ext-edit-a":736,"sync-b":501,"ext-move-b":252,"ext-move-a":97,"move-a":141,"kill-a":16} 3477 lines
+
+(tessella:22384): dbind-WARNING **: 15:21:06.164: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:22408): WARNING **: 15:21:06.851: Can't connect to a11y bus: Could not connect: No such file or directory
+[141.1 min] {"type-a":1843,"sync-a":284,"ext-edit-b":1024,"rename-a":189,"ext-edit-a":756,"sync-b":512,"ext-move-b":258,"ext-move-a":102,"move-a":146,"kill-a":17} 3588 lines
+
+(tessella:25502): dbind-WARNING **: 15:26:18.446: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(tessella:25794): dbind-WARNING **: 15:28:02.060: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:25813): WARNING **: 15:28:02.717: Can't connect to a11y bus: Could not connect: No such file or directory
+[146.2 min] {"type-a":1896,"sync-a":294,"ext-edit-b":1060,"rename-a":196,"ext-edit-a":785,"sync-b":527,"ext-move-b":264,"ext-move-a":104,"move-a":149,"kill-a":19} 3704 lines
+[151.2 min] {"type-a":1962,"sync-a":299,"ext-edit-b":1099,"rename-a":201,"ext-edit-a":805,"sync-b":548,"ext-move-b":272,"ext-move-a":105,"move-a":156,"kill-a":19} 3829 lines
+
+(tessella:30844): dbind-WARNING **: 15:37:45.919: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:30863): WARNING **: 15:37:46.581: Can't connect to a11y bus: Could not connect: No such file or directory
+[156.2 min] {"type-a":2022,"sync-a":307,"ext-edit-b":1132,"rename-a":206,"ext-edit-a":833,"sync-b":571,"ext-move-b":276,"ext-move-a":108,"move-a":163,"kill-a":20} 3950 lines
+[161.2 min] {"type-a":2079,"sync-a":315,"ext-edit-b":1161,"rename-a":216,"ext-edit-a":855,"sync-b":585,"ext-move-b":283,"ext-move-a":110,"move-a":164,"kill-a":20} 4057 lines
+
+(tessella:11708): dbind-WARNING **: 15:47:04.722: Couldn't register with accessibility bus: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+[166.3 min] {"type-a":2131,"sync-a":326,"ext-edit-b":1206,"rename-a":226,"ext-edit-a":877,"sync-b":601,"ext-move-b":291,"ext-move-a":116,"move-a":169,"kill-a":21} 4175 lines
+[171.3 min] {"type-a":2190,"sync-a":339,"ext-edit-b":1245,"rename-a":233,"ext-edit-a":900,"sync-b":620,"ext-move-b":296,"ext-move-a":118,"move-a":176,"kill-a":21} 4296 lines
+
+(tessella:14077): dbind-WARNING **: 15:58:52.836: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:14098): WARNING **: 15:58:53.473: Can't connect to a11y bus: Could not connect: No such file or directory
+[176.3 min] {"type-a":2249,"sync-a":353,"ext-edit-b":1280,"rename-a":240,"ext-edit-a":930,"sync-b":636,"ext-move-b":306,"ext-move-a":123,"move-a":179,"kill-a":22} 4420 lines
+[180.6 min] settling
+[181.0 min] checkpoint 3 {"checkpoint":3,"at":"2026-12-19T16:05:45.133Z","minutes":181,"kills":22,"lines":4526,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":0,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+[181.3 min] {"type-a":2311,"sync-a":358,"ext-edit-b":1316,"rename-a":245,"ext-edit-a":943,"sync-b":650,"ext-move-b":312,"ext-move-a":125,"move-a":185,"kill-a":22} 4531 lines
+
+(tessella:14534): dbind-WARNING **: 16:06:36.495: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:14552): WARNING **: 16:06:37.165: Can't connect to a11y bus: Could not connect: No such file or directory
+[186.3 min] {"type-a":2367,"sync-a":369,"ext-edit-b":1350,"rename-a":252,"ext-edit-a":972,"sync-b":672,"ext-move-b":321,"ext-move-a":127,"move-a":191,"kill-a":23} 4650 lines
+[191.3 min] {"type-a":2430,"sync-a":377,"ext-edit-b":1382,"rename-a":255,"ext-edit-a":992,"sync-b":680,"ext-move-b":333,"ext-move-a":129,"move-a":198,"kill-a":23} 4765 lines
+
+(tessella:15124): dbind-WARNING **: 16:16:51.726: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:15146): WARNING **: 16:16:51.904: Can't connect to a11y bus: Could not connect: No such file or directory
+[196.4 min] {"type-a":2491,"sync-a":385,"ext-edit-b":1408,"rename-a":258,"ext-edit-a":1016,"sync-b":701,"ext-move-b":337,"ext-move-a":131,"move-a":204,"kill-a":24} 4876 lines
+[201.4 min] {"type-a":2555,"sync-a":394,"ext-edit-b":1436,"rename-a":262,"ext-edit-a":1034,"sync-b":717,"ext-move-b":342,"ext-move-a":133,"move-a":211,"kill-a":24} 4986 lines
+
+(tessella:27990): dbind-WARNING **: 16:27:13.441: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:28009): WARNING **: 16:27:14.080: Can't connect to a11y bus: Could not connect: No such file or directory
+
+(tessella:28286): dbind-WARNING **: 16:30:58.151: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:28305): WARNING **: 16:30:58.812: Can't connect to a11y bus: Could not connect: No such file or directory
+[206.4 min] {"type-a":2617,"sync-a":401,"ext-edit-b":1466,"rename-a":270,"ext-edit-a":1060,"sync-b":737,"ext-move-b":346,"ext-move-a":135,"move-a":215,"kill-a":26} 5104 lines
+[211.4 min] {"type-a":2674,"sync-a":411,"ext-edit-b":1499,"rename-a":276,"ext-edit-a":1094,"sync-b":753,"ext-move-b":354,"ext-move-a":140,"move-a":222,"kill-a":26} 5228 lines
+
+(tessella:28603): dbind-WARNING **: 16:36:11.779: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:28623): WARNING **: 16:36:12.425: Can't connect to a11y bus: Could not connect: No such file or directory
+
+(tessella:28825): dbind-WARNING **: 16:39:32.390: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:28844): WARNING **: 16:39:32.993: Can't connect to a11y bus: Could not connect: No such file or directory
+[216.4 min] {"type-a":2732,"sync-a":422,"ext-edit-b":1548,"rename-a":280,"ext-edit-a":1115,"sync-b":766,"ext-move-b":356,"ext-move-a":143,"move-a":228,"kill-a":28} 5355 lines
+
+(tessella:29104): dbind-WARNING **: 16:43:52.408: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:29123): WARNING **: 16:43:53.047: Can't connect to a11y bus: Could not connect: No such file or directory
+[221.4 min] {"type-a":2786,"sync-a":427,"ext-edit-b":1574,"rename-a":288,"ext-edit-a":1132,"sync-b":780,"ext-move-b":365,"ext-move-a":144,"move-a":236,"kill-a":29} 5451 lines
+
+(tessella:29519): dbind-WARNING **: 16:51:05.358: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:29540): WARNING **: 16:51:06.051: Can't connect to a11y bus: Could not connect: No such file or directory
+[226.5 min] {"type-a":2846,"sync-a":429,"ext-edit-b":1609,"rename-a":296,"ext-edit-a":1150,"sync-b":799,"ext-move-b":371,"ext-move-a":146,"move-a":239,"kill-a":30} 5563 lines
+[231.5 min] {"type-a":2903,"sync-a":436,"ext-edit-b":1640,"rename-a":302,"ext-edit-a":1182,"sync-b":816,"ext-move-b":376,"ext-move-a":150,"move-a":242,"kill-a":30} 5681 lines
+[236.5 min] {"type-a":2964,"sync-a":441,"ext-edit-b":1666,"rename-a":307,"ext-edit-a":1208,"sync-b":838,"ext-move-b":381,"ext-move-a":153,"move-a":252,"kill-a":30} 5794 lines
+
+(tessella:30120): dbind-WARNING **: 17:02:10.126: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:30140): WARNING **: 17:02:10.797: Can't connect to a11y bus: Could not connect: No such file or directory
+[241.1 min] settling
+[241.3 min] checkpoint 4 {"checkpoint":4,"at":"2026-12-19T17:05:58.960Z","minutes":241,"kills":31,"lines":5899,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":2,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+[241.5 min] {"type-a":3014,"sync-a":446,"ext-edit-b":1700,"rename-a":316,"ext-edit-a":1235,"sync-b":856,"ext-move-b":390,"ext-move-a":155,"move-a":260,"kill-a":31} 5905 lines
+
+(tessella:30608): dbind-WARNING **: 17:11:08.974: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:30627): WARNING **: 17:11:09.657: Can't connect to a11y bus: Could not connect: No such file or directory
+[246.5 min] {"type-a":3074,"sync-a":453,"ext-edit-b":1727,"rename-a":323,"ext-edit-a":1261,"sync-b":869,"ext-move-b":394,"ext-move-a":158,"move-a":267,"kill-a":32} 6018 lines
+[251.5 min] {"type-a":3132,"sync-a":466,"ext-edit-b":1772,"rename-a":330,"ext-edit-a":1285,"sync-b":887,"ext-move-b":403,"ext-move-a":163,"move-a":273,"kill-a":32} 6145 lines
+
+(tessella:31042): dbind-WARNING **: 17:19:20.176: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:31062): WARNING **: 17:19:20.785: Can't connect to a11y bus: Could not connect: No such file or directory
+[256.6 min] {"type-a":3199,"sync-a":470,"ext-edit-b":1807,"rename-a":335,"ext-edit-a":1311,"sync-b":905,"ext-move-b":408,"ext-move-a":170,"move-a":278,"kill-a":33} 6273 lines
+
+(tessella:31341): dbind-WARNING **: 17:24:57.078: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:31360): WARNING **: 17:24:57.706: Can't connect to a11y bus: Could not connect: No such file or directory
+[261.6 min] {"type-a":3251,"sync-a":485,"ext-edit-b":1857,"rename-a":345,"ext-edit-a":1336,"sync-b":921,"ext-move-b":419,"ext-move-a":176,"move-a":283,"kill-a":34} 6400 lines
+
+(tessella:31595): dbind-WARNING **: 17:29:00.890: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:31616): WARNING **: 17:29:01.545: Can't connect to a11y bus: Could not connect: No such file or directory
+[266.6 min] {"type-a":3316,"sync-a":493,"ext-edit-b":1895,"rename-a":352,"ext-edit-a":1358,"sync-b":936,"ext-move-b":429,"ext-move-a":180,"move-a":289,"kill-a":35} 6525 lines
+[271.6 min] {"type-a":3383,"sync-a":500,"ext-edit-b":1940,"rename-a":360,"ext-edit-a":1379,"sync-b":948,"ext-move-b":436,"ext-move-a":183,"move-a":293,"kill-a":35} 6658 lines
+
+(tessella:32031): dbind-WARNING **: 17:38:40.445: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:32051): WARNING **: 17:38:41.046: Can't connect to a11y bus: Could not connect: No such file or directory
+[276.7 min] {"type-a":3440,"sync-a":507,"ext-edit-b":1976,"rename-a":368,"ext-edit-a":1403,"sync-b":963,"ext-move-b":450,"ext-move-a":188,"move-a":295,"kill-a":36} 6774 lines
+
+(tessella:32325): dbind-WARNING **: 17:43:51.002: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:32345): WARNING **: 17:43:51.656: Can't connect to a11y bus: Could not connect: No such file or directory
+[281.7 min] {"type-a":3502,"sync-a":515,"ext-edit-b":2011,"rename-a":374,"ext-edit-a":1431,"sync-b":978,"ext-move-b":453,"ext-move-a":188,"move-a":302,"kill-a":37} 6899 lines
+
+(tessella:32549): dbind-WARNING **: 17:47:14.464: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:32569): WARNING **: 17:47:15.064: Can't connect to a11y bus: Could not connect: No such file or directory
+
+(tessella:32763): dbind-WARNING **: 17:50:35.703: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:385): WARNING **: 17:50:36.379: Can't connect to a11y bus: Could not connect: No such file or directory
+[286.8 min] {"type-a":3551,"sync-a":521,"ext-edit-b":2041,"rename-a":385,"ext-edit-a":1453,"sync-b":996,"ext-move-b":458,"ext-move-a":191,"move-a":311,"kill-a":39} 7000 lines
+[291.8 min] {"type-a":3606,"sync-a":527,"ext-edit-b":2074,"rename-a":388,"ext-edit-a":1481,"sync-b":1015,"ext-move-b":465,"ext-move-a":193,"move-a":317,"kill-a":39} 7116 lines
+
+(tessella:731): dbind-WARNING **: 17:56:58.488: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:750): WARNING **: 17:56:58.680: Can't connect to a11y bus: Could not connect: No such file or directory
+[296.8 min] {"type-a":3660,"sync-a":535,"ext-edit-b":2111,"rename-a":394,"ext-edit-a":1503,"sync-b":1029,"ext-move-b":475,"ext-move-a":196,"move-a":319,"kill-a":40} 7229 lines
+
+(tessella:1157): dbind-WARNING **: 18:05:02.628: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:1177): WARNING **: 18:05:03.330: Can't connect to a11y bus: Could not connect: No such file or directory
+[301.3 min] settling
+[301.5 min] checkpoint 5 {"checkpoint":5,"at":"2026-12-19T18:06:12.252Z","minutes":301,"kills":41,"lines":7317,"lostLines":0,"damagedLines":0,"lostBytes":0,"lostWithinOneSecondOfAKill":4,"notesThatDiffer":0,"leftovers":0,"settled":true,"ok":true}
+[301.8 min] {"type-a":3707,"sync-a":544,"ext-edit-b":2136,"rename-a":403,"ext-edit-a":1530,"sync-b":1041,"ext-move-b":479,"ext-move-a":200,"move-a":323,"kill-a":41} 7328 lines
+[306.8 min] {"type-a":3758,"sync-a":556,"ext-edit-b":2170,"rename-a":410,"ext-edit-a":1558,"sync-b":1060,"ext-move-b":486,"ext-move-a":202,"move-a":327,"kill-a":41} 7441 lines
+[311.8 min] {"type-a":3805,"sync-a":565,"ext-edit-b":2205,"rename-a":420,"ext-edit-a":1586,"sync-b":1073,"ext-move-b":493,"ext-move-a":207,"move-a":330,"kill-a":41} 7551 lines
+
+(tessella:1731): dbind-WARNING **: 18:16:37.965: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:1749): WARNING **: 18:16:38.587: Can't connect to a11y bus: Could not connect: No such file or directory
+[316.9 min] {"type-a":3854,"sync-a":575,"ext-edit-b":2230,"rename-a":432,"ext-edit-a":1603,"sync-b":1087,"ext-move-b":498,"ext-move-a":210,"move-a":336,"kill-a":42} 7642 lines
+[321.9 min] {"type-a":3903,"sync-a":587,"ext-edit-b":2267,"rename-a":436,"ext-edit-a":1628,"sync-b":1109,"ext-move-b":509,"ext-move-a":210,"move-a":339,"kill-a":42} 7753 lines
+
+(tessella:2295): dbind-WARNING **: 18:28:38.697: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:2315): WARNING **: 18:28:39.375: Can't connect to a11y bus: Could not connect: No such file or directory
+[327.0 min] {"type-a":3949,"sync-a":601,"ext-edit-b":2304,"rename-a":443,"ext-edit-a":1648,"sync-b":1125,"ext-move-b":520,"ext-move-a":212,"move-a":344,"kill-a":43} 7856 lines
+[332.0 min] {"type-a":3993,"sync-a":610,"ext-edit-b":2334,"rename-a":449,"ext-edit-a":1676,"sync-b":1139,"ext-move-b":528,"ext-move-a":218,"move-a":352,"kill-a":43} 7958 lines
+
+(tessella:2733): dbind-WARNING **: 18:38:24.249: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:2753): WARNING **: 18:38:24.949: Can't connect to a11y bus: Could not connect: No such file or directory
+[337.1 min] {"type-a":4042,"sync-a":623,"ext-edit-b":2363,"rename-a":452,"ext-edit-a":1693,"sync-b":1159,"ext-move-b":536,"ext-move-a":222,"move-a":358,"kill-a":44} 8053 lines
+
+(tessella:3038): dbind-WARNING **: 18:44:05.330: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:3057): WARNING **: 18:44:05.930: Can't connect to a11y bus: Could not connect: No such file or directory
+[342.1 min] {"type-a":4090,"sync-a":631,"ext-edit-b":2388,"rename-a":461,"ext-edit-a":1716,"sync-b":1172,"ext-move-b":546,"ext-move-a":223,"move-a":365,"kill-a":45} 8149 lines
+[347.1 min] {"type-a":4145,"sync-a":645,"ext-edit-b":2422,"rename-a":467,"ext-edit-a":1761,"sync-b":1190,"ext-move-b":553,"ext-move-a":225,"move-a":370,"kill-a":45} 8283 lines
+
+(tessella:3487): dbind-WARNING **: 18:53:07.473: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:3506): WARNING **: 18:53:08.102: Can't connect to a11y bus: Could not connect: No such file or directory
+
+(tessella:3672): dbind-WARNING **: 18:55:24.753: Couldn't connect to accessibility bus: Failed to connect to socket /root/.cache/at-spi/bus: No such file or directory
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+** (process:3691): WARNING **: 18:55:25.347: Can't connect to a11y bus: Could not connect: No such file or directory
+[352.1 min] {"type-a":4202,"sync-a":658,"ext-edit-b":2457,"rename-a":467,"ext-edit-a":1789,"sync-b":1208,"ext-move-b":565,"ext-move-a":229,"move-a":379,"kill-a":47} 8403 lines

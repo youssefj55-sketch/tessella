@@ -683,6 +683,23 @@ installé (10.9).
 
 ### 10.8 Endurance
 
+**Durée réellement atteinte : 5 h 57 min (356,7 min), pas 8 h.** La machine de test a
+redémarré d'elle-même vers 19:06 UTC et a tué le test avant la fin
+([détails](bench-results/proofs/endurance/2026-12-19-deb-0.2.2-357min/README.md)).
+Sur le .deb 0.2.2 installé par apt (le code d'enregistrement n'a pas changé dans 0.3.0) :
+
+- 5 bilans complets, un par heure, de 60 à 301 min : 0 ligne perdue, 0 abîmée, 0 note
+  différente entre les deux appareils, 0 fichier restant ; 41 SIGKILL au bilan 5.
+- Après le redémarrage (un arrêt brutal de tout, à 356,7 min) : 8 513 lignes, 47 SIGKILL,
+  0 ligne abîmée ; les 2 seules lignes absentes avaient été tapées 266 et 226 ms avant
+  un SIGKILL (objectif : perte ≤ 1 s) ; 77 notes identiques sur les deux appareils.
+- Course précédente : 2 h sur 0.2.1, arrêtée par fichier STOP, 19 SIGKILL, 0 perte, pire
+  perte autorisée 868 ms ([dossier](bench-results/proofs/endurance/2026-12-19-deb-0.2.1-120min/)).
+
+Ce qui change entre 0.2.2 et 0.3.0 (lecture de l'index au démarrage, verrou de Git) n'a
+pas été soumis à l'endurance : 0.3.0 passe la suite e2e, les parcours et les preuves de
+10.9.
+
 
 ### 10.10 Paquets et publication
 
