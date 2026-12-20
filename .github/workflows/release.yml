@@ -78,6 +78,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/release-notes
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -86,7 +89,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Release notes come from docs/release-notes/<version>.md when it exists.
+          notes="docs/release-notes/${GITHUB_REF_NAME#v}.md"
+          if [ ! -f "$notes" ]; then
+            notes=$(mktemp)
+            echo "Draft made by the release workflow. arm64 packages were built and tested on an arm64 runner; check docs/RELEASE.md before publishing." > "$notes"
+          fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
             --title "Tessella ${GITHUB_REF_NAME#v}" \
-            --notes "Draft made by the release workflow. arm64 packages were built and tested on an arm64 runner; check docs/RELEASE.md before publishing." \
+            --notes-file "$notes" \
             dist/*.deb dist/SHA256SUMS-*
