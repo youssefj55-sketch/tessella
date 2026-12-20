@@ -24,7 +24,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy -p tessella-core -p tessella-sync -p tessella-bench --all-targets -- -D warnings
       - name: Tests and coverage (core must stay at 85 % of lines or more)
-        run: cargo llvm-cov -p tessella-core --fail-under-lines 85 --summary-only
+        # The bench crate's tests drive the core index end to end, so they
+        # count toward core coverage; only core source files are measured.
+        run: cargo llvm-cov -p tessella-core -p tessella-bench --ignore-filename-regex 'tessella-bench/' --fail-under-lines 85 --summary-only
       - name: Sync tests and coverage (85 % of lines or more)
         run: cargo llvm-cov -p tessella-sync --fail-under-lines 85 --summary-only
 

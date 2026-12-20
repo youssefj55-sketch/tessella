@@ -4390,7 +4390,7 @@ dependencies = [
 
 [[package]]
 name = "tessella-app"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "blake3",
  "gtk",
@@ -4414,7 +4414,7 @@ dependencies = [
 
 [[package]]
 name = "tessella-bench"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
  "tessella-core",
@@ -4423,7 +4423,7 @@ dependencies = [
 
 [[package]]
 name = "tessella-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "ammonia",
  "blake3",
@@ -4448,7 +4448,7 @@ dependencies = [
 
 [[package]]
 name = "tessella-sync"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "argon2",
  "blake3",

@@ -3,7 +3,7 @@
 #
 #   packaging/build-deb.sh            build the app, then the package
 #   SKIP_BUILD=1 packaging/build-deb.sh   package an already built binary
-#   MAINTAINER="Name <mail>"          maintainer field (default: git user)
+#   MAINTAINER="Name <mail>"          maintainer field (default: the project's GitHub address)
 #   VERSION=0.1.1                     override the version (upgrade tests)
 #   DEB_ARCH=arm64                    cross-build for arm64 (needs the aarch64
 #                                     toolchain and arm64 -dev packages, see
@@ -22,7 +22,7 @@ case "$arch" in
 esac
 native=$(dpkg --print-architecture)
 version=${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}
-maintainer=${MAINTAINER:-"$(git config user.name) <$(git config user.email)>"}
+maintainer=${MAINTAINER:-"Tessella maintainers <youssefj55-sketch@users.noreply.github.com>"}
 if [ "$arch" = "$native" ]; then
   bin=${BINARY:-target/release/tessella}
   strip=strip

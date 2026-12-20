@@ -21,7 +21,7 @@ case "$arch" in
 esac
 native=$(dpkg --print-architecture)
 version=${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}
-maintainer=${MAINTAINER:-"$(git config user.name) <$(git config user.email)>"}
+maintainer=${MAINTAINER:-"Tessella maintainers <youssefj55-sketch@users.noreply.github.com>"}
 build=(cargo build --release --locked -p tessella-sync --bin tessella-sync-server)
 if [ "$arch" = "$native" ]; then
   bin=${BINARY:-target/release/tessella-sync-server}

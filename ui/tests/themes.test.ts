@@ -15,9 +15,9 @@ function rootVariables(): Set<string> {
 
 function documented(): Set<string> {
   const out = new Set<string>();
-  const vars = doc.slice(doc.indexOf("## Variables"), doc.indexOf("## Aller plus loin"));
+  const vars = doc.slice(doc.indexOf("## Variables"), doc.indexOf("## Going further"));
   for (const m of vars.matchAll(/`(--[\w-]+)`/g)) out.add(m[1]!);
-  const range = /`--canvas-color-1` à `--canvas-color-(\d)`/.exec(vars);
+  const range = /`--canvas-color-1` to `--canvas-color-(\d)`/.exec(vars);
   for (let i = 1; range && i <= Number(range[1]); i++) out.add(`--canvas-color-${i}`);
   return out;
 }
