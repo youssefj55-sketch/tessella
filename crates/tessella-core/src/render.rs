@@ -171,7 +171,7 @@ pub fn blank_comments(text: &str) -> Cow<'_, str> {
         return Cow::Borrowed(text);
     }
     let mut out = text.as_bytes().to_vec();
-    for pair in marks.chunks_exact(2) {
+    for pair in marks.as_chunks::<2>().0 {
         for byte in &mut out[pair[0]..pair[1] + 2] {
             if *byte != b'\n' && *byte != b'\r' {
                 *byte = b' ';

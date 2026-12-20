@@ -109,7 +109,9 @@ impl GraphData {
     /// (source id, target id) pairs, for tests and diagnostics.
     pub fn edge_ids(&self) -> Vec<(&str, &str)> {
         self.edges
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|e| {
                 (
                     self.ids[e[0] as usize].as_str(),
