@@ -88,9 +88,9 @@ sudo apt install ./tessella_<version>_<arch>.deb
 The package targets Ubuntu 24.04 and 26.04, on amd64 and arm64. It installs the binary,
 the desktop entry, the icons, the manual page (`man tessella`) and the AppStream metadata,
 with no maintainer scripts; `sudo apt purge tessella` leaves nothing behind.
-Installation, upgrade and removal were tested on clean Ubuntu 24.04 and 26.04, on amd64,
-and on arm64 **in emulation only** (qemu): arm64 has not been tested on real arm64
-hardware by us (logs and details: [REALITY_CHECK.md, section 10](REALITY_CHECK.md)).
+Installation, upgrade and removal were tested on clean Ubuntu 24.04 and 26.04, on amd64
+and on arm64. arm64 was tested on real arm64 hardware (GitHub Actions), performance not
+measured (logs and details: [REALITY_CHECK.md, section 10](REALITY_CHECK.md)).
 Under Wayland, the app was tested in mutter and weston without a screen, not in a real
 GNOME session.
 

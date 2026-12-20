@@ -482,7 +482,7 @@ Proofs, all produced on this installed binary:
 | No telemetry | REAL | 9.1 | — |
 | Open another vault (dialog) | NOT VERIFIED | 9.1 | The dialog opens; choosing a folder could not be driven under Xvfb |
 | amd64 .deb package: install, upgrade, uninstall | REAL | 9.3: clean Ubuntu 24.04.5 and 26.04.1 (containers), lintian with no error or warning | — |
-| arm64 .deb package: install, upgrade, uninstall | REAL under emulation | 9.3: clean Ubuntu 24.04.5 and 26.04.1, arm64 emulated by qemu | No run and no performance measurement on real arm64 hardware |
+| arm64 .deb package: install, upgrade, uninstall | REAL | 9.3: clean Ubuntu 24.04.5 and 26.04.1, arm64 emulated by qemu; GitHub Actions CI on Dec 20, 2026: built, installed, launched, upgraded and removed in clean Ubuntu 24.04 and 26.04 containers on an `ubuntu-24.04-arm` runner | Tested on real arm64 hardware (GitHub Actions), performance not measured |
 | Open a folder as a vault (command line, argument) | REAL | e2e: opens the vault from a file argument | — |
 | Follow the system's light or dark theme | REAL | 9.1 | Tested with the GTK setting; the GNOME setting through the portal was not tested (no GNOME session) |
 
@@ -555,8 +555,8 @@ no package file left on disk. lintian: no error, no warning.
 | arm64 emulated (qemu), 0.1.0 → 0.1.1 | succeeded ([log](docs/audit/final/container-24.04-arm64.log)) | succeeded ([log](docs/audit/final/container-26.04-arm64.log)) |
 
 The arm64 0.1.2 package is built by cross-compilation at commit `f823084`.
-arm64 was only tried under emulation: no performance measurement on real arm64
-hardware.
+arm64 was tested on real arm64 hardware (GitHub Actions), performance not measured
+(see section 10).
 
 ## 10. "Ready for real users" mission (Dec 18 and 19, 2026)
 
@@ -745,9 +745,9 @@ Ubuntu containers (`packaging/test-deb-container.sh`):
 |---|---|---|
 | amd64, 0.2.2 → 0.3.0 | succeeded ([log](docs/audit/final/container-24.04-0.3.0.log)) | succeeded ([log](docs/audit/final/container-26.04-0.3.0.log)) |
 | arm64 **emulated** (qemu), 0.1.2 → 0.3.0 | succeeded ([log](docs/audit/final/container-24.04-arm64-0.3.0.log)) | succeeded ([log](docs/audit/final/container-26.04-arm64-0.3.0.log)) |
+| arm64 on real hardware (GitHub Actions `ubuntu-24.04-arm` runner, Dec 20, 2026, `ubuntu:24.04` and `ubuntu:26.04` images), 0.0.0+ci → 0.3.0 | succeeded | succeeded |
 
-arm64 was only tried under emulation: no run and no measurement on real
-arm64 hardware.
+arm64 was tested on real arm64 hardware (GitHub Actions), performance not measured.
 
 APT repository, key and GitHub: everything is prepared, **nothing is published or pushed, no real
 key has been created**. `packaging/apt-repo.sh` signs with one or more keys;
